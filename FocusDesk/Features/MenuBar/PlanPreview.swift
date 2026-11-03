@@ -1,0 +1,128 @@
+/**
+ * [INPUT]: 依赖共享快照、每日目标、公历日期与窗口导航。
+ * [OUTPUT]: 提供今日总投入、分类目标进度与静态倒计时行。
+ * [POS]: 浮窗展示当前事实；目标与日期编辑统一进入工作台计划页。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+import SwiftUI
+
+struct TodayGoalPanel: View {
+    @Bindable var controller: SessionController
+    let editGoal: () -> Void
+    let openToday: () -> Void
+
+    var body: some View {
+        SessionTimeView(controller: controller, refreshIdleDate: true) { now in
+            let goal = controller.snapshot.dailyGoal.flatMap { $0.isEnabled ? $0 : nil }
+            let total = TimeMath.summary(snapshot: controller.snapshot, on: now, now: now).total
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Button("今日专注", action: openToday)
+                        .buttonStyle(.plain).font(.subheadline.weight(.medium)).help("查看当天记录")
+                    Spacer()
+                    Text(TimeMath.formatDuration(total)).monospacedDigit()
+                        .accessibilityIdentifier("goal.todayTotal")
+                }
+                if let goal {
+                    let goalTotal = goal.duration(snapshot: controller.snapshot, on: now, now: now)
+                    ProgressView(value: goal.progress(for: goalTotal))
+                        .progressViewStyle(.linear)
+                        .accessibilityLabel("每日目标")
+                        .accessibilityValue("\(scope(goal))，\(TimeMath.formatDuration(goalTotal))，目标 \(TimeMath.formatDuration(goal.targetSeconds))")
+                    HStack {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("目标 \(TimeMath.formatDuration(goal.targetSeconds))" + (goalTotal >= goal.targetSeconds ? " · 已达成" : ""))
+                            if goal.categoryIDs != nil {
+                                Text("\(scope(goal)) · \(TimeMath.formatDuration(goalTotal))")
+                                    .lineLimit(2)
+                                    .help(scope(goal))
+                            }
+                        }
+                        Spacer(minLength: 8)
+                        Button("调整目标", action: editGoal).buttonStyle(.borderless)
+                            .accessibilityIdentifier("goal.edit")
+                    }.font(.caption).foregroundStyle(.secondary)
+                } else {
+                    Button("设置每日目标…", action: editGoal).buttonStyle(.borderless)
+                        .font(.caption).accessibilityIdentifier("goal.edit")
+                }
+            }
+        }
+    }
+
+    private func scope(_ goal: DailyGoal) -> String {
+        guard let ids = goal.categoryIDs else { return "全部专注" }
+        return controller.snapshot.categories.filter { ids.contains($0.id) }.map(\.name).joined(separator: "、")
+    }
+}
+
+struct CountdownPreview: View {
+    @Bindable var controller: SessionController
+    @Bindable var navigation: WorkbenchNavigation
+    let openDates: () -> Void
+
+    private var pinned: [CountdownRecord] {
+        Array(controller.snapshot.countdowns.filter { $0.isPinned && !$0.isArchived }
+            .sorted { $0.targetDay < $1.targetDay }.prefix(2))
+    }
+
+    var body: some View {
+        if !pinned.isEmpty {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    Text("倒计时").font(.subheadline.weight(.medium))
+                    Spacer()
+                    Button("查看全部") {
+                        navigation.showPlan()
+                        openDates()
+                    }
+                    .buttonStyle(.borderless).font(.caption)
+                    .help("查看全部倒计时").accessibilityIdentifier("countdown.open")
+                }
+                SessionTimeView(controller: controller, refreshIdleDate: true) { now in
+                    let zone = FocusPresentation.timeZone(for: controller.snapshot)
+                    let today = CalendarDay(now, timeZone: zone)
+                    VStack(spacing: 16) {
+                        ForEach(pinned) { record in
+                            let targetDate = FocusPresentation.dayLabel(record.targetDay.date(in: zone), timeZone: zone,
+                                format: record.targetDay.year == today.year ? "M月d日" : "yyyy年M月d日")
+                            Button {
+                                navigation.showCountdownEditor(record)
+                                openDates()
+                            } label: {
+                                HStack(alignment: .center, spacing: 16) {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(record.title).font(.callout.weight(.medium)).lineLimit(2)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                        Text(targetDate).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    Spacer(minLength: 0)
+                                    remainingDays(record.remainingDays(on: today))
+                                }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain).help("编辑\(record.title)")
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(record.title)
+                            .accessibilityValue("\(targetDate)，\(record.remainingLabel(on: today))")
+                            .accessibilityHint("编辑倒计时")
+                            .accessibilityIdentifier("countdown.preview.\(record.id.uuidString)")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func remainingDays(_ days: Int) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            if days == 0 {
+                Text("今天").font(.system(size: 22, weight: .medium))
+            } else {
+                if days < 0 { Text("已过").font(.caption).foregroundStyle(.secondary) }
+                Text("\(abs(days))").font(.system(size: 26, weight: .medium, design: .rounded)).monospacedDigit()
+                Text(days > 0 ? "天后" : "天").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .lineLimit(1).fixedSize(horizontal: true, vertical: false)
+    }
+}

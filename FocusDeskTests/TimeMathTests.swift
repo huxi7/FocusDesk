@@ -1,0 +1,96 @@
+/**
+ * [INPUT]: 依赖片段交集、显式时区与固定日期。
+ * [OUTPUT]: 验证跨午夜、夏令时、秒精度与分类汇总。
+ * [POS]: 纯时间验收；日边界由 Calendar 决定。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+import Foundation
+import Testing
+@testable import FocusDesk
+
+@Suite("每日统计")
+struct TimeMathTests {
+    @Test("23:40 至 00:20 为两天各贡献 20 分钟")
+    func midnightUsesHalfOpenIntersections() throws {
+        let zone = try #require(TimeZone(identifier: "Asia/Shanghai"))
+        let start = testDate("2026-10-28T15:40:00Z")
+        let end = testDate("2026-10-28T16:20:00Z")
+        let session = endedSession(start: start, end: end)
+        #expect(TimeMath.duration(of: session, at: end) == 40 * 60)
+        #expect(TimeMath.contribution(of: session, on: start, timeZone: zone, now: end) == 20 * 60)
+        #expect(TimeMath.contribution(of: session, on: end, timeZone: zone, now: end) == 20 * 60)
+        #expect(session.segments.count == 1)
+    }
+
+    @Test("暂停跨午夜只分配专注片段")
+    func pauseAcrossMidnightContributesNothing() throws {
+        let zone = try #require(TimeZone(identifier: "Asia/Shanghai"))
+        let start = testDate("2026-10-28T15:30:00Z")
+        let pause = testDate("2026-10-28T15:40:00Z")
+        let resume = testDate("2026-10-28T16:20:00Z")
+        let end = testDate("2026-10-28T16:40:00Z")
+        var session = endedSession(start: start, end: pause)
+        session.endedAt = end
+        session.segments.append(SegmentRecord(sessionID: session.id, startedAt: resume, endedAt: end))
+        #expect(TimeMath.contribution(of: session, on: start, timeZone: zone, now: end) == 10 * 60)
+        #expect(TimeMath.contribution(of: session, on: end, timeZone: zone, now: end) == 20 * 60)
+        #expect(TimeMath.duration(of: session, at: end) == 30 * 60)
+    }
+
+    @Test("春季夏令时日只有 23 小时")
+    func springDSTDayDoesNotAssume86400Seconds() throws {
+        let zone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        let start = testDate("2026-03-08T08:00:00Z")
+        let end = testDate("2026-03-09T07:00:00Z")
+        let session = endedSession(start: start, end: end)
+        #expect(TimeMath.contribution(of: session, on: start, timeZone: zone, now: end) == 23 * 3_600)
+        #expect(TimeMath.contribution(of: session, on: end, timeZone: zone, now: end) == 0)
+    }
+
+    @Test("秋季夏令时日包含重复的一小时")
+    func autumnDSTDayHas25Hours() throws {
+        let zone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        let start = testDate("2026-11-01T07:00:00Z")
+        let end = testDate("2026-11-02T08:00:00Z")
+        let session = endedSession(start: start, end: end)
+        #expect(TimeMath.contribution(of: session, on: start, timeZone: zone, now: end) == 25 * 3_600)
+        #expect(TimeMath.contribution(of: session, on: end, timeZone: zone, now: end) == 0)
+    }
+
+    @Test("先汇总原始秒数，未分类计入总量")
+    func aggregationPreservesSecondsBeforeFormatting() {
+        let start = testDate("2026-10-28T10:00:00Z")
+        let first = endedSession(start: start, end: start.addingTimeInterval(20.25))
+        let second = endedSession(start: start.addingTimeInterval(60), end: start.addingTimeInterval(100.75))
+        let now = start.addingTimeInterval(120)
+        let snapshot = WorkspaceSnapshot(exportedAt: now, timeZoneIdentifier: "UTC", sessions: [first, second])
+        let summary = TimeMath.summary(snapshot: snapshot, on: start, now: now)
+        #expect(summary.total == 61)
+        #expect(summary.categories.count == 1)
+        #expect(summary.categories.first?.categoryID == nil)
+        #expect(summary.categories.first?.duration == 61)
+        #expect(TimeMath.clockDuration(summary.total) == "01:01")
+    }
+
+    @Test("历史按实际工作时间排序，不按补录时间排序")
+    func manualEntrySortUsesItsSegments() {
+        let morning = testDate("2026-10-28T08:00:00Z")
+        let afternoon = testDate("2026-10-28T13:00:00Z")
+        let now = testDate("2026-10-28T20:00:00Z")
+        let manual = endedSession(title: "上午补记", start: morning, end: morning.addingTimeInterval(60), source: .manual, createdAt: now)
+        let timer = endedSession(title: "下午工作", start: afternoon, end: afternoon.addingTimeInterval(60))
+        let snapshot = WorkspaceSnapshot(exportedAt: now, timeZoneIdentifier: "UTC", sessions: [manual, timer])
+        let summary = TimeMath.summary(snapshot: snapshot, on: morning, now: now)
+        #expect(summary.sessions.map(\.id) == [timer.id, manual.id])
+    }
+
+    @Test("快照的统计时区决定日期归属")
+    func summaryUsesPersistedTimeZone() {
+        let start = testDate("2026-10-28T16:00:00Z")
+        let end = start.addingTimeInterval(60)
+        let session = endedSession(start: start, end: end)
+        let snapshot = WorkspaceSnapshot(exportedAt: end, timeZoneIdentifier: "Asia/Shanghai", sessions: [session])
+        #expect(TimeMath.summary(snapshot: snapshot, on: testDate("2026-10-28T04:00:00Z"), now: end).total == 0)
+        #expect(TimeMath.summary(snapshot: snapshot, on: testDate("2026-10-29T04:00:00Z"), now: end).total == 60)
+    }
+}

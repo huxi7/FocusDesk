@@ -1,0 +1,13 @@
+2026-11-02 Asia/Shanghai
+Generator validation: two time zones, five times of day, JSON round trip passed.
+Running Dev guard: rejected write while Dev was running.
+Before write: Dev categories=0 sessions=0 countdowns=0 goal=null.
+Empty Dev process 2832 terminated to prevent stale snapshot writes.
+Seeded via WorkspaceState and SQLiteSessionStore: 31 sessions, 32 segments, 3 categories, 3 countdowns.
+Session states: 30 ended, 1 paused.
+Daily goal: 6 hours, Mathematics and English only.
+Before-write protection: /Users/link/Library/Application Support/FocusDesk-Dev/Backups/protection-2026-11-02T101508.184Z-BA2EF3AF-E5FF-46BE-8785-FE3C628E02F0.json
+Independent reopen comparison: exact snapshot match.
+Dev relaunched as process 9961; native UI observation timed out.
+Dev quick_check=ok, production quick_check=ok.
+Production still has 10 ended sessions; original process 66131 retained.

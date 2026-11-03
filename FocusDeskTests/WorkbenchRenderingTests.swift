@@ -1,0 +1,353 @@
+/**
+ * [INPUT]: 依赖真实 SwiftUI 视图、AppKit 离屏渲染和隔离测试快照。
+ * [OUTPUT]: 检查工具栏边界与编辑弹层固有尺寸，生成浅深色布局 PNG。
+ * [POS]: 布局夹具覆盖最窄窗口、长分类与内容分隔线；动画需实机验证。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+import AppKit
+import SwiftUI
+import Testing
+@testable import FocusDesk
+
+@Suite("原生布局快照", .serialized)
+@MainActor
+struct WorkbenchRenderingTests {
+    @Test("渲染工作台的代表状态", .enabled(if: ProcessInfo.processInfo.environment["FOCUSDESK_RENDER_DIR"] != nil))
+    func renderWorkbench() async throws {
+        guard let directory = ProcessInfo.processInfo.environment["FOCUSDESK_RENDER_DIR"] else { return }
+        _ = NSApplication.shared
+        let output = URL(fileURLWithPath: directory, isDirectory: true)
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        let now = testDate("2026-11-02T07:25:00Z")
+        let clock = TestClock(now: now)
+        let snapshot = sample(now: now)
+        let store = MemorySessionStore(snapshot: snapshot)
+        let controller = try SessionController(store: store, clock: clock)
+        let navigation = WorkbenchNavigation()
+        navigation.selectedDate = now
+        let plan = FocusPlanController(workspace: controller.workspace, now: { controller.now })
+        let backup = try BackupService(directory: output.appendingPathComponent("Backups"))
+        func workbench(_ value: SessionController) -> WorkbenchView {
+            WorkbenchView(controller: value,
+                          plan: FocusPlanController(workspace: value.workspace, now: { value.now }),
+                          backup: backup, navigation: navigation)
+        }
+        for scheme in [ColorScheme.light, .dark] {
+            let name = scheme == .light ? "light" : "dark"
+            try await render(MenuPanel(controller: controller, navigation: navigation), size: NSSize(width: 360, height: 570), scheme: scheme, at: output.appendingPathComponent("panel-paused-\(name).png"))
+            try await render(workbench(controller), size: NSSize(width: 980, height: 650), scheme: scheme, at: output.appendingPathComponent("review-\(name).png"), windowChrome: true)
+        }
+        try await render(workbench(controller),
+                         size: NSSize(width: 1280, height: 1250), scheme: .light,
+                         at: output.appendingPathComponent("review-expanded.png"), windowChrome: true)
+        try await render(workbench(controller),
+                         size: NSSize(width: 780, height: 1700), scheme: .light,
+                         at: output.appendingPathComponent("review-narrow.png"), windowChrome: true)
+        navigation.period = .thisWeek
+        try await render(workbench(controller),
+                         size: NSSize(width: 980, height: 1400), scheme: .dark,
+                         at: output.appendingPathComponent("review-this-week.png"), windowChrome: true)
+        navigation.period = .recent
+        let emptyController = try SessionController(store: MemorySessionStore(snapshot: .empty(now: now, timeZone: TimeZone(identifier: "Asia/Shanghai")!)), clock: clock)
+        try await render(workbench(emptyController),
+                         size: NSSize(width: 980, height: 1400), scheme: .light,
+                         at: output.appendingPathComponent("review-empty.png"), windowChrome: true)
+        try await render(DailyGoalEditor(controller: controller, plan: plan), size: NSSize(width: 480, height: 470), scheme: .light, at: output.appendingPathComponent("goal.png"), contentSized: true)
+        navigation.showPlan()
+        try await render(workbench(controller), size: NSSize(width: 980, height: 720), scheme: .light,
+                         at: output.appendingPathComponent("dates.png"), windowChrome: true)
+        try await render(workbench(controller), size: NSSize(width: 780, height: 640), scheme: .dark,
+                         at: output.appendingPathComponent("plan-narrow.png"), windowChrome: true)
+        navigation.page = .overview
+        try await render(CountdownEditor(controller: controller, plan: plan, record: snapshot.countdowns[0]), size: NSSize(width: 480, height: 500), scheme: .light, at: output.appendingPathComponent("date-editor.png"), contentSized: true)
+        navigation.addCountdown(in: snapshot, now: now)
+        let editor = try #require(navigation.planEditor)
+        guard case .countdown(let newCountdown) = editor else { return }
+        navigation.planEditor = nil
+        navigation.page = .overview
+        try await render(CountdownEditor(controller: controller, plan: plan, record: newCountdown),
+                         size: NSSize(width: 480, height: 500), scheme: .light,
+                         at: output.appendingPathComponent("date-new-pin-full.png"), contentSized: true)
+        var archivedSnapshot = snapshot
+        archivedSnapshot.countdowns = snapshot.countdowns.map { record in
+            var archived = record
+            archived.isArchived = true
+            archived.isPinned = false
+            return archived
+        }
+        let archivedController = try SessionController(store: MemorySessionStore(snapshot: archivedSnapshot), clock: clock)
+        navigation.showPlan()
+        try await render(workbench(archivedController),
+                         size: NSSize(width: 980, height: 720), scheme: .light,
+                         at: output.appendingPathComponent("dates-archived.png"), windowChrome: true)
+        let toolbarControls = HStack(spacing: 16) {
+            Picker("回顾时段", selection: .constant(ReviewPeriod.recent)) {
+                ForEach(ReviewPeriod.allCases) { Text($0.rawValue).tag($0) }
+            }.pickerStyle(.segmented).labelsHidden().fixedSize()
+            ReviewCategoryPicker(snapshot: snapshot, selection: .constant(.all)).fixedSize()
+            ReviewCategoryPicker(snapshot: snapshot, selection: .constant(.category(snapshot.categories[0].id))).fixedSize()
+        }.padding(16)
+        try await render(toolbarControls, size: NSSize(width: 588, height: 66), scheme: .light,
+                         at: output.appendingPathComponent("toolbar-controls.png"))
+        let zone = TimeZone(identifier: "Asia/Shanghai")!
+        try await render(HStack {
+            ReviewDateButton(date: now.addingTimeInterval(-86400), now: now, timeZone: zone, select: { _ in })
+            ReviewDayControls(date: now.addingTimeInterval(-86400), now: now, timeZone: zone, select: { _ in })
+        }, size: NSSize(width: 300, height: 55), scheme: .light,
+                         at: output.appendingPathComponent("date-navigation.png"))
+        try await render(ReviewCalendar(date: now, now: now, timeZone: zone, select: { _ in }),
+                         size: NSSize(width: 300, height: 300), scheme: .light, at: output.appendingPathComponent("calendar.png"))
+        navigation.showSettings()
+        try await render(workbench(controller), size: NSSize(width: 980, height: 780), scheme: .light,
+                         at: output.appendingPathComponent("settings.png"), windowChrome: true)
+        try await render(workbench(controller), size: NSSize(width: 780, height: 640), scheme: .light,
+                         at: output.appendingPathComponent("settings-narrow.png"), windowChrome: true)
+        navigation.showDay(now)
+        try await render(workbench(controller), size: NSSize(width: 980, height: 650), scheme: .light,
+                         at: output.appendingPathComponent("settings-after-records.png"), windowChrome: true,
+                         transition: { navigation.showSettings() })
+        try await render(workbench(controller), size: NSSize(width: 780, height: 640), scheme: .light,
+                         at: output.appendingPathComponent("records-after-settings.png"), windowChrome: true,
+                         transition: { navigation.showDay(now) })
+        navigation.showDay(now, sessionID: snapshot.sessions.last?.id)
+        try await render(workbench(controller), size: NSSize(width: 980, height: 650), scheme: .light, at: output.appendingPathComponent("records.png"), windowChrome: true)
+        navigation.showDay(testDate("2026-10-28T07:25:00Z"))
+        try await render(workbench(controller), size: NSSize(width: 900, height: 650),
+                         scheme: .light, at: output.appendingPathComponent("records-compact.png"), windowChrome: true)
+        try await render(workbench(controller), size: NSSize(width: 1280, height: 650),
+                         scheme: .dark, at: output.appendingPathComponent("records-wide-dark.png"), windowChrome: true)
+        for width in [780.0, 840.0] {
+            try await render(workbench(controller),
+                             size: NSSize(width: width, height: 540), scheme: .light,
+                             at: output.appendingPathComponent("records-narrow-\(Int(width)).png"), windowChrome: true)
+        }
+        var longSnapshot = snapshot
+        longSnapshot.categories[0].name = "一个用于检查工具栏收缩的超长分类名称"
+        let longController = try SessionController(store: MemorySessionStore(snapshot: longSnapshot), clock: clock)
+        navigation.filter = .category(longSnapshot.categories[0].id)
+        try await render(workbench(longController),
+                         size: NSSize(width: 780, height: 540), scheme: .light,
+                         at: output.appendingPathComponent("records-long-category.png"), windowChrome: true)
+        try await render(workbench(longController),
+                         size: NSSize(width: 980, height: 540), scheme: .light,
+                         at: output.appendingPathComponent("records-long-category-wide.png"), windowChrome: true)
+        navigation.filter = .all
+        try await render(workbench(controller),
+                         size: NSSize(width: 980, height: 540), scheme: .light,
+                         at: output.appendingPathComponent("records-resize-expanded.png"), windowChrome: true,
+                         initialSize: NSSize(width: 780, height: 540))
+        try await render(workbench(controller),
+                         size: NSSize(width: 780, height: 540), scheme: .light,
+                         at: output.appendingPathComponent("records-resize-contracted.png"), windowChrome: true,
+                         initialSize: NSSize(width: 980, height: 540))
+        try controller.resume()
+        clock.advance(100)
+        try await render(MenuPanel(controller: controller, navigation: navigation), size: NSSize(width: 360, height: 570), scheme: .light, at: output.appendingPathComponent("panel-running.png"))
+        let ended = try #require(controller.currentSession)
+        try controller.end()
+        let completion = SessionCompletion()
+        completion.show(ended)
+        try await render(MenuPanel(controller: controller, navigation: navigation, completion: completion),
+                         size: NSSize(width: 360, height: 570), scheme: .light,
+                         at: output.appendingPathComponent("panel-ended.png"))
+        completion.show(ended)
+        completion.beginEditing()
+        try await render(MenuPanel(controller: controller, navigation: navigation, completion: completion),
+                         size: NSSize(width: 360, height: 600), scheme: .light,
+                         at: output.appendingPathComponent("panel-note.png"))
+        try await render(MenuPanel(controller: controller, navigation: navigation), size: NSSize(width: 360, height: 570), scheme: .light, at: output.appendingPathComponent("panel-idle.png"))
+        var singleDate = snapshot
+        singleDate.countdowns = [snapshot.countdowns[0]]
+        singleDate.countdowns[0].title = "福建专升本高等数学阶段复习与模拟考试"
+        let singleController = try SessionController(store: MemorySessionStore(snapshot: singleDate), clock: clock)
+        try await render(MenuPanel(controller: singleController, navigation: WorkbenchNavigation()),
+                         size: NSSize(width: 360, height: 570), scheme: .light,
+                         at: output.appendingPathComponent("panel-one-date.png"))
+        singleDate.countdowns = []
+        let noDateController = try SessionController(store: MemorySessionStore(snapshot: singleDate), clock: clock)
+        try await render(MenuPanel(controller: noDateController, navigation: WorkbenchNavigation()),
+                         size: NSSize(width: 360, height: 520), scheme: .light,
+                         at: output.appendingPathComponent("panel-no-dates.png"))
+    }
+
+    @Test("编辑弹层按内容收缩并限制长列表高度", .enabled(if: ProcessInfo.processInfo.environment["FOCUSDESK_RENDER_DIR"] != nil))
+    func renderEditors() async throws {
+        guard let directory = ProcessInfo.processInfo.environment["FOCUSDESK_RENDER_DIR"] else { return }
+        _ = NSApplication.shared
+        let output = URL(fileURLWithPath: directory, isDirectory: true)
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        let now = testDate("2026-11-02T07:25:00Z")
+        let snapshot = sample(now: now)
+        let controller = try SessionController(store: MemorySessionStore(snapshot: snapshot), clock: TestClock(now: now))
+        let plan = FocusPlanController(workspace: controller.workspace, now: { controller.now })
+        let zone = TimeZone(identifier: "Asia/Shanghai")!
+        func capture<Content: View>(_ content: Content, name: String, width: CGFloat, scheme: ColorScheme) async throws {
+            let host = NSHostingView(rootView: content.environment(\.locale, Locale(identifier: "zh_CN")))
+            let size = host.fittingSize
+            #expect(abs(size.width - width) < 1, "弹层宽度遵守编辑外壳约束")
+            #expect(size.height > 100 && size.height <= 540, "内容不得把动作推出最窄工作台")
+            print("Editor layout \(name): \(size)")
+            try await render(content, size: size, scheme: scheme, at: output.appendingPathComponent("\(name).png"))
+        }
+        for scheme in [ColorScheme.light, .dark] {
+            let suffix = scheme == .light ? "light" : "dark"
+            try await capture(CountdownEditor(controller: controller, plan: plan, record: snapshot.countdowns[0]),
+                              name: "sheet-countdown-\(suffix)", width: 480, scheme: scheme)
+            try await capture(DailyGoalEditor(controller: controller, plan: plan),
+                              name: "sheet-goal-\(suffix)", width: 480, scheme: scheme)
+            try await capture(SessionEditor(controller: controller, target: .manual(on: now, now: now, timeZone: zone)),
+                              name: "sheet-manual-\(suffix)", width: 560, scheme: scheme)
+            try await capture(SessionEditor(controller: controller, target: SessionEditorTarget(session: snapshot.sessions.last!)),
+                              name: "sheet-session-\(suffix)", width: 560, scheme: scheme)
+            try await capture(NoteEditor(controller: controller, session: snapshot.sessions.last!),
+                              name: "sheet-note-\(suffix)", width: 480, scheme: scheme)
+        }
+        var many = snapshot
+        for index in 1...20 {
+            many.categories.append(CategoryRecord(name: "分类 \(index)", createdAt: now, updatedAt: now))
+        }
+        let manyController = try SessionController(store: MemorySessionStore(snapshot: many), clock: TestClock(now: now))
+        try await capture(DailyGoalEditor(controller: manyController,
+                                         plan: FocusPlanController(workspace: manyController.workspace, now: { now })),
+                          name: "sheet-goal-many", width: 480, scheme: .light)
+        var session = snapshot.sessions.last!
+        let segment = session.segments[0]
+        session.segments = (0..<8).map { index in
+            SegmentRecord(sessionID: session.id,
+                          startedAt: segment.startedAt.addingTimeInterval(Double(index) * -3600),
+                          endedAt: segment.startedAt.addingTimeInterval(Double(index) * -3600 + 1200))
+        }
+        controller.errorMessage = "结束时间必须晚于开始时间。请调整片段后重新保存。"
+        try await capture(SessionEditor(controller: controller, target: SessionEditorTarget(session: session)),
+                          name: "sheet-session-many-error", width: 560, scheme: .light)
+    }
+
+    private func render<Content: View>(_ content: Content, size requestedSize: NSSize, scheme: ColorScheme, at url: URL,
+                                       windowChrome: Bool = false, initialSize: NSSize? = nil,
+                                       transition: (() -> Void)? = nil, contentSized: Bool = false) async throws {
+        let size = contentSized ? NSHostingView(rootView: content.environment(\.locale, Locale(identifier: "zh_CN"))).fittingSize : requestedSize
+        let startingSize = initialSize ?? size
+        let appearance = NSAppearance(named: scheme == .light ? .aqua : .darkAqua)!
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: startingSize), styleMask: windowChrome ? [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView] : [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        if windowChrome { window.toolbarStyle = .unified }
+        NSApp.appearance = appearance
+        window.appearance = appearance
+        let hostingController = NSHostingController(rootView: content.background(Color(nsColor: .windowBackgroundColor)).environment(\.colorScheme, scheme).environment(\.locale, Locale(identifier: "zh_CN")))
+        window.contentViewController = hostingController
+        window.setContentSize(startingSize)
+        let hosting = hostingController.view
+        hosting.appearance = appearance
+        hosting.frame = NSRect(origin: .zero, size: startingSize)
+        hosting.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(120))
+        transition?()
+        window.setContentSize(size)
+        hosting.frame = NSRect(origin: .zero, size: size)
+        hosting.layoutSubtreeIfNeeded()
+        if initialSize != nil || transition != nil {
+            try await Task.sleep(for: .milliseconds(120))
+            hosting.layoutSubtreeIfNeeded()
+        }
+        window.displayIfNeeded()
+        let captureView = windowChrome ? (window.contentView?.superview ?? hosting) : hosting
+        if windowChrome {
+            let toolbar = try #require(window.toolbar)
+            #expect(window.titlebarSeparatorStyle == .none, "工作台不显示工具栏下方的分隔线")
+            print("Toolbar layout \(url.lastPathComponent): \(toolbar.items.count) items")
+            var frames: [String: NSRect] = [:]
+            for item in toolbar.items {
+                if let view = item.view {
+                    let parent = try #require(view.superview)
+                    // 防止控件垂直溢出工具栏，或与另一个控件重叠。
+                    #expect(view.frame.width >= view.intrinsicContentSize.width - 0.5, "工具栏不得截断固有宽度的按钮标签")
+                    #expect(view.frame.minY >= parent.bounds.minY)
+                    #expect(view.frame.maxY <= parent.bounds.maxY)
+                    let frame = view.convert(view.bounds, to: captureView)
+                    print("  \(item.itemIdentifier.rawValue): window \(frame), intrinsic: \(view.intrinsicContentSize)")
+                    if item.itemIdentifier.rawValue == "history.add" {
+                        #expect(frame.midX > captureView.bounds.width * 0.75, "补记应留在工具栏右侧")
+                    }
+                    #expect(frame.minX >= captureView.bounds.minX - 0.5)
+                    #expect(frame.maxX <= captureView.bounds.maxX + 0.5)
+                    #expect(frames.values.allSatisfy { !$0.intersects(frame) }, "工具栏控件 \(item.itemIdentifier.rawValue) 与先前控件重叠：\(frame)")
+                    frames[item.itemIdentifier.rawValue] = frame
+                }
+            }
+            if url.lastPathComponent.hasPrefix("review-") || url.lastPathComponent.hasPrefix("records") {
+                try verifyReviewToolbar(frames, toolbar: toolbar)
+            }
+            if url.lastPathComponent.hasPrefix("settings") {
+                #expect(frames.keys.allSatisfy { $0.contains("toggleSidebar") }, "设置页不保留回顾工具栏或重复局部导航")
+            }
+        }
+        if windowChrome && url.lastPathComponent.hasPrefix("records") {
+            func splitViews(in view: NSView) -> [NSSplitView] {
+                ((view as? NSSplitView).map { [$0] } ?? []) + view.subviews.flatMap { splitViews(in: $0) }
+            }
+            let splits = splitViews(in: hosting)
+            print("Record content native split views: \(splits.count)")
+            #expect(splits.count <= 1, "记录内容不得嵌套原生分栏")
+        }
+        let representation = try #require(captureView.bitmapImageRepForCachingDisplay(in: captureView.bounds))
+        appearance.performAsCurrentDrawingAppearance {
+            captureView.cacheDisplay(in: captureView.bounds, to: representation)
+        }
+        let data = try #require(representation.representation(using: .png, properties: [:]))
+        try data.write(to: url)
+        window.contentViewController = nil
+        window.close()
+    }
+
+    private func verifyReviewToolbar(_ frames: [String: NSRect], toolbar: NSToolbar) throws {
+        let category = try #require(frames["review.category.full"] ?? frames["review.category.compact"])
+        let add = try #require(frames["history.add"])
+        let time: NSRect
+        if let period = frames["review.period"] {
+            time = period
+        } else {
+            let date = try #require(frames["history.date.full"] ?? frames["history.date.compact"])
+            let days = try #require(frames["history.dayNavigation.full"] ?? frames["history.dayNavigation.compact"])
+            let copy = try #require(frames["history.copy"])
+            #expect(date.maxX <= days.minX, "当前日期在前，翻日操作在后")
+            #expect(days.minX - date.maxX < days.height, "日期与翻日保持相邻")
+            #expect(copy.maxX <= add.minX, "复制在前，补记位于最右侧")
+            time = date.union(days)
+        }
+        #expect(category.maxX < time.minX, "分类筛选位于时间导航左侧")
+        #expect(time.maxX < add.minX, "记录操作位于时间导航右侧")
+
+        let timeIDs = frames.keys.filter { $0 == "review.period" || $0.hasPrefix("history.date.") || $0.hasPrefix("history.dayNavigation.") }
+        let centered = Set(toolbar.centeredItemIdentifiers.map(\.rawValue))
+        #expect(Set(timeIDs).isSubset(of: centered), "时间导航由系统统一居中")
+    }
+
+    private func sample(now: Date) -> WorkspaceSnapshot {
+        let zone = TimeZone(identifier: "Asia/Shanghai")!
+        let calendar = TimeMath.calendar(timeZone: zone)
+        let math = CategoryRecord(id: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!, name: "数学", createdAt: now, updatedAt: now)
+        let english = CategoryRecord(id: UUID(uuidString: "00000000-0000-0000-0000-000000000002")!, name: "英语", createdAt: now, updatedAt: now)
+        let coding = CategoryRecord(id: UUID(uuidString: "00000000-0000-0000-0000-000000000003")!, name: "开发", createdAt: now, updatedAt: now)
+        var snapshot = WorkspaceSnapshot(exportedAt: now, timeZoneIdentifier: zone.identifier, categories: [math, english, coding])
+        for index in 1...6 {
+            let day = calendar.date(byAdding: .day, value: -index, to: calendar.startOfDay(for: now))!
+            let start = day.addingTimeInterval(9 * 3600)
+            snapshot.sessions.append(endedSession(title: "高等数学 · 极限与连续", start: start, end: start.addingTimeInterval(Double([0, 7200, 5400, 8400, 3600, 6100, 7800][index])), categoryID: math.id))
+            let afternoon = day.addingTimeInterval(14 * 3600)
+            snapshot.sessions.append(endedSession(title: "单词复习", start: afternoon, end: afternoon.addingTimeInterval(Double(index) * 650 + 2400), categoryID: english.id))
+        }
+        snapshot.sessions.append(endedSession(title: "英语 · 单词与阅读", start: now.addingTimeInterval(-14000), end: now.addingTimeInterval(-8800), categoryID: english.id))
+        var current = SessionRecord(title: "高等数学 · 极限与连续", categoryID: math.id, note: "例题 12 已完成，下次从第 48 页继续。", status: .paused, createdAt: now.addingTimeInterval(-8000), updatedAt: now.addingTimeInterval(-300))
+        current.segments = [
+            SegmentRecord(sessionID: current.id, startedAt: now.addingTimeInterval(-8000), endedAt: now.addingTimeInterval(-5000)),
+            SegmentRecord(sessionID: current.id, startedAt: now.addingTimeInterval(-4600), endedAt: now.addingTimeInterval(-300))
+        ]
+        snapshot.sessions.append(current)
+        snapshot.dailyGoal = DailyGoal(categoryIDs: [math.id, english.id])
+        snapshot.countdowns = [
+            CountdownRecord(title: "大学英语四级", startDay: CalendarDay(year: 2026, month: 9, day: 1), targetDay: CalendarDay(year: 2026, month: 12, day: 12)),
+            CountdownRecord(title: "专升本 · 阶段复习", startDay: CalendarDay(year: 2026, month: 10, day: 1), targetDay: CalendarDay(year: 2027, month: 3, day: 20))
+        ]
+        return snapshot
+    }
+}

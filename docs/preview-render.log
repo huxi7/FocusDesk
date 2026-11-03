@@ -1,0 +1,144 @@
+◇ Test run started.
+◇ Suite "工作台导航" started.
+◇ Suite "原生布局快照" started.
+◇ Test "渲染工作台的代表状态" started.
+✔ Suite "工作台导航" passed after 0.206 seconds.
+Toolbar layout review-light.png: 7 items
+  com.apple.SwiftUI.navigationSplitView.toggleSidebar: window (116.0, 606.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
+  review.period: window (479.0, 606.0, 187.5, 36.0), intrinsic: (187.5, 36.0)
+  review.category.full: window (168.5, 606.0, 76.5, 36.0), intrinsic: (76.5, 36.0)
+  history.add: window (936.0, 606.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
+Toolbar layout review-dark.png: 7 items
+  com.apple.SwiftUI.navigationSplitView.toggleSidebar: window (116.0, 606.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
+  review.period: window (479.0, 606.0, 187.5, 36.0), intrinsic: (187.5, 36.0)
+  review.category.full: window (168.5, 606.0, 76.5, 36.0), intrinsic: (76.5, 36.0)
+  history.add: window (936.0, 606.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
+Toolbar layout review-expanded.png: 7 items
+  com.apple.SwiftUI.navigationSplitView.toggleSidebar: window (116.0, 1206.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
+  review.period: window (629.0, 1206.0, 187.5, 36.0), intrinsic: (187.5, 36.0)
+  review.category.full: window (168.5, 1206.0, 76.5, 36.0), intrinsic: (76.5, 36.0)
+  history.add: window (1236.0, 1206.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
+Toolbar layout review-narrow.png: 7 items
+  com.apple.SwiftUI.navigationSplitView.toggleSidebar: window (116.0, 1656.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
+  review.period: window (379.0, 1656.0, 187.5, 36.0), intrinsic: (187.5, 36.0)
+  review.category.compact: window (168.0, 1656.0, 45.0, 36.0), intrinsic: (45.0, 36.0)
+  history.add: window (736.0, 1656.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
+Toolbar layout review-this-week.png: 7 items
+  com.apple.SwiftUI.navigationSplitView.toggleSidebar: window (116.0, 1356.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
+  review.period: window (479.0, 1356.0, 187.5, 36.0), intrinsic: (187.5, 36.0)
+  review.category.full: window (168.5, 1356.0, 76.5, 36.0), intrinsic: (76.5, 36.0)
+  history.add: window (936.0, 1356.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
+Toolbar layout review-empty.png: 7 items
+  com.apple.SwiftUI.navigationSplitView.toggleSidebar: window (116.0, 1356.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
+  review.period: window (479.0, 1356.0, 187.5, 36.0), intrinsic: (187.5, 36.0)
+  review.category.full: window (168.5, 1356.0, 76.5, 36.0), intrinsic: (76.5, 36.0)
+  history.add: window (936.0, 1356.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
+Toolbar layout dates.png: 3 items
+  com.apple.SwiftUI.navigationSplitView.toggleSidebar: window (116.0, 676.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
+Toolbar layout plan-narrow.png: 3 items
+  com.apple.SwiftUI.navigationSplitView.toggleSidebar: window (116.0, 596.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
+Toolbar layout dates-archived.png: 3 items
+  com.apple.SwiftUI.navigationSplitView.toggleSidebar: window (116.0, 676.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
+Toolbar layout settings.png: 3 items
+  com.apple.SwiftUI.navigationSplitView.toggleSidebar: window (116.0, 736.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
+Toolbar layout settings-narrow.png: 3 items
+  com.apple.SwiftUI.navigationSplitView.toggleSidebar: window (116.0, 596.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
+Toolbar layout settings-after-records.png: 3 items
+  com.apple.SwiftUI.navigationSplitView.toggleSidebar: window (116.0, 606.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
+Toolbar layout records-after-settings.png: 10 items
+  com.apple.SwiftUI.navigationSplitView.toggleSidebar: window (116.0, 596.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
+  history.date.compact: window (380.0, 596.0, 57.0, 36.0), intrinsic: (57.0, 36.0)
+  history.dayNavigation.compact: window (445.0, 596.0, 120.0, 36.0), intrinsic: (120.0, 36.0)
+  review.category.compact: window (168.0, 596.0, 45.0, 36.0), intrinsic: (45.0, 36.0)
+  history.copy: window (698.0, 596.0, 37.0, 36.0), intrinsic: (37.0, 36.0)
+  history.add: window (735.0, 596.0, 37.0, 36.0), intrinsic: (37.0, 36.0)
+Record content native split views: 1
+Toolbar layout records.png: 10 items
+  com.apple.SwiftUI.navigationSplitView.toggleSidebar: window (116.0, 606.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
+  history.date.full: window (461.5, 606.0, 94.5, 36.0), intrinsic: (94.5, 36.0)
+  history.dayNavigation.full: window (564.0, 606.0, 120.0, 36.0), intrinsic: (120.0, 36.0)
+  review.category.full: window (168.5, 606.0, 76.5, 36.0), intrinsic: (76.5, 36.0)
+  history.copy: window (898.0, 606.0, 37.0, 36.0), intrinsic: (37.0, 36.0)
+  history.add: window (935.0, 606.0, 37.0, 36.0), intrinsic: (37.0, 36.0)
+Record content native split views: 1
+Toolbar layout records-compact.png: 10 items
+  com.apple.SwiftUI.navigationSplitView.toggleSidebar: window (116.0, 606.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
+  history.date.full: window (417.0, 606.0, 103.0, 36.0), intrinsic: (103.0, 36.0)
+  history.dayNavigation.full: window (528.0, 606.0, 120.0, 36.0), intrinsic: (120.0, 36.0)
+  review.category.full: window (168.5, 606.0, 76.5, 36.0), intrinsic: (76.5, 36.0)
+  history.copy: window (818.0, 606.0, 37.0, 36.0), intrinsic: (37.0, 36.0)
+  history.add: window (855.0, 606.0, 37.0, 36.0), intrinsic: (37.0, 36.0)
+Record content native split views: 1
+Toolbar layout records-wide-dark.png: 10 items
+  com.apple.SwiftUI.navigationSplitView.toggleSidebar: window (116.0, 606.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
+  history.date.full: window (607.0, 606.0, 103.0, 36.0), intrinsic: (103.0, 36.0)
+  history.dayNavigation.full: window (718.0, 606.0, 120.0, 36.0), intrinsic: (120.0, 36.0)
+  review.category.full: window (168.5, 606.0, 76.5, 36.0), intrinsic: (76.5, 36.0)
+  history.copy: window (1198.0, 606.0, 37.0, 36.0), intrinsic: (37.0, 36.0)
+  history.add: window (1235.0, 606.0, 37.0, 36.0), intrinsic: (37.0, 36.0)
+Record content native split views: 1
+Toolbar layout records-narrow-780.png: 10 items
+  com.apple.SwiftUI.navigationSplitView.toggleSidebar: window (116.0, 548.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
+  history.date.compact: window (376.0, 548.0, 65.5, 36.0), intrinsic: (65.5, 36.0)
+  history.dayNavigation.compact: window (449.5, 548.0, 120.0, 36.0), intrinsic: (120.0, 36.0)
+  review.category.compact: window (168.0, 548.0, 45.0, 36.0), intrinsic: (45.0, 36.0)
+  history.copy: window (698.0, 548.0, 37.0, 36.0), intrinsic: (37.0, 36.0)
+  history.add: window (735.0, 548.0, 37.0, 36.0), intrinsic: (37.0, 36.0)
+Record content native split views: 1
+Toolbar layout records-narrow-840.png: 10 items
+  com.apple.SwiftUI.navigationSplitView.toggleSidebar: window (116.0, 548.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
+  history.date.compact: window (406.0, 548.0, 65.5, 36.0), intrinsic: (65.5, 36.0)
+  history.dayNavigation.compact: window (479.5, 548.0, 120.0, 36.0), intrinsic: (120.0, 36.0)
+  review.category.compact: window (168.0, 548.0, 45.0, 36.0), intrinsic: (45.0, 36.0)
+  history.copy: window (758.0, 548.0, 37.0, 36.0), intrinsic: (37.0, 36.0)
+  history.add: window (795.0, 548.0, 37.0, 36.0), intrinsic: (37.0, 36.0)
+Record content native split views: 1
+Toolbar layout records-long-category.png: 10 items
+  com.apple.SwiftUI.navigationSplitView.toggleSidebar: window (116.0, 548.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
+  history.date.compact: window (376.0, 548.0, 65.5, 36.0), intrinsic: (65.5, 36.0)
+  history.dayNavigation.compact: window (449.5, 548.0, 120.0, 36.0), intrinsic: (120.0, 36.0)
+  review.category.compact: window (168.0, 548.0, 45.0, 36.0), intrinsic: (45.0, 36.0)
+  history.copy: window (698.0, 548.0, 37.0, 36.0), intrinsic: (37.0, 36.0)
+  history.add: window (735.0, 548.0, 37.0, 36.0), intrinsic: (37.0, 36.0)
+Record content native split views: 1
+Toolbar layout records-long-category-wide.png: 10 items
+  com.apple.SwiftUI.navigationSplitView.toggleSidebar: window (116.0, 548.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
+  history.date.full: window (457.0, 548.0, 103.0, 36.0), intrinsic: (103.0, 36.0)
+  history.dayNavigation.full: window (568.0, 548.0, 120.0, 36.0), intrinsic: (120.0, 36.0)
+  review.category.full: window (168.5, 548.0, 136.5, 36.0), intrinsic: (136.5, 36.0)
+  history.copy: window (898.0, 548.0, 37.0, 36.0), intrinsic: (37.0, 36.0)
+  history.add: window (935.0, 548.0, 37.0, 36.0), intrinsic: (37.0, 36.0)
+Record content native split views: 1
+Toolbar layout records-resize-expanded.png: 10 items
+  com.apple.SwiftUI.navigationSplitView.toggleSidebar: window (116.0, 548.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
+  history.date.full: window (457.0, 548.0, 103.0, 36.0), intrinsic: (103.0, 36.0)
+  history.dayNavigation.full: window (568.0, 548.0, 120.0, 36.0), intrinsic: (120.0, 36.0)
+  review.category.full: window (168.5, 548.0, 76.5, 36.0), intrinsic: (76.5, 36.0)
+  history.copy: window (898.0, 548.0, 37.0, 36.0), intrinsic: (37.0, 36.0)
+  history.add: window (935.0, 548.0, 37.0, 36.0), intrinsic: (37.0, 36.0)
+Record content native split views: 1
+Toolbar layout records-resize-contracted.png: 10 items
+  com.apple.SwiftUI.navigationSplitView.toggleSidebar: window (116.0, 548.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
+  history.date.compact: window (376.0, 548.0, 65.5, 36.0), intrinsic: (65.5, 36.0)
+  history.dayNavigation.compact: window (449.5, 548.0, 120.0, 36.0), intrinsic: (120.0, 36.0)
+  review.category.compact: window (168.0, 548.0, 45.0, 36.0), intrinsic: (45.0, 36.0)
+  history.copy: window (698.0, 548.0, 37.0, 36.0), intrinsic: (37.0, 36.0)
+  history.add: window (735.0, 548.0, 37.0, 36.0), intrinsic: (37.0, 36.0)
+Record content native split views: 1
+✔ Test "渲染工作台的代表状态" passed after 12.031 seconds.
+◇ Test "编辑弹层按内容收缩并限制长列表高度" started.
+Editor layout sheet-countdown-light: (480.0, 328.0)
+Editor layout sheet-goal-light: (480.0, 399.0)
+Editor layout sheet-manual-light: (560.0, 411.0)
+Editor layout sheet-session-light: (560.0, 518.0)
+Editor layout sheet-note-light: (480.0, 325.0)
+Editor layout sheet-countdown-dark: (480.0, 328.0)
+Editor layout sheet-goal-dark: (480.0, 399.0)
+Editor layout sheet-manual-dark: (560.0, 411.0)
+Editor layout sheet-session-dark: (560.0, 518.0)
+Editor layout sheet-note-dark: (480.0, 325.0)
+Editor layout sheet-goal-many: (480.0, 449.0)
+Editor layout sheet-session-many-error: (560.0, 521.0)
+✔ Test "编辑弹层按内容收缩并限制长列表高度" passed after 2.727 seconds.
+✔ Suite "原生布局快照" passed after 14.759 seconds.
+✔ Test run with 93 tests in 15 suites passed after 14.759 seconds.

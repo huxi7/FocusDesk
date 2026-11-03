@@ -1,0 +1,127 @@
+/**
+ * [INPUT]: 依赖 SwiftUI、Domain 值类型与 SessionController。
+ * [OUTPUT]: 提供日期和时长格式、分类选择与统一错误提示。
+ * [POS]: Features 的显示边界；时间事实仍由 Domain 计算。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+import SwiftUI
+
+enum FocusPresentation {
+    static func timeZone(for snapshot: WorkspaceSnapshot) -> TimeZone {
+        TimeZone(identifier: snapshot.timeZoneIdentifier) ?? .current
+    }
+
+    static func categoryName(_ id: UUID?, in snapshot: WorkspaceSnapshot) -> String {
+        snapshot.categories.first { $0.id == id }?.name ?? "未分类"
+    }
+
+    static func date(_ value: Date, timeZone: TimeZone, time: Bool = false) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = .current
+        formatter.timeZone = timeZone
+        formatter.dateStyle = .medium
+        formatter.timeStyle = time ? .medium : .none
+        return formatter.string(from: value)
+    }
+
+    static func time(_ value: Date, timeZone: TimeZone) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = .current
+        formatter.timeZone = timeZone
+        formatter.dateStyle = .none
+        formatter.timeStyle = .medium
+        return formatter.string(from: value)
+    }
+
+    static func range(_ start: Date, _ end: Date, timeZone: TimeZone) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        if calendar.isDate(start, inSameDayAs: end) {
+            return "\(date(start, timeZone: timeZone))  \(time(start, timeZone: timeZone)) — \(time(end, timeZone: timeZone))"
+        }
+        return "\(date(start, timeZone: timeZone, time: true)) — \(date(end, timeZone: timeZone, time: true))"
+    }
+
+    static func status(_ status: SessionStatus) -> String {
+        switch status {
+        case .running: "正在专注"
+        case .paused: "已暂停"
+        case .ended: "已结束"
+        }
+    }
+
+    static func initialRange(on date: Date, now: Date, timeZone: TimeZone) -> TimeRange {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        if calendar.isDate(date, inSameDayAs: now) {
+            return TimeRange(start: max(calendar.startOfDay(for: now), now.addingTimeInterval(-1_500)), end: now)
+        }
+        let start = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: date) ?? date
+        return TimeRange(start: start, end: start.addingTimeInterval(1_500))
+    }
+}
+
+struct CategoryPicker: View {
+    @Binding var selection: UUID?
+    let categories: [CategoryRecord]
+
+    private var choices: [CategoryRecord] {
+        categories.filter { !$0.isArchived || $0.id == selection }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    var body: some View {
+        Picker("分类", selection: $selection) {
+            Text("未分类").tag(Optional<UUID>.none)
+            ForEach(choices) { category in
+                Text(category.name + (category.isArchived ? "（已归档）" : ""))
+                    .tag(Optional(category.id))
+            }
+        }
+        .pickerStyle(.menu)
+        .accessibilityIdentifier("session.category")
+    }
+}
+
+struct ControllerErrorNotice: View {
+    @Bindable var controller: SessionController
+
+    var body: some View {
+        if let message = controller.errorMessage {
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.red)
+                    .accessibilityHidden(true)
+                Text(message)
+                    .font(.callout)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button("关闭错误提示", systemImage: "xmark") {
+                    controller.errorMessage = nil
+                }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+                .help("关闭错误提示")
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("action.error")
+        }
+    }
+}
+
+extension FocusPresentation {
+    static func shortDuration(_ seconds: TimeInterval) -> String {
+        let minutes = Int(max(0, seconds) / 60)
+        if minutes == 0 { return seconds > 0 ? "不足 1 分钟" : "0 分钟" }
+        if minutes < 60 { return "\(minutes) 分钟" }
+        return minutes % 60 == 0 ? "\(minutes / 60) 小时" : "\(minutes / 60) 小时 \(minutes % 60) 分"
+    }
+
+    static func dayLabel(_ date: Date, timeZone: TimeZone, format: String = "M月d日 EEEE") -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.timeZone = timeZone
+        formatter.dateFormat = format
+        return formatter.string(from: date)
+    }
+}
