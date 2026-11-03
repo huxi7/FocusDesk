@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖分类汇总、事项排行、快照分类名与记录定位回调。
+ * [INPUT]: 依赖 FocusDesign、分类汇总、事项排行、快照分类名与记录定位回调。
  * [OUTPUT]: 提供宽窗并列、窄窗纵排的分类占比和事项排行。
  * [POS]: 展示投入分配；同名事项按记录标识保留独立事实。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -14,13 +14,13 @@ struct ReviewDistribution: View {
     let select: (ReviewTaskTotal) -> Void
 
     var body: some View {
-        let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 20)) : AnyLayout(VStackLayout(spacing: 20))
+        let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: FocusDesign.Space.section)) : AnyLayout(VStackLayout(spacing: FocusDesign.Space.section))
         layout {
             GroupBox {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: FocusDesign.Space.group) {
                     if summary.categories.isEmpty { empty }
                     ForEach(summary.categories) { category in
-                        VStack(spacing: 7) {
+                        VStack(spacing: FocusDesign.Space.control) {
                             HStack {
                                 Text(category.name).lineLimit(1).help(category.name)
                                 Spacer(minLength: 8)
@@ -31,7 +31,7 @@ struct ReviewDistribution: View {
                                 .controlSize(.small).accessibilityHidden(true)
                         }.accessibilityElement(children: .combine)
                     }
-                }.frame(maxWidth: .infinity, alignment: .leading).padding(12)
+                }.frame(maxWidth: .infinity, alignment: .leading)
             } label: { Text("分类分配").font(.headline) }
             GroupBox {
                 VStack(alignment: .leading, spacing: 0) {
@@ -39,9 +39,9 @@ struct ReviewDistribution: View {
                     ForEach(Array(insights.tasks.prefix(5).enumerated()), id: \.element.id) { index, task in
                         if index > 0 { Divider().padding(.vertical, 10) }
                         Button { select(task) } label: {
-                            HStack(spacing: 12) {
+                            HStack(spacing: FocusDesign.Space.row) {
                                 Text("\(index + 1)").font(.caption).foregroundStyle(.tertiary).frame(width: 12)
-                                VStack(alignment: .leading, spacing: 4) {
+                                VStack(alignment: .leading, spacing: FocusDesign.Space.tight) {
                                     Text(task.title).font(.callout).lineLimit(1)
                                     Text(FocusPresentation.categoryName(task.categoryID, in: snapshot) + " · " +
                                          FocusPresentation.dayLabel(task.latestDate, timeZone: FocusPresentation.timeZone(for: snapshot), format: "M/d"))
@@ -54,7 +54,7 @@ struct ReviewDistribution: View {
                         }.buttonStyle(.plain).help("\(task.title) · 查看记录")
                             .accessibilityIdentifier("review.task.\(task.id.uuidString)")
                     }
-                }.frame(maxWidth: .infinity, alignment: .leading).padding(12)
+                }.frame(maxWidth: .infinity, alignment: .leading)
             } label: { Text("投入最多的事项 · 前 5 项").font(.headline) }
         }
     }

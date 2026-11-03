@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 SwiftUI Form、EditorSheet、备份与工作台导航。
+ * [INPUT]: 依赖统一分组表单、EditorSheet、备份与工作台导航。
  *          ViewState 复用系统 State，避开 SDK 27 同名宏。
  * [OUTPUT]: 在主窗口内集中呈现分类、本机备份和版本信息。
  * [POS]: 编辑时锁定工作台页面；导入校验后才暂停，保护成功后才确认替换。
@@ -28,19 +28,22 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        Form {
-            categoriesSection
-            backupSection
-            if controller.errorMessage != nil {
-                Section { ControllerErrorNotice(controller: controller) }
+        ScrollView {
+            VStack(alignment: .leading, spacing: FocusDesign.Space.section) {
+                categoriesSection
+                backupSection
+                if controller.errorMessage != nil { ControllerErrorNotice(controller: controller) }
+                GroupBox("关于") {
+                    VStack(spacing: FocusDesign.Space.row) {
+                        LabeledContent(AppIdentity.current.displayName, value: appVersion)
+                        LabeledContent("统计时区", value: controller.snapshot.timeZoneIdentifier)
+                    }
+                }
             }
-            Section {
-                LabeledContent(AppIdentity.current.displayName, value: appVersion)
-                LabeledContent("统计时区", value: controller.snapshot.timeZoneIdentifier)
-                LabeledContent("存储", value: "本机")
-            }
+            .frame(maxWidth: FocusDesign.pageWidth)
+            .padding(FocusDesign.Space.page)
+            .frame(maxWidth: .infinity)
         }
-        .formStyle(.grouped)
         .onChange(of: categoryTarget != nil || preparedImport != nil, initial: true) { _, presented in
             navigation.isPagePresenting = presented
         }
@@ -55,57 +58,63 @@ struct SettingsView: View {
     }
 
     private var categoriesSection: some View {
-        Section("分类") {
-            if activeCategories.isEmpty {
-                Text("暂无分类")
-                    .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
+            HStack {
+                Text("分类").font(FocusDesign.sectionTitle)
+                Spacer()
+                Button("新建分类", systemImage: "plus") {
+                    categoryTarget = CategoryEditorTarget(category: nil)
+                }
+                .disabled(controller.isRecovering)
+                .accessibilityIdentifier("settings.addCategory")
             }
-            ForEach(activeCategories) { category in categoryRow(category) }
-            Button("新建分类", systemImage: "plus") {
-                categoryTarget = CategoryEditorTarget(category: nil)
-            }
-            .disabled(controller.isRecovering)
-            .accessibilityIdentifier("settings.addCategory")
-            if !archivedCategories.isEmpty {
-                DisclosureGroup("已归档（\(archivedCategories.count)）", isExpanded: $showArchived) {
-                    ForEach(archivedCategories) { category in categoryRow(category) }
+            FocusSurface {
+                VStack(spacing: FocusDesign.Space.row) {
+                    if activeCategories.isEmpty {
+                        Text("暂无分类").foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    ForEach(activeCategories) { category in categoryRow(category) }
+                    if !archivedCategories.isEmpty {
+                        DisclosureGroup("已归档（\(archivedCategories.count)）", isExpanded: $showArchived) {
+                            VStack(spacing: FocusDesign.Space.row) {
+                                ForEach(archivedCategories) { category in categoryRow(category) }
+                            }.padding(.top, FocusDesign.Space.row)
+                        }
+                    }
                 }
             }
         }
     }
 
     private var backupSection: some View {
-        Section {
-            LabeledContent("最近成功备份") {
-                if let date = backup.lastSuccess {
-                    Text(FocusPresentation.date(date, timeZone: FocusPresentation.timeZone(for: controller.snapshot), time: true))
-                } else {
-                    Text("尚无成功备份").foregroundStyle(.secondary)
+        GroupBox("本机备份") {
+            VStack(alignment: .leading, spacing: FocusDesign.Space.group) {
+                LabeledContent("最近成功备份") {
+                    if let date = backup.lastSuccess {
+                        Text(FocusPresentation.date(date, timeZone: FocusPresentation.timeZone(for: controller.snapshot), time: true))
+                    } else {
+                        Text("尚无成功备份").foregroundStyle(.secondary)
+                    }
+                }
+                if let error = backup.lastError, !error.isEmpty {
+                    Label(error, systemImage: "exclamationmark.triangle")
+                        .font(FocusDesign.detail).foregroundStyle(.red).textSelection(.enabled)
+                }
+                HStack(spacing: FocusDesign.Space.row) {
+                    Button("导出备份…", systemImage: "square.and.arrow.up", action: exportBackup)
+                        .accessibilityIdentifier("settings.export")
+                    Button("从备份恢复…", systemImage: "arrow.counterclockwise", action: prepareImport)
+                        .accessibilityIdentifier("settings.import")
+                    Spacer(minLength: 0)
+                }
+                Text("保留最近 7 份每日备份。恢复前自动保存当前数据。")
+                    .font(.caption).foregroundStyle(.secondary)
+                if let transferMessage {
+                    Text(transferMessage).font(FocusDesign.detail).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("settings.transferResult")
                 }
             }
-            if let error = backup.lastError, !error.isEmpty {
-                Label(error, systemImage: "exclamationmark.triangle")
-                    .font(.callout)
-                    .foregroundStyle(.red)
-                    .textSelection(.enabled)
-            }
-            HStack(spacing: 12) {
-                Button("导出备份…", systemImage: "square.and.arrow.up", action: exportBackup)
-                    .accessibilityIdentifier("settings.export")
-                Button("从备份恢复…", systemImage: "arrow.counterclockwise", action: prepareImport)
-                    .accessibilityIdentifier("settings.import")
-                Spacer(minLength: 0)
-            }
-            if let transferMessage {
-                Text(transferMessage)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("settings.transferResult")
-            }
-        } header: {
-            Text("本机备份")
-        } footer: {
-            Text("保留最近 7 份每日备份。恢复前自动保存当前数据。")
         }
     }
 
@@ -114,15 +123,17 @@ struct SettingsView: View {
     }
 
     private func categoryRow(_ category: CategoryRecord) -> some View {
-        HStack(spacing: 12) {
+        HStack(spacing: FocusDesign.Space.row) {
             Text(category.name)
                 .lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button("重命名") { categoryTarget = CategoryEditorTarget(category: category) }
+                .buttonStyle(.borderless)
                 .accessibilityLabel("重命名分类 \(category.name)")
             Button(category.isArchived ? "恢复" : "归档") {
                 _ = controller.perform { try controller.archiveCategory(id: category.id) }
             }
+            .buttonStyle(.borderless).foregroundStyle(.secondary)
             .accessibilityLabel("\(category.isArchived ? "恢复" : "归档")分类 \(category.name)")
         }
         .disabled(controller.isRecovering)
@@ -196,12 +207,13 @@ private struct CategoryEditor: View {
 
     var body: some View {
         EditorSheet(title: target.category == nil ? "新建分类" : "重命名分类", controller: controller, width: 400) {
-            Form {
-                TextField("名称", text: $name, prompt: Text("分类名称"))
-                    .focused($focused)
-                    .accessibilityIdentifier("settings.categoryName")
+            FocusSurface {
+                EditorField("名称") {
+                    TextField("分类名称", text: $name)
+                        .focused($focused).accessibilityLabel("分类名称")
+                        .accessibilityIdentifier("settings.categoryName")
+                }
             }
-            .formStyle(.columns)
         } actions: {
             Spacer()
             Button("取消", role: .cancel) { dismiss() }

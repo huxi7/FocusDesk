@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖共享快照、每日目标、公历日期与窗口导航。
+ * [INPUT]: 依赖 FocusDesign、共享快照、每日目标、公历日期与窗口导航。
  * [OUTPUT]: 提供今日总投入、分类目标进度与静态倒计时行。
  * [POS]: 浮窗展示当前事实；目标与日期编辑统一进入工作台计划页。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -68,7 +68,7 @@ struct CountdownPreview: View {
 
     var body: some View {
         if !pinned.isEmpty {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
                 HStack {
                     Text("倒计时").font(.subheadline.weight(.medium))
                     Spacer()
@@ -82,7 +82,7 @@ struct CountdownPreview: View {
                 SessionTimeView(controller: controller, refreshIdleDate: true) { now in
                     let zone = FocusPresentation.timeZone(for: controller.snapshot)
                     let today = CalendarDay(now, timeZone: zone)
-                    VStack(spacing: 16) {
+                    VStack(spacing: FocusDesign.Space.group) {
                         ForEach(pinned) { record in
                             let targetDate = FocusPresentation.dayLabel(record.targetDay.date(in: zone), timeZone: zone,
                                 format: record.targetDay.year == today.year ? "M月d日" : "yyyy年M月d日")
@@ -90,7 +90,7 @@ struct CountdownPreview: View {
                                 navigation.showCountdownEditor(record)
                                 openDates()
                             } label: {
-                                HStack(alignment: .center, spacing: 16) {
+                                HStack(alignment: .center, spacing: FocusDesign.Space.group) {
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(record.title).font(.callout.weight(.medium)).lineLimit(2)
                                             .fixedSize(horizontal: false, vertical: true)

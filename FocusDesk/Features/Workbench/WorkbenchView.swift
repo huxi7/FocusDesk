@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖共享导航、控制器、功能页面与 WindowAttachment。
- * [OUTPUT]: 提供连续侧栏、无底色工具栏和计划编辑弹层。
+ * [OUTPUT]: 提供主导航、固定底部设置和统一设计系统的工作台。
  * [POS]: 浮窗只请求定位；此容器拥有稳定的导航与编辑呈现生命周期。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -26,6 +26,7 @@ struct WorkbenchView: View {
             }
         }
         .navigationSplitViewStyle(.balanced)
+        .groupBoxStyle(FocusGroupBoxStyle())
         .navigationTitle(AppIdentity.current.displayName)
         .toolbar(removing: .title)
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
@@ -52,10 +53,29 @@ struct WorkbenchView: View {
                 .tag(WorkbenchPage.records).accessibilityIdentifier("review.records")
             Label("计划", systemImage: "calendar")
                 .tag(WorkbenchPage.plan).accessibilityIdentifier("workbench.plan")
-            Label("设置", systemImage: "gearshape")
-                .tag(WorkbenchPage.settings).accessibilityIdentifier("workbench.settings")
         }
         .listStyle(.sidebar)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            Button { navigation.showSettings() } label: {
+                Label("设置", systemImage: "gearshape")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, FocusDesign.Space.row)
+                    .padding(.vertical, FocusDesign.Space.control)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(navigation.page == .settings ? .primary : .secondary)
+            .background {
+                if navigation.page == .settings {
+                    RoundedRectangle(cornerRadius: 8).fill(.selection)
+                }
+            }
+            .accessibilityAddTraits(navigation.page == .settings ? [.isSelected] : [])
+            .accessibilityIdentifier("workbench.settings")
+            .padding(.horizontal, FocusDesign.Space.control)
+            .padding(.top, FocusDesign.Space.section)
+            .padding(.bottom, FocusDesign.Space.row)
+        }
         .navigationSplitViewColumnWidth(min: 140, ideal: 160, max: 200)
     }
 }

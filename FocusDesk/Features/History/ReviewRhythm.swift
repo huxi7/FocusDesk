@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖逐日汇总、片段洞察与工作区时区。
+ * [INPUT]: 依赖 FocusDesign、逐日汇总、片段洞察与工作区时区。
  * [OUTPUT]: 提供七日片段时间带、片段均值和最长片段。
  * [POS]: 将详情的分段表达扩展到概览；空白只表示没有记录。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -14,15 +14,15 @@ struct ReviewRhythm: View {
 
     var body: some View {
         GroupBox {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack(spacing: 28) {
+            VStack(alignment: .leading, spacing: FocusDesign.Space.group) {
+                HStack(spacing: FocusDesign.Space.section) {
                     statistic("片段数", value: "\(insights.segmentCount) 段")
                     statistic("平均片段", value: duration(insights.averageSegment))
                     statistic("最长片段", value: duration(insights.longestSegment))
                     Spacer(minLength: 0)
                 }
                 .help("片段长度按所选时段裁切；跨午夜的同一个片段只计一次。")
-                VStack(spacing: 8) {
+                VStack(spacing: FocusDesign.Space.control) {
                     HStack {
                         Text("零点")
                         Spacer()
@@ -34,7 +34,7 @@ struct ReviewRhythm: View {
                 }
                 Text("每行代表一个完整日，色块为专注片段；空白表示未记录时间。")
                     .font(.caption).foregroundStyle(.secondary)
-            }.padding(12)
+            }
         } label: { Text("专注节奏").font(.headline) }
     }
 
@@ -54,7 +54,7 @@ struct ReviewRhythm: View {
         let interval = TimeMath.calendar(timeZone: zone).dateInterval(of: .day, for: day.date)!
         let spans = insights.spans.filter { $0.id.day == day.date }
         return Button { select(day.date) } label: {
-            HStack(spacing: 12) {
+            HStack(spacing: FocusDesign.Space.row) {
                 Text(FocusPresentation.dayLabel(day.date, timeZone: zone, format: "E M/d"))
                     .font(.caption).foregroundStyle(.secondary).frame(width: 54, alignment: .leading)
                 GeometryReader { geometry in

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖真实 SwiftUI 视图、AppKit 离屏渲染和隔离测试快照。
- * [OUTPUT]: 检查工具栏边界与编辑弹层固有尺寸，生成浅深色布局 PNG。
+ * [OUTPUT]: 检查工具栏、弹层高度与单一滚动区，生成浅深色布局 PNG。
  * [POS]: 布局夹具覆盖最窄窗口、长分类与内容分隔线；动画需实机验证。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -52,21 +52,21 @@ struct WorkbenchRenderingTests {
         try await render(workbench(emptyController),
                          size: NSSize(width: 980, height: 1400), scheme: .light,
                          at: output.appendingPathComponent("review-empty.png"), windowChrome: true)
-        try await render(DailyGoalEditor(controller: controller, plan: plan), size: NSSize(width: 480, height: 470), scheme: .light, at: output.appendingPathComponent("goal.png"), contentSized: true)
+        try await render(DailyGoalEditor(controller: controller, plan: plan), size: NSSize(width: 500, height: 470), scheme: .light, at: output.appendingPathComponent("goal.png"), contentSized: true)
         navigation.showPlan()
         try await render(workbench(controller), size: NSSize(width: 980, height: 720), scheme: .light,
                          at: output.appendingPathComponent("dates.png"), windowChrome: true)
         try await render(workbench(controller), size: NSSize(width: 780, height: 640), scheme: .dark,
                          at: output.appendingPathComponent("plan-narrow.png"), windowChrome: true)
         navigation.page = .overview
-        try await render(CountdownEditor(controller: controller, plan: plan, record: snapshot.countdowns[0]), size: NSSize(width: 480, height: 500), scheme: .light, at: output.appendingPathComponent("date-editor.png"), contentSized: true)
+        try await render(CountdownEditor(controller: controller, plan: plan, record: snapshot.countdowns[0]), size: NSSize(width: 500, height: 500), scheme: .light, at: output.appendingPathComponent("date-editor.png"), contentSized: true)
         navigation.addCountdown(in: snapshot, now: now)
         let editor = try #require(navigation.planEditor)
         guard case .countdown(let newCountdown) = editor else { return }
         navigation.planEditor = nil
         navigation.page = .overview
         try await render(CountdownEditor(controller: controller, plan: plan, record: newCountdown),
-                         size: NSSize(width: 480, height: 500), scheme: .light,
+                         size: NSSize(width: 500, height: 500), scheme: .light,
                          at: output.appendingPathComponent("date-new-pin-full.png"), contentSized: true)
         var archivedSnapshot = snapshot
         archivedSnapshot.countdowns = snapshot.countdowns.map { record in
@@ -182,23 +182,19 @@ struct WorkbenchRenderingTests {
         let plan = FocusPlanController(workspace: controller.workspace, now: { controller.now })
         let zone = TimeZone(identifier: "Asia/Shanghai")!
         func capture<Content: View>(_ content: Content, name: String, width: CGFloat, scheme: ColorScheme) async throws {
-            let host = NSHostingView(rootView: content.environment(\.locale, Locale(identifier: "zh_CN")))
-            let size = host.fittingSize
-            #expect(abs(size.width - width) < 1, "弹层宽度遵守编辑外壳约束")
-            #expect(size.height > 100 && size.height <= 540, "内容不得把动作推出最窄工作台")
-            print("Editor layout \(name): \(size)")
-            try await render(content, size: size, scheme: scheme, at: output.appendingPathComponent("\(name).png"))
+            try await render(content, size: NSSize(width: width, height: 540), scheme: scheme,
+                             at: output.appendingPathComponent("\(name).png"), contentSized: true)
         }
         for scheme in [ColorScheme.light, .dark] {
             let suffix = scheme == .light ? "light" : "dark"
             try await capture(CountdownEditor(controller: controller, plan: plan, record: snapshot.countdowns[0]),
-                              name: "sheet-countdown-\(suffix)", width: 480, scheme: scheme)
+                              name: "sheet-countdown-\(suffix)", width: 500, scheme: scheme)
             try await capture(DailyGoalEditor(controller: controller, plan: plan),
-                              name: "sheet-goal-\(suffix)", width: 480, scheme: scheme)
+                              name: "sheet-goal-\(suffix)", width: 500, scheme: scheme)
             try await capture(SessionEditor(controller: controller, target: .manual(on: now, now: now, timeZone: zone)),
-                              name: "sheet-manual-\(suffix)", width: 560, scheme: scheme)
+                              name: "sheet-manual-\(suffix)", width: 600, scheme: scheme)
             try await capture(SessionEditor(controller: controller, target: SessionEditorTarget(session: snapshot.sessions.last!)),
-                              name: "sheet-session-\(suffix)", width: 560, scheme: scheme)
+                              name: "sheet-session-\(suffix)", width: 600, scheme: scheme)
             try await capture(NoteEditor(controller: controller, session: snapshot.sessions.last!),
                               name: "sheet-note-\(suffix)", width: 480, scheme: scheme)
         }
@@ -209,7 +205,7 @@ struct WorkbenchRenderingTests {
         let manyController = try SessionController(store: MemorySessionStore(snapshot: many), clock: TestClock(now: now))
         try await capture(DailyGoalEditor(controller: manyController,
                                          plan: FocusPlanController(workspace: manyController.workspace, now: { now })),
-                          name: "sheet-goal-many", width: 480, scheme: .light)
+                          name: "sheet-goal-many", width: 500, scheme: .light)
         var session = snapshot.sessions.last!
         let segment = session.segments[0]
         session.segments = (0..<8).map { index in
@@ -217,15 +213,30 @@ struct WorkbenchRenderingTests {
                           startedAt: segment.startedAt.addingTimeInterval(Double(index) * -3600),
                           endedAt: segment.startedAt.addingTimeInterval(Double(index) * -3600 + 1200))
         }
+        var disabledGoal = snapshot
+        disabledGoal.dailyGoal?.isEnabled = false
+        let disabledController = try SessionController(store: MemorySessionStore(snapshot: disabledGoal), clock: TestClock(now: now))
+        try await capture(DailyGoalEditor(controller: disabledController,
+                                         plan: FocusPlanController(workspace: disabledController.workspace, now: { now })),
+                          name: "sheet-goal-disabled", width: 500, scheme: .light)
         controller.errorMessage = "结束时间必须晚于开始时间。请调整片段后重新保存。"
         try await capture(SessionEditor(controller: controller, target: SessionEditorTarget(session: session)),
-                          name: "sheet-session-many-error", width: 560, scheme: .light)
+                          name: "sheet-session-many-error", width: 600, scheme: .light)
+        controller.errorMessage = [
+            "无法保存这条记录。当前草稿已保留。",
+            "起止时间不得重叠，也不能超过当前时间。",
+            "请检查每个专注片段的日期和时间。",
+            "修改后可以再次保存，也可以取消返回记录页。",
+            "关闭错误提示不会清空当前输入。"
+        ].joined(separator: "\n")
+        try await capture(SessionEditor(controller: controller, target: SessionEditorTarget(session: session)),
+                          name: "sheet-session-multiline-error", width: 600, scheme: .light)
     }
 
     private func render<Content: View>(_ content: Content, size requestedSize: NSSize, scheme: ColorScheme, at url: URL,
                                        windowChrome: Bool = false, initialSize: NSSize? = nil,
                                        transition: (() -> Void)? = nil, contentSized: Bool = false) async throws {
-        let size = contentSized ? NSHostingView(rootView: content.environment(\.locale, Locale(identifier: "zh_CN"))).fittingSize : requestedSize
+        var size = contentSized ? NSHostingView(rootView: content.environment(\.locale, Locale(identifier: "zh_CN"))).fittingSize : requestedSize
         let startingSize = initialSize ?? size
         let appearance = NSAppearance(named: scheme == .light ? .aqua : .darkAqua)!
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: startingSize), styleMask: windowChrome ? [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView] : [.borderless], backing: .buffered, defer: false)
@@ -248,6 +259,24 @@ struct WorkbenchRenderingTests {
         if initialSize != nil || transition != nil {
             try await Task.sleep(for: .milliseconds(120))
             hosting.layoutSubtreeIfNeeded()
+        }
+        if contentSized {
+            // 先让内容测量落地，再验证真实弹层尺寸，避免把初始最大高度当作固有尺寸。
+            for _ in 0..<3 {
+                size = hosting.fittingSize
+                window.setContentSize(size)
+                hosting.frame = NSRect(origin: .zero, size: size)
+                hosting.layoutSubtreeIfNeeded()
+                try await Task.sleep(for: .milliseconds(60))
+            }
+            #expect(abs(size.width - requestedSize.width) < 1, "弹层宽度遵守编辑外壳约束")
+            #expect(size.height > 100 && size.height <= 540, "滚动时动作仍留在最小工作台内")
+            print("Editor layout \(url.lastPathComponent): \(size)")
+            if !url.lastPathComponent.contains("note") {
+                let scrolls = nativeScrollViews(in: hosting)
+                #expect(scrolls.count == 1, "编辑弹层只使用一个滚动区域")
+                print("Editor scroll views: \(scrolls.count)")
+            }
         }
         window.displayIfNeeded()
         let captureView = windowChrome ? (window.contentView?.superview ?? hosting) : hosting
@@ -299,13 +328,18 @@ struct WorkbenchRenderingTests {
         window.close()
     }
 
+    private func nativeScrollViews(in view: NSView) -> [NSScrollView] {
+        ((view as? NSScrollView).map { [$0] } ?? []) + view.subviews.flatMap { nativeScrollViews(in: $0) }
+    }
+
     private func verifyReviewToolbar(_ frames: [String: NSRect], toolbar: NSToolbar) throws {
         let category = try #require(frames["review.category.full"] ?? frames["review.category.compact"])
-        let add = try #require(frames["history.add"])
         let time: NSRect
         if let period = frames["review.period"] {
             time = period
+            #expect(frames["history.add"] == nil, "概览只浏览统计，不显示补记")
         } else {
+            let add = try #require(frames["history.add"])
             let date = try #require(frames["history.date.full"] ?? frames["history.date.compact"])
             let days = try #require(frames["history.dayNavigation.full"] ?? frames["history.dayNavigation.compact"])
             let copy = try #require(frames["history.copy"])
@@ -313,9 +347,9 @@ struct WorkbenchRenderingTests {
             #expect(days.minX - date.maxX < days.height, "日期与翻日保持相邻")
             #expect(copy.maxX <= add.minX, "复制在前，补记位于最右侧")
             time = date.union(days)
+            #expect(time.maxX < add.minX, "记录操作位于时间导航右侧")
         }
         #expect(category.maxX < time.minX, "分类筛选位于时间导航左侧")
-        #expect(time.maxX < add.minX, "记录操作位于时间导航右侧")
 
         let timeIDs = frames.keys.filter { $0 == "review.period" || $0.hasPrefix("history.date.") || $0.hasPrefix("history.dayNavigation.") }
         let centered = Set(toolbar.centeredItemIdentifiers.map(\.rawValue))

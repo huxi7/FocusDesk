@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖 SwiftUI 的日期控件与 TimeRange 草稿绑定。
- * [OUTPUT]: 提供并列起止时间、片段时长与多片段移除动作。
+ * [INPUT]: 依赖 FocusDesign、原生日期控件与 TimeRange 草稿绑定。
+ * [OUTPUT]: 提供灰底片段卡片、并列起止时间与卡片内移除动作。
  * [POS]: 历史编辑和异常恢复共享此表单；控制器执行最终校验。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -12,7 +12,7 @@ struct TimeRangeFields: View {
     var bounds: ClosedRange<Date>? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
             if ranges.isEmpty {
                 Text("尚未填写专注片段。")
                     .foregroundStyle(.secondary)
@@ -20,37 +20,37 @@ struct TimeRangeFields: View {
             }
             ForEach(Array(ranges.enumerated()), id: \.element.id) { index, range in
                 if let binding = binding(for: range.id) {
-                    if index > 0 { Divider() }
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack {
-                            Text("片段 \(index + 1)")
-                                .font(.callout.weight(.medium))
-                            Text(TimeMath.formatDuration(max(0, range.end.timeIntervalSince(range.start))))
-                                .font(.callout.monospacedDigit())
-                                .foregroundStyle(.secondary)
-                            Spacer()
-                            if ranges.count > 1 {
-                            Button("移除片段 \(index + 1)", systemImage: "minus.circle") {
-                                ranges.removeAll { $0.id == range.id }
+                    FocusSurface {
+                        VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
+                            HStack(spacing: FocusDesign.Space.control) {
+                                Text("片段 \(index + 1)").font(FocusDesign.sectionTitle)
+                                Text(TimeMath.formatDuration(max(0, range.end.timeIntervalSince(range.start))))
+                                    .font(FocusDesign.detail.monospacedDigit()).foregroundStyle(.secondary)
+                                Spacer()
+                                if ranges.count > 1 {
+                                    Button("移除", systemImage: "minus.circle") {
+                                        ranges.removeAll { $0.id == range.id }
+                                    }
+                                    .buttonStyle(.borderless).foregroundStyle(.secondary)
+                                    .help("移除片段 \(index + 1)")
+                                    .accessibilityIdentifier("editor.removeRange.\(range.id.uuidString)")
+                                }
                             }
-                            .labelStyle(.iconOnly)
-                            .buttonStyle(.borderless)
-                            .help("移除这段时间")
-                            }
-                        }
-                        HStack(alignment: .top, spacing: 20) {
-                            EditorField("开始") {
-                                DatePicker("开始", selection: binding.start, in: allowedDates, displayedComponents: [.date, .hourAndMinute])
-                                    .labelsHidden().datePickerStyle(.compact)
-                                    .accessibilityLabel("片段 \(index + 1) 开始时间")
-                            }
-                            EditorField("结束") {
-                                DatePicker("结束", selection: binding.end, in: allowedDates, displayedComponents: [.date, .hourAndMinute])
-                                    .labelsHidden().datePickerStyle(.compact)
-                                    .accessibilityLabel("片段 \(index + 1) 结束时间")
+                            HStack(alignment: .top, spacing: FocusDesign.Space.group) {
+                                EditorField("开始") {
+                                    DatePicker("开始", selection: binding.start, in: allowedDates, displayedComponents: [.date, .hourAndMinute])
+                                        .labelsHidden().datePickerStyle(.compact)
+                                        .accessibilityLabel("片段 \(index + 1) 开始时间")
+                                }
+                                EditorField("结束") {
+                                    DatePicker("结束", selection: binding.end, in: allowedDates, displayedComponents: [.date, .hourAndMinute])
+                                        .labelsHidden().datePickerStyle(.compact)
+                                        .accessibilityLabel("片段 \(index + 1) 结束时间")
+                                }
                             }
                         }
                     }
+                    .id(range.id)
                 }
             }
         }

@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖系统窗口配色、控制器错误与调用方草稿表单。
- * [OUTPUT]: 提供统一标题、底部动作和纵向字段 EditorField。
- * [POS]: 编辑弹层共用的外壳；字段、校验和提交仍由调用方拥有。
+ * [INPUT]: 依赖 FocusDesign、控制器错误与调用方草稿表单。
+ * [OUTPUT]: 提供单一滚动区、固定标题与动作行、纵向字段 EditorField。
+ * [POS]: 测量内容和错误提示分配高度；滚动条与卡片动作分开。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -9,27 +9,43 @@ import SwiftUI
 struct EditorSheet<Content: View, Actions: View>: View {
     let title: String
     let controller: SessionController
-    var width: CGFloat = 460
+    var width: CGFloat = FocusDesign.editorWidth
     @ViewBuilder let content: Content
     @ViewBuilder let actions: Actions
+    @ViewState private var contentHeight: CGFloat?
+    @ViewState private var errorHeight: CGFloat = 0
+
+    private var maximumContentHeight: CGFloat {
+        let errorSpace = controller.errorMessage == nil ? 0 : errorHeight + FocusDesign.Space.group
+        return max(0, FocusDesign.editorContentHeight - errorSpace)
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: FocusDesign.Space.group) {
             Text(title)
-                .font(.title3.weight(.semibold))
+                .font(FocusDesign.title)
                 .accessibilityAddTraits(.isHeader)
-            content
-                .frame(maxWidth: .infinity, alignment: .leading)
+            ScrollView {
+                content
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .onGeometryChange(for: CGFloat.self) { ceil($0.size.height) } action: { contentHeight = $0 }
+            }
+            .contentMargins(.trailing, FocusDesign.scrollGutter, for: .scrollContent)
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(height: min(contentHeight ?? maximumContentHeight, maximumContentHeight))
             if controller.errorMessage != nil {
                 ControllerErrorNotice(controller: controller)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .onGeometryChange(for: CGFloat.self) { ceil($0.size.height) } action: { errorHeight = $0 }
             }
-            HStack(spacing: 12) { actions }
-                .padding(.top, 8)
+            HStack(spacing: FocusDesign.Space.control) { actions }
         }
         .textFieldStyle(.roundedBorder)
         .buttonStyle(.bordered)
         .controlSize(.regular)
-        .padding(24)
+        .groupBoxStyle(FocusGroupBoxStyle())
+        .padding(FocusDesign.Space.page)
         .frame(width: width)
         .fixedSize(horizontal: false, vertical: true)
         .background(Color(nsColor: .windowBackgroundColor))
@@ -47,8 +63,8 @@ struct EditorField<Content: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.callout.weight(.medium)).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: FocusDesign.Space.control) {
+            Text(title).font(FocusDesign.fieldLabel)
             content.frame(maxWidth: .infinity, alignment: .leading)
         }
     }

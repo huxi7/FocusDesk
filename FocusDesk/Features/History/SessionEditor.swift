@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 SessionDraft、EditorSheet 与 TimeRangeFields。
  *          ViewState 复用系统 State，避开 SDK 27 同名宏。
- * [OUTPUT]: 提供事项优先、时间并列和可展开备注的记录草稿。
+ * [OUTPUT]: 提供统一分组的补记与记录草稿；新增片段自动滚动到可编辑位置。
  * [POS]: 窗口保存本地草稿；提交成功前不改存储事实。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -41,6 +41,7 @@ struct SessionEditor: View {
     @ViewState private var note: String
     @ViewState private var ranges: [TimeRange]
     @ViewState private var showingNote: Bool
+    @ViewState private var addedRangeID: UUID?
     @FocusState private var titleFocused: Bool
 
     init(controller: SessionController, target: SessionEditorTarget) {
@@ -54,59 +55,69 @@ struct SessionEditor: View {
     }
 
     var body: some View {
-        EditorSheet(title: target.sessionID == nil ? "补记专注" : "编辑记录", controller: controller, width: 560) {
-            VStack(alignment: .leading, spacing: 18) {
-                EditorField("事项") {
-                    TextField("这段时间做了什么？", text: $title)
-                        .focused($titleFocused).controlSize(.large)
-                        .accessibilityLabel("事项")
-                        .accessibilityIdentifier("editor.title")
-                }
-                CategoryPicker(selection: $categoryID, categories: controller.snapshot.categories)
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text("专注时间").font(.callout.weight(.medium))
-                        Text("合计 \(TimeMath.formatDuration(ranges.reduce(0) { $0 + max(0, $1.end.timeIntervalSince($1.start)) }))")
-                            .font(.callout).monospacedDigit().foregroundStyle(.secondary)
-                        Spacer()
-                        Button("添加片段", systemImage: "plus", action: addRange)
-                            .buttonStyle(.borderless)
-                            .accessibilityIdentifier("editor.addRange")
+        ScrollViewReader { proxy in
+            EditorSheet(title: target.sessionID == nil ? "补记专注" : "编辑记录", controller: controller, width: FocusDesign.recordEditorWidth) {
+                VStack(alignment: .leading, spacing: FocusDesign.Space.section) {
+                    FocusSurface {
+                        VStack(spacing: FocusDesign.Space.row) {
+                            EditorRow("事项") {
+                                TextField("这段时间做了什么？", text: $title)
+                                    .focused($titleFocused)
+                                    .accessibilityLabel("事项")
+                                    .accessibilityIdentifier("editor.title")
+                            }
+                            EditorRow("分类") {
+                                CategoryPicker(selection: $categoryID, categories: controller.snapshot.categories)
+                                    .labelsHidden()
+                            }
+                        }
                     }
-                    ScrollView {
+                    VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("专注片段").font(FocusDesign.sectionTitle)
+                            Spacer()
+                            Text("合计 \(TimeMath.formatDuration(ranges.reduce(0) { $0 + max(0, $1.end.timeIntervalSince($1.start)) }))")
+                                .font(FocusDesign.detail).monospacedDigit().foregroundStyle(.secondary)
+                        }
                         TimeRangeFields(ranges: $ranges, timeZone: FocusPresentation.timeZone(for: controller.snapshot))
-                            .padding(4)
                     }
-                    .scrollBounceBehavior(.basedOnSize)
-                    .frame(height: min(controller.errorMessage == nil ? 156 : 124, CGFloat(max(1, ranges.count)) * 96))
+                    DisclosureGroup("备注", isExpanded: $showingNote) {
+                        TextField("记下进展或后续安排", text: $note, axis: .vertical)
+                            .lineLimit(3...5).padding(.top, FocusDesign.Space.control)
+                            .accessibilityLabel("进展备注")
+                    }.font(FocusDesign.detail)
                 }
-                DisclosureGroup("备注（可选）", isExpanded: $showingNote) {
-                    TextField("记下进展或后续安排", text: $note, axis: .vertical)
-                        .lineLimit(2...3).padding(.top, 8)
-                        .accessibilityLabel("进展备注")
-                }.font(.callout).foregroundStyle(.secondary)
+                .onChange(of: addedRangeID) { _, id in
+                    if let id { proxy.scrollTo(id, anchor: .bottom) }
+                }
+            } actions: {
+                Button("添加片段", systemImage: "plus", action: addRange)
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("editor.addRange")
+                Spacer()
+                Button("取消", role: .cancel) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                Button("保存记录", action: save)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || ranges.isEmpty || controller.isRecovering)
+                    .accessibilityIdentifier("editor.save")
             }
-        } actions: {
-            Spacer()
-            Button("取消", role: .cancel) { dismiss() }
-                .keyboardShortcut(.cancelAction)
-            Button("保存记录", action: save)
-                .keyboardShortcut(.defaultAction)
-                .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || ranges.isEmpty || controller.isRecovering)
-                .accessibilityIdentifier("editor.save")
+            .onAppear { titleFocused = true }
         }
-        .onAppear { titleFocused = true }
     }
 
     private func addRange() {
         let ordered = ranges.sorted { $0.start < $1.start }
+        let newRange: TimeRange
         if let last = ordered.last, last.end < controller.now.addingTimeInterval(-60) {
-            ranges.append(TimeRange(start: last.end, end: min(last.end.addingTimeInterval(1_800), controller.now)))
+            newRange = TimeRange(start: last.end, end: min(last.end.addingTimeInterval(1_800), controller.now))
         } else if let first = ordered.first {
-            ranges.append(TimeRange(start: first.start.addingTimeInterval(-1_800), end: first.start))
+            newRange = TimeRange(start: first.start.addingTimeInterval(-1_800), end: first.start)
         } else {
-            ranges.append(FocusPresentation.initialRange(on: controller.now, now: controller.now, timeZone: FocusPresentation.timeZone(for: controller.snapshot)))
+            newRange = FocusPresentation.initialRange(on: controller.now, now: controller.now, timeZone: FocusPresentation.timeZone(for: controller.snapshot))
         }
+        ranges.append(newRange)
+        addedRangeID = newRange.id
         ranges.sort { $0.start < $1.start }
     }
 

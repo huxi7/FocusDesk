@@ -1,42 +1,40 @@
 ◇ Test run started.
-◇ Suite "工作台导航" started.
 ◇ Suite "原生布局快照" started.
 ◇ Test "渲染工作台的代表状态" started.
-✔ Suite "工作台导航" passed after 0.206 seconds.
-Toolbar layout review-light.png: 7 items
+Toolbar layout review-light.png: 6 items
   com.apple.SwiftUI.navigationSplitView.toggleSidebar: window (116.0, 606.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
   review.period: window (479.0, 606.0, 187.5, 36.0), intrinsic: (187.5, 36.0)
   review.category.full: window (168.5, 606.0, 76.5, 36.0), intrinsic: (76.5, 36.0)
-  history.add: window (936.0, 606.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
-Toolbar layout review-dark.png: 7 items
+Toolbar layout review-dark.png: 6 items
   com.apple.SwiftUI.navigationSplitView.toggleSidebar: window (116.0, 606.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
   review.period: window (479.0, 606.0, 187.5, 36.0), intrinsic: (187.5, 36.0)
   review.category.full: window (168.5, 606.0, 76.5, 36.0), intrinsic: (76.5, 36.0)
-  history.add: window (936.0, 606.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
-Toolbar layout review-expanded.png: 7 items
+Toolbar layout review-expanded.png: 6 items
   com.apple.SwiftUI.navigationSplitView.toggleSidebar: window (116.0, 1206.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
   review.period: window (629.0, 1206.0, 187.5, 36.0), intrinsic: (187.5, 36.0)
   review.category.full: window (168.5, 1206.0, 76.5, 36.0), intrinsic: (76.5, 36.0)
-  history.add: window (1236.0, 1206.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
-Toolbar layout review-narrow.png: 7 items
+Toolbar layout review-narrow.png: 6 items
   com.apple.SwiftUI.navigationSplitView.toggleSidebar: window (116.0, 1656.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
   review.period: window (379.0, 1656.0, 187.5, 36.0), intrinsic: (187.5, 36.0)
   review.category.compact: window (168.0, 1656.0, 45.0, 36.0), intrinsic: (45.0, 36.0)
-  history.add: window (736.0, 1656.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
-Toolbar layout review-this-week.png: 7 items
+Toolbar layout review-this-week.png: 6 items
   com.apple.SwiftUI.navigationSplitView.toggleSidebar: window (116.0, 1356.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
   review.period: window (479.0, 1356.0, 187.5, 36.0), intrinsic: (187.5, 36.0)
   review.category.full: window (168.5, 1356.0, 76.5, 36.0), intrinsic: (76.5, 36.0)
-  history.add: window (936.0, 1356.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
-Toolbar layout review-empty.png: 7 items
+Toolbar layout review-empty.png: 6 items
   com.apple.SwiftUI.navigationSplitView.toggleSidebar: window (116.0, 1356.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
   review.period: window (479.0, 1356.0, 187.5, 36.0), intrinsic: (187.5, 36.0)
   review.category.full: window (168.5, 1356.0, 76.5, 36.0), intrinsic: (76.5, 36.0)
-  history.add: window (936.0, 1356.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
+Editor layout goal.png: (500.0, 417.0)
+Editor scroll views: 1
 Toolbar layout dates.png: 3 items
   com.apple.SwiftUI.navigationSplitView.toggleSidebar: window (116.0, 676.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
 Toolbar layout plan-narrow.png: 3 items
   com.apple.SwiftUI.navigationSplitView.toggleSidebar: window (116.0, 596.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
+Editor layout date-editor.png: (500.0, 375.0)
+Editor scroll views: 1
+Editor layout date-new-pin-full.png: (500.0, 396.0)
+Editor scroll views: 1
 Toolbar layout dates-archived.png: 3 items
   com.apple.SwiftUI.navigationSplitView.toggleSidebar: window (116.0, 676.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
 Toolbar layout settings.png: 3 items
@@ -125,20 +123,34 @@ Toolbar layout records-resize-contracted.png: 10 items
   history.copy: window (698.0, 548.0, 37.0, 36.0), intrinsic: (37.0, 36.0)
   history.add: window (735.0, 548.0, 37.0, 36.0), intrinsic: (37.0, 36.0)
 Record content native split views: 1
-✔ Test "渲染工作台的代表状态" passed after 12.031 seconds.
+✔ Test "渲染工作台的代表状态" passed after 12.597 seconds.
 ◇ Test "编辑弹层按内容收缩并限制长列表高度" started.
-Editor layout sheet-countdown-light: (480.0, 328.0)
-Editor layout sheet-goal-light: (480.0, 399.0)
-Editor layout sheet-manual-light: (560.0, 411.0)
-Editor layout sheet-session-light: (560.0, 518.0)
-Editor layout sheet-note-light: (480.0, 325.0)
-Editor layout sheet-countdown-dark: (480.0, 328.0)
-Editor layout sheet-goal-dark: (480.0, 399.0)
-Editor layout sheet-manual-dark: (560.0, 411.0)
-Editor layout sheet-session-dark: (560.0, 518.0)
-Editor layout sheet-note-dark: (480.0, 325.0)
-Editor layout sheet-goal-many: (480.0, 449.0)
-Editor layout sheet-session-many-error: (560.0, 521.0)
-✔ Test "编辑弹层按内容收缩并限制长列表高度" passed after 2.727 seconds.
-✔ Suite "原生布局快照" passed after 14.759 seconds.
-✔ Test run with 93 tests in 15 suites passed after 14.759 seconds.
+Editor layout sheet-countdown-light.png: (500.0, 375.0)
+Editor scroll views: 1
+Editor layout sheet-goal-light.png: (500.0, 417.0)
+Editor scroll views: 1
+Editor layout sheet-manual-light.png: (600.0, 418.0)
+Editor scroll views: 1
+Editor layout sheet-session-light.png: (600.0, 483.0)
+Editor scroll views: 1
+Editor layout sheet-note-light.png: (480.0, 309.0)
+Editor layout sheet-countdown-dark.png: (500.0, 375.0)
+Editor scroll views: 1
+Editor layout sheet-goal-dark.png: (500.0, 417.0)
+Editor scroll views: 1
+Editor layout sheet-manual-dark.png: (600.0, 418.0)
+Editor scroll views: 1
+Editor layout sheet-session-dark.png: (600.0, 483.0)
+Editor scroll views: 1
+Editor layout sheet-note-dark.png: (480.0, 309.0)
+Editor layout sheet-goal-many.png: (500.0, 483.0)
+Editor scroll views: 1
+Editor layout sheet-goal-disabled.png: (500.0, 219.0)
+Editor scroll views: 1
+Editor layout sheet-session-many-error.png: (600.0, 483.0)
+Editor scroll views: 1
+Editor layout sheet-session-multiline-error.png: (600.0, 483.0)
+Editor scroll views: 1
+✔ Test "编辑弹层按内容收缩并限制长列表高度" passed after 6.420 seconds.
+✔ Suite "原生布局快照" passed after 19.019 seconds.
+✔ Test run with 93 tests in 15 suites passed after 19.020 seconds.

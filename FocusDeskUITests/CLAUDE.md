@@ -1,7 +1,7 @@
 # FocusDeskUITests/
 > L2 | 父级: ../CLAUDE.md
 
-FocusDeskUITests.swift: XCTest 驱动原生计时按钮、浮窗备注和工作台窗口复用。
+FocusDeskUITests.swift: XCTest 驱动计时与窗口复用；补记入口只在记录页出现。
 
 用 --ui-testing 启用独立内存存储。
 用 --show-test-panel 打开可定位的原生测试窗口。

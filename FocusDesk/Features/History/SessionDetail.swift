@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖记录片段、日交集、EditorSheet 与备注动作。
+ * [INPUT]: 依赖 FocusDesign、记录片段、日交集与备注动作。
  *          ViewState 复用系统 State，避开 SDK 27 同名宏。
- * [OUTPUT]: 提供原生记录表单、时间轴与备注编辑。
+ * [OUTPUT]: 提供灰底事实分组、片段时间轴与备注编辑。
  * [POS]: 只显示事实字段；跨日时补充完整累计。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -24,50 +24,54 @@ struct SessionDetail: View {
     private func content(now: Date) -> some View {
         let daily = TimeMath.contribution(of: session, on: selectedDate, timeZone: zone, now: now)
         let full = TimeMath.duration(of: session, at: now)
-        return Form {
-            Section {
-                Text(session.title).font(.headline).textSelection(.enabled)
-                LabeledContent("分类", value: FocusPresentation.categoryName(session.categoryID, in: controller.snapshot))
-                LabeledContent("状态", value: FocusPresentation.status(session.status))
-                LabeledContent("当天专注") {
-                    Text(FocusPresentation.shortDuration(daily)).monospacedDigit()
-                }
-                if abs(full - daily) >= 1 {
-                    LabeledContent("完整累计") { Text(FocusPresentation.shortDuration(full)).monospacedDigit() }
-                }
-            }
-            Section {
-                HStack {
-                    Text(session.note.isEmpty ? "无备注" : session.note)
-                        .foregroundStyle(session.note.isEmpty ? .secondary : .primary)
-                        .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
-                    Button(session.note.isEmpty ? "添加…" : "编辑…") { showingNote = true }
-                        .disabled(controller.isRecovering).accessibilityIdentifier("history.note")
-                }
-            } header: { Text("备注") }
-            Section {
-                if !session.segments.isEmpty { SegmentTimeline(session: session, now: now, zone: zone).padding(.vertical, 8) }
-                ForEach(session.segments.sorted { $0.startedAt < $1.startedAt }) { segment in
-                    HStack(alignment: .firstTextBaseline) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(segmentLabel(segment, now: now)).monospacedDigit().textSelection(.enabled)
-                            Text(FocusPresentation.dayLabel(segment.startedAt, timeZone: zone, format: "M月d日"))
-                                .font(.caption).foregroundStyle(.secondary)
+        return ScrollView {
+            VStack(alignment: .leading, spacing: FocusDesign.Space.section) {
+                FocusSurface {
+                    VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
+                        Text(session.title).font(.headline).textSelection(.enabled)
+                        LabeledContent("分类", value: FocusPresentation.categoryName(session.categoryID, in: controller.snapshot))
+                        LabeledContent("状态", value: FocusPresentation.status(session.status))
+                        LabeledContent("当天专注") {
+                            Text(FocusPresentation.shortDuration(daily)).monospacedDigit()
                         }
-                        Spacer()
-                        Text(TimeMath.formatDuration(max(0, (segment.endedAt ?? now).timeIntervalSince(segment.startedAt))))
-                            .monospacedDigit().fixedSize()
+                        if abs(full - daily) >= 1 {
+                            LabeledContent("完整累计") { Text(FocusPresentation.shortDuration(full)).monospacedDigit() }
+                        }
                     }
                 }
-                if session.segments.isEmpty { Text("无已确认片段").foregroundStyle(.secondary) }
-                HStack {
-                    Text("\(session.segments.count) 段").foregroundStyle(.secondary)
-                    Spacer()
-                    Button(session.status == .running ? "暂停并编辑…" : "编辑记录…", action: onEdit)
-                        .disabled(controller.isRecovering).accessibilityIdentifier("history.edit")
+                GroupBox("备注") {
+                    HStack {
+                        Text(session.note.isEmpty ? "无备注" : session.note)
+                            .foregroundStyle(session.note.isEmpty ? .secondary : .primary)
+                            .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                        Button(session.note.isEmpty ? "添加…" : "编辑…") { showingNote = true }
+                            .disabled(controller.isRecovering).accessibilityIdentifier("history.note")
+                    }
                 }
-            } header: { Text("专注片段") }
-            Section {
+                GroupBox("专注片段") {
+                    VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
+                        if !session.segments.isEmpty { SegmentTimeline(session: session, now: now, zone: zone).padding(.vertical, FocusDesign.Space.control) }
+                        ForEach(session.segments.sorted { $0.startedAt < $1.startedAt }) { segment in
+                            HStack(alignment: .firstTextBaseline) {
+                                VStack(alignment: .leading, spacing: FocusDesign.Space.tight) {
+                                    Text(segmentLabel(segment, now: now)).monospacedDigit().textSelection(.enabled)
+                                    Text(FocusPresentation.dayLabel(segment.startedAt, timeZone: zone, format: "M月d日"))
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Text(TimeMath.formatDuration(max(0, (segment.endedAt ?? now).timeIntervalSince(segment.startedAt))))
+                                    .monospacedDigit().fixedSize()
+                            }
+                        }
+                        if session.segments.isEmpty { Text("无已确认片段").foregroundStyle(.secondary) }
+                        HStack {
+                            Text("\(session.segments.count) 段").foregroundStyle(.secondary)
+                            Spacer()
+                            Button(session.status == .running ? "暂停并编辑…" : "编辑记录…", action: onEdit)
+                                .disabled(controller.isRecovering).accessibilityIdentifier("history.edit")
+                        }
+                    }
+                }
                 HStack {
                     Text(session.source == .manual ? "手动补记" : "计时记录").foregroundStyle(.secondary)
                     if session.isEdited { Text("已修正").foregroundStyle(.secondary) }
@@ -75,8 +79,8 @@ struct SessionDetail: View {
                     Button("删除记录", role: .destructive, action: onDelete)
                         .disabled(controller.isRecovering || session.status == .running).accessibilityIdentifier("history.delete")
                 }
-            }
-        }.formStyle(.grouped)
+            }.padding(FocusDesign.Space.group)
+        }
     }
 
     private func segmentLabel(_ segment: SegmentRecord, now: Date) -> String {

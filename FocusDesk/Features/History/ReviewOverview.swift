@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖七日汇总、片段洞察、Swift Charts 与回顾导航。
+ * [INPUT]: 依赖 FocusDesign、七日汇总、片段洞察、Swift Charts 与回顾导航。
  * [OUTPUT]: 提供自适应概览，组合趋势、同期对比、节奏与投入分配。
  * [POS]: 页面只组织只读数据；日期和事项点击进入既有记录页。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -28,14 +28,14 @@ struct ReviewOverview: View {
         let dailyAverage = summary.total / Double(max(1, elapsedDays))
         let activeDays = summary.days.filter { $0.total > 0 }.count
         return ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: FocusDesign.Space.section) {
                 HStack(alignment: .firstTextBaseline) {
                     if let first = summary.days.first, let last = summary.days.last {
                         Text(dateRange(from: first.date, through: last.date, zone: zone))
                             .font(.headline)
                     }
                 }
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: wideLayout ? 4 : 2), spacing: 12) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: wideLayout ? 4 : 2), spacing: FocusDesign.Space.row) {
                     metric("累计专注", value: FocusPresentation.shortDuration(summary.total),
                            detail: comparison(total: summary.total, previous: insights.previousTotal), id: "review.total")
                         .help("与前一周相同日期范围及截止时刻比较；分类范围保持一致。")
@@ -47,13 +47,13 @@ struct ReviewOverview: View {
                            detail: "共 \(insights.segmentCount) 个专注片段", id: "review.taskCount")
                 }
                 GroupBox {
-                    VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
                         DailyReviewChart(days: summary.days, average: dailyAverage, zone: zone, now: now) {
                             navigation.showDay($0)
                         }.frame(height: 210)
                         Text("虚线为日均 · 点选日期查看记录")
                             .font(.caption).foregroundStyle(.secondary)
-                    }.padding(12)
+                    }
                 } label: { Text("每日投入").font(.headline) }
                 ReviewRhythm(summary: summary, insights: insights, zone: zone) { navigation.showDay($0) }
                 ReviewDistribution(summary: summary, insights: insights, snapshot: controller.snapshot,
@@ -62,20 +62,20 @@ struct ReviewOverview: View {
                 })
             }
             .frame(maxWidth: 1200)
-            .padding(24)
+            .padding(FocusDesign.Space.page)
             .frame(maxWidth: .infinity)
         }
     }
 
     private func metric(_ title: String, value: String, detail: String, id: String) -> some View {
-        GroupBox {
-            VStack(alignment: .leading, spacing: 8) {
+        FocusSurface {
+            VStack(alignment: .leading, spacing: FocusDesign.Space.control) {
                 Text(title).font(.subheadline).foregroundStyle(.secondary)
                 Text(value).font(.system(size: 25, weight: .semibold)).monospacedDigit()
                     .lineLimit(1).minimumScaleFactor(0.8).accessibilityIdentifier(id)
                 Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                     .frame(height: 30, alignment: .topLeading)
-            }.frame(maxWidth: .infinity, alignment: .leading).padding(8)
+            }.frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -145,7 +145,7 @@ private struct DailyReviewChart: View {
             AxisMarks(values: days.map(key)) { value in
                 AxisValueLabel {
                     if let dateKey = value.as(String.self), let day = days.first(where: { key($0) == dateKey }) {
-                        VStack(spacing: 4) {
+                        VStack(spacing: FocusDesign.Space.tight) {
                             Text(calendar.isDate(day.date, inSameDayAs: now) ? "今天" : FocusPresentation.dayLabel(day.date, timeZone: zone, format: "EEE"))
                                 .fontWeight(calendar.isDate(day.date, inSameDayAs: now) ? .semibold : .regular)
                             Text(FocusPresentation.dayLabel(day.date, timeZone: zone, format: "M/d"))

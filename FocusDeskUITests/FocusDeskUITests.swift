@@ -64,7 +64,9 @@ final class FocusDeskUITests: XCTestCase {
         app.typeKey("1", modifierFlags: .command)
         XCTAssertTrue(history.exists)
         XCTAssertEqual(app.windows.count, windowCount)
-        XCTAssertTrue(history.buttons["history.add"].exists)
+        XCTAssertFalse(history.buttons["history.add"].exists)
+        history.staticTexts["记录"].firstMatch.click()
+        XCTAssertTrue(history.buttons["history.add"].waitForExistence(timeout: 5))
     }
 
     @MainActor

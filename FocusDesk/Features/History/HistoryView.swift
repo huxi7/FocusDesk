@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖工作台导航、内容分栏、工具栏和计时控制器。
  *          ViewState 复用系统 State，避开 SDK 27 同名宏。
- * [OUTPUT]: 提供回顾内容；工具栏按左侧分类、居中时间、右侧动作布局。
+ * [OUTPUT]: 概览只提供统计筛选；记录页提供复制、补记和现有记录编辑。
  * [POS]: 嵌入 WorkbenchView；记录编辑时锁定页面，不创建侧栏或普通窗口。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -51,14 +51,15 @@ struct HistoryView: View {
                         .accessibilityIdentifier("history.copy")
                 }
             }
-            ToolbarItem(id: "history.add", placement: .automatic) {
-                Button("补记", systemImage: "plus") {
-                    let date = navigation.page == .overview ? controller.now : navigation.selectedDate
-                    editorTarget = .manual(on: date, now: controller.now, timeZone: timeZone)
+            if navigation.page == .records {
+                ToolbarItem(id: "history.add", placement: .automatic) {
+                    Button("补记专注", systemImage: "plus") {
+                        editorTarget = .manual(on: navigation.selectedDate, now: controller.now, timeZone: timeZone)
+                    }
+                    .labelStyle(.iconOnly).help("补记专注")
+                    .disabled(controller.isRecovering).keyboardShortcut("n", modifiers: .command)
+                    .accessibilityIdentifier("history.add")
                 }
-                .labelStyle(.iconOnly).help("补记")
-                .disabled(controller.isRecovering).keyboardShortcut("n", modifiers: .command)
-                .accessibilityIdentifier("history.add")
             }
         }
         .sheet(item: $editorTarget) { SessionEditor(controller: controller, target: $0) }

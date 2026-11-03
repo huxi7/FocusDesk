@@ -2,9 +2,9 @@
 > L2 | 父级: ../CLAUDE.md
 
 PlanView.swift: 工作台计划页；组合每日目标摘要和倒计时列表，不创建窗口。
-DailyGoalEditor.swift: 小时与分钟编辑时长，分段选择分类范围；外部变更要求重新载入。
+DailyGoalEditor.swift: 目标与统计范围分组；小时分钟输入，外部变更须重新载入。
 CountdownList.swift: 明确编辑按钮，次级菜单置顶与归档；编辑交给统一导航。
-CountdownEditor.swift: 纵向名称与原生日期输入；起算日期折叠，保留归档与冲突保护。
+CountdownEditor.swift: 对齐名称与日期字段；月历直达，起算日期折叠。
 
 弹层复用 EditorSheet；高度随内容确定，不维护估算高度。
 视图通过 FocusPlanController 提交计划。

@@ -14,7 +14,7 @@ SQLiteTestAccess.swift: 独立 SQLite3 连接注入 trigger 故障并读取落�
 PersistenceTests.swift: SQLite 回滚、差量写入、回拨证据、精确重开和坏库保留。
 FocusPlanTests.swift: 验证计划交错提交、日期边界和分类摘要范围。
 ReviewInsightsTests.swift: 验证同期截止、分类、暂停空隙、跨日和夏令时指标。
-WorkbenchRenderingTests.swift: 检查工具栏边界与弹层固有尺寸；渲染浅深色及长列表。
+WorkbenchRenderingTests.swift: 检查工具栏、单一滚动与弹层高度；覆盖长错误和停用目标。
 WorkbenchNavigationTests.swift: 验证计划直达入口、已有草稿保护和取消不写快照。
 PlanPersistenceTests.swift: 验证 V1 原子迁移、计划回滚与完整快照往返。
 BackupTests.swift: 七日轮换、保护文件保留、写盘故障和手动导出。

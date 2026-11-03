@@ -102,10 +102,11 @@ ReviewInsights 派生同期对比、片段指标和事项排行。
 图表点击区用原生 Button 支持键盘和辅助功能。
 NavigationSplitView 与 List 负责导航和记录选择。
 时段与分类由窗口工具栏承载，设置入口位于工作台侧栏底部。
-分类筛选靠左，时间导航居中，复制与补记位于最右侧。
+分类筛选靠左，时间导航居中。
+记录页的复制与补记位于最右侧。
 页面名称仅在侧栏出现，顶栏不重复显示。
 菜单窗口保留系统背景，仅主要计时动作使用玻璃。
-时段使用 SwiftUI segmented Picker；设置合为一张表单。
+时段使用 SwiftUI segmented Picker；设置复用统一灰底分组。
 分类使用系统 Menu；菜单内 Picker 按 ReviewFilter 回写。
 内容分栏由 ReviewRecordsSplit 限制在安全区域。
 系统侧栏不再驱动嵌套的 AppKit 分栏。
@@ -138,5 +139,14 @@ JSON 备份使用 Unix 毫秒日期和 schemaVersion=2；解码继续接受 V1�
 暂停后保存保护快照，再展示替换确认。
 确认期间发生数据变化，会重建保护并再次要求核对。
 替换失败回滚，不先清空并提交。
+
+
+## 视觉与编辑边界
+
+FocusDesign 定义共享间距、字体、分组与字段组件。
+WorkbenchView 安装统一 GroupBox 样式，设置固定在侧栏底部。
+EditorSheet 测量内容和错误高度，固定标题与提交动作。
+补记与修改共用 SessionEditor，概览不再提供补记入口。
+卡片与滚动条各有边距，分组样式不改变数据提交接口。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

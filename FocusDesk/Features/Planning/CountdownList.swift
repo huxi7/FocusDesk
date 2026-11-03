@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖计划快照、计划动作与统一工作台导航。
+ * [INPUT]: 依赖 FocusDesign、计划快照、计划动作与统一导航。
  * [OUTPUT]: 提供只读日期摘要、明确编辑按钮和次级置顶归档菜单。
  * [POS]: 只呈现列表；编辑草稿和附属表单由工作台统一承载。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -27,7 +27,7 @@ struct CountdownList: View {
     private var zone: TimeZone { FocusPresentation.timeZone(for: controller.snapshot) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
             HStack {
                 Text("倒计时").font(.headline)
                 Spacer()
@@ -36,15 +36,15 @@ struct CountdownList: View {
                     .accessibilityIdentifier("countdown.add")
             }
             SessionTimeView(controller: controller, refreshIdleDate: true) { now in
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
                     if pinned.isEmpty && unpinned.isEmpty {
-                        GroupBox {
-                            VStack(alignment: .leading, spacing: 8) {
+                        FocusSurface {
+                            VStack(alignment: .leading, spacing: FocusDesign.Space.control) {
                                 Text(archived.isEmpty ? "暂无倒计时" : "暂无进行中的倒计时")
                                     .font(.callout.weight(.medium))
                                 Text(archived.isEmpty ? "添加截止日期，在浮窗里查看还剩多少天。" : "已归档的日期保留在下方。")
                                     .font(.callout).foregroundStyle(.secondary)
-                            }.frame(maxWidth: .infinity, alignment: .leading).padding(14)
+                            }.frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
                     if !pinned.isEmpty {
@@ -55,7 +55,7 @@ struct CountdownList: View {
                     }
                     if !archived.isEmpty {
                         DisclosureGroup("已归档（\(archived.count)）", isExpanded: $showArchived) {
-                            GroupBox { rows(archived, now: now).padding(.horizontal, 14) }
+                            FocusSurface { rows(archived, now: now) }
                                 .padding(.top, 8)
                         }
                         .font(.callout).foregroundStyle(.secondary)
@@ -69,9 +69,9 @@ struct CountdownList: View {
     }
 
     private func countdownGroup(_ records: [CountdownRecord], title: String, now: Date) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: FocusDesign.Space.control) {
             Text(title).font(.caption).foregroundStyle(.secondary)
-            GroupBox { rows(records, now: now).padding(.horizontal, 14) }
+            FocusSurface { rows(records, now: now) }
         }
     }
 
@@ -86,7 +86,7 @@ struct CountdownList: View {
 
     private func row(_ record: CountdownRecord, now: Date) -> some View {
         let today = CalendarDay(now, timeZone: zone)
-        return HStack(spacing: 14) {
+        return HStack(spacing: FocusDesign.Space.row) {
             VStack(alignment: .leading, spacing: 5) {
                 Text(record.title).font(.body.weight(.medium)).lineLimit(2)
                 Text(FocusPresentation.dayLabel(record.targetDay.date(in: zone), timeZone: zone, format: "yyyy年M月d日"))
@@ -121,7 +121,7 @@ struct CountdownList: View {
             .menuStyle(.borderlessButton).fixedSize()
             .help("更多操作").accessibilityLabel("\(record.title)的更多操作")
         }
-        .padding(.vertical, 16)
+        .padding(.vertical, FocusDesign.Space.control)
         .accessibilityElement(children: .contain)
     }
 

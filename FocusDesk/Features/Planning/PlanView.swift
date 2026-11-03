@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖每日目标、倒计时列表和统一工作台导航。
+ * [INPUT]: 依赖 FocusDesign、每日目标、倒计时列表和统一导航。
  * [OUTPUT]: 提供同一页面中的目标摘要、倒计时浏览与编辑入口。
  * [POS]: 工作台的计划内容页；不创建窗口，不持有编辑草稿。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -13,22 +13,22 @@ struct PlanView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
+            VStack(alignment: .leading, spacing: FocusDesign.Space.section) {
                 goalSummary
                 CountdownList(controller: controller, plan: plan, navigation: navigation)
                 if controller.errorMessage != nil {
                     ControllerErrorNotice(controller: controller)
                 }
             }
-            .frame(maxWidth: 760)
-            .padding(24)
+            .frame(maxWidth: FocusDesign.pageWidth)
+            .padding(FocusDesign.Space.page)
             .frame(maxWidth: .infinity)
         }
         .accessibilityIdentifier("plan.content")
     }
 
     private var goalSummary: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
             HStack {
                 Text("每日目标").font(.headline)
                 Spacer()
@@ -36,9 +36,9 @@ struct PlanView: View {
                     navigation.showGoalEditor()
                 }.accessibilityIdentifier("plan.editGoal")
             }
-            GroupBox {
-                HStack(alignment: .center, spacing: 24) {
-                    VStack(alignment: .leading, spacing: 7) {
+            FocusSurface {
+                HStack(alignment: .center, spacing: FocusDesign.Space.section) {
+                    VStack(alignment: .leading, spacing: FocusDesign.Space.control) {
                         if let goal = controller.snapshot.dailyGoal, goal.isEnabled {
                             Text(TimeMath.formatDuration(goal.targetSeconds))
                                 .font(.system(size: 26, weight: .semibold)).monospacedDigit()
@@ -53,14 +53,14 @@ struct PlanView: View {
                     if let goal = controller.snapshot.dailyGoal, goal.isEnabled {
                         SessionTimeView(controller: controller, refreshIdleDate: true) { now in
                             let total = goal.duration(snapshot: controller.snapshot, on: now, now: now)
-                            VStack(alignment: .trailing, spacing: 7) {
+                            VStack(alignment: .trailing, spacing: FocusDesign.Space.control) {
                                 Text("今日计入目标").font(.caption).foregroundStyle(.secondary)
                                 Text(FocusPresentation.shortDuration(total))
                                     .font(.callout.weight(.medium)).monospacedDigit()
                             }
                         }
                     }
-                }.padding(16)
+                }
             }
         }
     }

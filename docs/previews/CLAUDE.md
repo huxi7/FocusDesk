@@ -38,8 +38,8 @@ toolbar-controls.png: 原生胶囊和分类控件，检查轮廓、选择态与�
 date-navigation.png: 单独检查日期在前、翻日在后的间距。
 calendar.png: 检查系统图形月历的日期范围和选择操作。
 
-sheet-countdown-light.png: 浅色倒计时纵向字段，按内容收缩。
-sheet-countdown-dark.png: 深色倒计时纵向字段。
+sheet-countdown-light.png: 浅色倒计时分组字段，按内容收缩。
+sheet-countdown-dark.png: 深色倒计时分组字段。
 sheet-goal-light.png: 浅色每日目标与分类选择。
 sheet-goal-dark.png: 深色每日目标与分类选择。
 sheet-manual-light.png: 浅色补记，核对字段与片段摘要。
@@ -48,12 +48,14 @@ sheet-session-light.png: 浅色多片段记录编辑。
 sheet-session-dark.png: 深色多片段记录编辑。
 sheet-note-light.png: 浅色备注弹层，核对多行输入边界。
 sheet-note-dark.png: 深色备注弹层。
+sheet-goal-disabled.png: 停用目标后禁用时长输入，隐藏分类范围并收缩弹层。
+sheet-session-multiline-error.png: 多行错误压缩内容视口，取消与保存保持在弹层内。
 sheet-goal-many.png: 23 项分类限高滚动，动作保持可见。
 sheet-session-many-error.png: 八片段与错误提示共存，弹层低于 540 点。
 
 所有 PNG 来自真实 SwiftUI 视图的原生离屏渲染。
 示例数据固定于 2026-11-02，不表示用户实际投入。
-当前图片对应 0.2.7（14）内容布局，共 48 张。
+当前图片对应 0.2.8（15）内容布局，共 50 张。
 回顾、记录和设置使用带标题栏的窗口捕获。
 工具栏尺寸与重叠通过实际视图边界断言检查。
 玻璃折射与背景合成不可用这些 PNG 验收。

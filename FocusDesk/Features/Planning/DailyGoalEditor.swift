@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖计划控制器、分类快照与 EditorSheet。
- * [OUTPUT]: 提供小时与分钟输入、分类范围和启用开关。
+ * [INPUT]: 依赖计划控制器、分类快照与统一分组表单。
+ * [OUTPUT]: 提供目标设置与统计范围两组字段，共用弹层滚动区。
  * [POS]: 初始化时冻结草稿；保存失败保留输入，外部变更阻止旧值覆盖。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -39,63 +39,58 @@ struct DailyGoalEditor: View {
             && (!enabled || allCategories || !selectedIDs.isEmpty)
     }
     var body: some View {
-        EditorSheet(title: "每日目标", controller: controller, width: 480) {
-            VStack(alignment: .leading, spacing: 16) {
-                Toggle("启用每日目标", isOn: $enabled)
-                    .toggleStyle(.switch).accessibilityIdentifier("goal.enabled")
-                EditorField("每天专注") {
-                    HStack(spacing: 10) {
-                        Stepper(value: durationPart(hours: true), in: 0...24) {
-                            HStack(spacing: 6) {
+        EditorSheet(title: "每日专注目标", controller: controller) {
+            VStack(alignment: .leading, spacing: FocusDesign.Space.section) {
+                FocusSurface {
+                    VStack(spacing: FocusDesign.Space.group) {
+                        EditorRow("目标时长") {
+                            HStack(spacing: FocusDesign.Space.control) {
                                 TextField("小时", value: durationPart(hours: true), format: .number)
-                                    .frame(width: 52).multilineTextAlignment(.trailing)
-                                    .accessibilityIdentifier("goal.hours")
+                                    .frame(width: 44).multilineTextAlignment(.trailing)
+                                    .accessibilityLabel("目标小时数").accessibilityIdentifier("goal.hours")
                                 Text("小时").foregroundStyle(.secondary)
-                            }
-                        }.fixedSize()
-                        Stepper(value: durationPart(hours: false), in: 0...59, step: 5) {
-                            HStack(spacing: 6) {
                                 TextField("分钟", value: durationPart(hours: false), format: .number)
-                                    .frame(width: 52).multilineTextAlignment(.trailing)
-                                    .accessibilityIdentifier("goal.minutes")
+                                    .frame(width: 44).multilineTextAlignment(.trailing)
+                                    .accessibilityLabel("目标分钟数").accessibilityIdentifier("goal.minutes")
                                 Text("分钟").foregroundStyle(.secondary)
+                                Stepper("调整目标时长", value: $targetSeconds, in: 900...86400, step: 900)
+                                    .labelsHidden().help("每次调整 15 分钟")
                             }
-                        }.fixedSize()
-                    }.controlSize(.large)
-                }.disabled(!enabled)
-                if enabled {
-                    EditorField("计入目标的专注") {
-                        Picker("统计范围", selection: $allCategories) {
-                            Text("全部分类").tag(true)
-                            Text("选择分类").tag(false)
-                        }.pickerStyle(.segmented).labelsHidden()
+                        }.disabled(!enabled)
+                        EditorToggle(title: "启用每日目标", isOn: $enabled, identifier: "goal.enabled")
                     }
-                    if !allCategories {
-                        if categories.isEmpty {
-                            Text("暂无分类，可先选择全部分类。")
-                                .font(.callout).foregroundStyle(.secondary)
-                        } else {
-                            ScrollView {
-                                VStack(alignment: .leading, spacing: 12) {
-                                    ForEach(categories) { category in
-                                        Toggle(category.name + (category.isArchived ? "（已归档）" : ""), isOn: Binding(
-                                            get: { selectedIDs.contains(category.id) },
-                                            set: { selected in
-                                                if selected { selectedIDs.insert(category.id) }
-                                                else { selectedIDs.remove(category.id) }
-                                            }
-                                        ))
-                                        .toggleStyle(.checkbox)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                if enabled {
+                    GroupBox("统计范围") {
+                        VStack(alignment: .leading, spacing: FocusDesign.Space.group) {
+                            Picker("统计范围", selection: $allCategories) {
+                                Text("全部分类").tag(true)
+                                Text("指定分类").tag(false)
+                            }.pickerStyle(.segmented).labelsHidden()
+                            if !allCategories {
+                                if categories.isEmpty {
+                                    Text("暂无分类，可先选择全部分类。")
+                                        .font(FocusDesign.detail).foregroundStyle(.secondary)
+                                } else {
+                                    VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
+                                        ForEach(categories) { category in
+                                            Toggle(category.name + (category.isArchived ? "（已归档）" : ""), isOn: Binding(
+                                                get: { selectedIDs.contains(category.id) },
+                                                set: { selected in
+                                                    if selected { selectedIDs.insert(category.id) }
+                                                    else { selectedIDs.remove(category.id) }
+                                                }
+                                            ))
+                                            .toggleStyle(.checkbox)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                        }
                                     }
-                                }.padding(4)
+                                }
+                                if selectedIDs.isEmpty {
+                                    Text("至少选择一个分类。")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
                             }
-                            .frame(height: min(140, CGFloat(categories.count) * 30))
-                            .scrollBounceBehavior(.basedOnSize)
-                        }
-                        if selectedIDs.isEmpty {
-                            Text("至少选择一个分类。")
-                                .font(.caption).foregroundStyle(.secondary)
                         }
                     }
                 }

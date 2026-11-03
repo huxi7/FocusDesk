@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖公历日期、EditorSheet 与计划控制器快照。
+ * [INPUT]: 依赖公历日期、统一分组表单与计划控制器快照。
  *          ViewState 复用系统 State，避开 SDK 27 同名宏。
- * [OUTPUT]: 提供纵向名称、原生日期字段、浮窗开关及起算日期。
+ * [OUTPUT]: 提供名称与日期分组、直达月历及独立浮窗选项。
  * [POS]: 工作台附属表单持有草稿；外部记录变化后阻止旧草稿覆盖。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -65,43 +65,45 @@ struct CountdownEditor: View {
         return draft != baseline
     }
     var body: some View {
-        EditorSheet(title: baseline == nil ? "添加倒计时" : "编辑倒计时", controller: controller, width: 480) {
-            VStack(alignment: .leading, spacing: 16) {
-                EditorField("名称") {
-                    TextField("例如：考试、项目截止日", text: $title)
-                        .focused($focused).controlSize(.large)
-                        .accessibilityLabel("倒计时名称")
-                        .accessibilityIdentifier("countdown.title")
-                }
-                EditorField("目标日期") {
-                    HStack(alignment: .firstTextBaseline) {
-                        DatePicker("目标日期", selection: $target, displayedComponents: .date)
-                            .labelsHidden().datePickerStyle(.compact).controlSize(.large)
-                            .accessibilityIdentifier("countdown.targetDate")
-                        Spacer()
-                        Text(draft.remainingLabel(on: CalendarDay(controller.now, timeZone: zone)))
-                            .font(.callout).foregroundStyle(.secondary).monospacedDigit()
+        EditorSheet(title: baseline == nil ? "添加倒计时" : "编辑倒计时", controller: controller) {
+            VStack(alignment: .leading, spacing: FocusDesign.Space.section) {
+                FocusSurface {
+                    VStack(alignment: .leading, spacing: FocusDesign.Space.group) {
+                        EditorRow("名称") {
+                            TextField("例如：考试、项目截止日", text: $title)
+                                .focused($focused)
+                                .accessibilityLabel("倒计时名称")
+                                .accessibilityIdentifier("countdown.title")
+                        }
+                        EditorRow("目标日期") {
+                            EditorDatePicker(title: "目标日期", date: $target, identifier: "countdown.targetDate")
+                        }
+                        EditorRow("剩余时间") {
+                            Text(draft.remainingLabel(on: CalendarDay(controller.now, timeZone: zone)))
+                                .font(FocusDesign.detail).foregroundStyle(.secondary).monospacedDigit()
+                        }
                     }
                 }
-                VStack(alignment: .leading, spacing: 8) {
-                    Toggle("在浮窗显示", isOn: $pinned)
-                        .toggleStyle(.switch)
-                        .disabled(isArchived || (!pinAvailable && !pinned))
-                        .accessibilityIdentifier("countdown.pinned")
-                    if isArchived {
-                        Text("已归档").font(.caption).foregroundStyle(.secondary)
-                    } else if !pinAvailable {
-                        Text("浮窗已显示两项：\(otherPinned.map(\.title).joined(separator: "、"))。")
-                            .font(.caption).foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
+                FocusSurface {
+                    VStack(alignment: .leading, spacing: FocusDesign.Space.control) {
+                        EditorToggle(title: "在浮窗显示", isOn: $pinned, identifier: "countdown.pinned")
+                            .disabled(isArchived || (!pinAvailable && !pinned))
+                        if isArchived {
+                            Text("已归档").font(.caption).foregroundStyle(.secondary)
+                        } else if !pinAvailable {
+                            Text("浮窗已显示两项：\(otherPinned.map(\.title).joined(separator: "、"))。")
+                                .font(.caption).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                 }
                 DisclosureGroup("起算日期", isExpanded: $showingStartDate) {
-                    DatePicker("起算日期", selection: $start, displayedComponents: .date)
-                        .datePickerStyle(.compact).labelsHidden()
-                        .accessibilityIdentifier("countdown.startDate")
-                        .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 10)
-                }.font(.callout).foregroundStyle(.secondary)
+                    FocusSurface {
+                        EditorRow("起算日期") {
+                            EditorDatePicker(title: "起算日期", date: $start, identifier: "countdown.startDate")
+                        }
+                    }.padding(.top, FocusDesign.Space.control)
+                }.font(FocusDesign.detail)
                 if draft.startDay > draft.targetDay {
                     Label("目标日期不能早于起算日期", systemImage: "exclamationmark.circle")
                         .font(.callout).foregroundStyle(.red)
