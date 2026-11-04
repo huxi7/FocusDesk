@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖系统语义颜色、字体、原生 GroupBox 与 SwiftUI 布局。
  * [OUTPUT]: 提供单层 12 点卡片边距；字段沿用控件固有高度。
- * [POS]: 工作台与设置共用卡片；浮窗外边距左右 20 点、上下 16 点。
+ * [POS]: 工作台与设置共用卡片；浮窗四边外边距共用 16 点常量。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -21,8 +21,7 @@ enum FocusDesign {
     enum PanelSpace {
         static let row: CGFloat = 12
         static let group: CGFloat = 16
-        static let horizontalEdge: CGFloat = 20
-        static let verticalEdge: CGFloat = 16
+        static let edge: CGFloat = 16
     }
 
     static let cornerRadius: CGFloat = 12

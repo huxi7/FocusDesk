@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 FocusDesign、计时控制器、结束反馈、工作台导航与所属窗口引用。
- * [OUTPUT]: 提供即时计时、备注与置顶倒计时；外边距左右 20 点、上下 16 点。
+ * [OUTPUT]: 提供即时计时、备注与置顶倒计时；四边外边距均为 16 点。
  * [POS]: 当前计时优先；目标与日期摘要直达同一工作台，保留系统材质。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -44,8 +44,8 @@ struct MenuPanel: View {
                         CountdownPreview(controller: controller, navigation: navigation, openDates: openWorkbench)
                     }
                 }
-                .padding(.horizontal, FocusDesign.PanelSpace.horizontalEdge)
-                .padding(.top, FocusDesign.PanelSpace.verticalEdge)
+                .padding(.horizontal, FocusDesign.PanelSpace.edge)
+                .padding(.top, FocusDesign.PanelSpace.edge)
                 .padding(.bottom, FocusDesign.PanelSpace.group)
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -156,8 +156,8 @@ struct MenuPanel: View {
                 .keyboardShortcut("q", modifiers: .command).accessibilityIdentifier("application.quit")
         }
         .font(.callout).buttonStyle(.borderless)
-        .padding(.horizontal, FocusDesign.PanelSpace.horizontalEdge)
-        .padding(.bottom, FocusDesign.PanelSpace.verticalEdge)
+        .padding(.horizontal, FocusDesign.PanelSpace.edge)
+        .padding(.bottom, FocusDesign.PanelSpace.edge)
     }
 
     private func start() {
