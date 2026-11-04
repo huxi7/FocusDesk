@@ -1,19 +1,22 @@
 # Shared/
 > L2 | 父级: ../CLAUDE.md
 
-DesignSystem.swift: 定义间距、字体与灰底分组；统一字段、开关与月历输入。
+DesignSystem.swift: 卡片内边距 12 点，工作台外边距 24 点；浮窗左右 20 点、上下 16 点，字段保持固有高度。
 ReviewCategoryPicker.swift: 系统 Menu 拥有唯一按钮轮廓；内嵌 Picker 保留分类选择态。
-WorkbenchNavigation.swift: 保存唯一工作台的页面、日期和计划编辑目标；浮窗直达计划弹层。
+WorkbenchNavigation.swift: 保存页面与编辑目标；限制开发入口，拦截导航时保留草稿并提供反馈。
 
 任何编辑弹层存在时，侧栏和外部入口不切走当前页面。
-Presentation.swift: 格式化日期、时长和状态；复用系统分类控件与错误提示。
-EditorSheet.swift: 固定标题与动作；测量内容和错误高度，短表单收缩。
-TimeRangeFields.swift: 灰底卡片容纳并列起止时间；移除只改多片段草稿。
+Presentation.swift: 格式化日期、时长和状态；原生分类选择器显示当前值与系统按钮底色。
+EditorSheet.swift: 固定标题与动作；常规宽 420 点，补记宽 500 点；短长表单左右同为 24 点，滚动条位于外缘。
+NoteInput.swift: 抵消原生文本容器行内距，使文字对齐卡片内容边缘；支持多行和内部滚动。
+TimeRangeFields.swift: 单层片段卡片以系统细线分隔摘要与时间；起止宽窗并列、窄窗分行。
 SessionTimeView.swift: 按运行状态刷新显示，使用控制器校准后的时间。
 
 工具栏负责 Liquid Glass；内部控件不重复添加玻璃。
 FocusDesign 定义视觉常量；业务视图组合共享组件。
-滚动内容右侧留出 20 点，滚动条不覆盖卡片动作。
+自绘分组标题对齐卡片外缘，正文向内缩进。
+设置、业务详情与编辑复用同一间距层级。
+卡片独占四边 12 点内边距。列表仅在相邻行间留空。
 界面状态使用 Platform/ViewState 别名，底层仍为 SwiftUI.State。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

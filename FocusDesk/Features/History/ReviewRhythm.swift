@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖 FocusDesign、逐日汇总、片段洞察与工作区时区。
- * [OUTPUT]: 提供七日片段时间带、片段均值和最长片段。
- * [POS]: 将详情的分段表达扩展到概览；空白只表示没有记录。
+ * [INPUT]: 依赖逐日片段、小时投入峰值与工作区时区。
+ * [OUTPUT]: 提供带时刻刻度的七日时间带、片段摘要与投入最多的时段。
+ * [POS]: 时间带只陈述已记录投入；空白与峰值不推断休息或效率。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -14,68 +14,79 @@ struct ReviewRhythm: View {
 
     var body: some View {
         GroupBox {
-            VStack(alignment: .leading, spacing: FocusDesign.Space.group) {
-                HStack(spacing: FocusDesign.Space.section) {
-                    statistic("片段数", value: "\(insights.segmentCount) 段")
-                    statistic("平均片段", value: duration(insights.averageSegment))
-                    statistic("最长片段", value: duration(insights.longestSegment))
+            VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
+                HStack(alignment: .firstTextBaseline, spacing: FocusDesign.Space.row) {
+                    Text("\(insights.segmentCount) 个片段")
+                    Text("平均 \(duration(insights.averageSegment))")
                     Spacer(minLength: 0)
+                }.font(.caption).foregroundStyle(.secondary)
+                    .help("片段按所选时段裁切；跨午夜的同一个片段只计一次。最长片段 \(duration(insights.longestSegment))。")
+                if let hour = insights.peakHour {
+                    HStack(alignment: .firstTextBaseline, spacing: FocusDesign.Space.control) {
+                        Text("投入最多的时段").font(.caption).foregroundStyle(.secondary)
+                        Text(String(format: "%02d:00 — %02d:00", hour, hour + 1))
+                            .font(.callout.weight(.medium)).monospacedDigit()
+                        Text("累计 \(FocusPresentation.shortDuration(insights.peakHourDuration))")
+                            .font(.caption).foregroundStyle(.secondary)
+                        Spacer(minLength: 0)
+                    }.accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("review.peakHour")
                 }
-                .help("片段长度按所选时段裁切；跨午夜的同一个片段只计一次。")
-                VStack(spacing: FocusDesign.Space.control) {
-                    HStack {
-                        Text("零点")
-                        Spacer()
-                        Text("次日零点")
-                    }.font(.caption2).foregroundStyle(.tertiary).padding(.leading, 66).padding(.trailing, 76)
-                    ForEach(summary.days) { day in
-                        dayRow(day)
+                VStack(spacing: FocusDesign.Space.row) {
+                    ForEach(Array(summary.days.enumerated()), id: \.element.id) { index, day in
+                        dayRow(day, showScale: index == 0)
                     }
                 }
-                Text("每行代表一个完整日，色块为专注片段；空白表示未记录时间。")
-                    .font(.caption).foregroundStyle(.secondary)
             }
         } label: { Text("专注节奏").font(.headline) }
-    }
-
-    private func statistic(_ title: String, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.title3.weight(.medium)).monospacedDigit()
-                .lineLimit(1).minimumScaleFactor(0.8)
-        }
     }
 
     private func duration(_ seconds: TimeInterval) -> String {
         insights.segmentCount == 0 ? "—" : FocusPresentation.shortDuration(seconds)
     }
 
-    private func dayRow(_ day: ReviewDay) -> some View {
-        let interval = TimeMath.calendar(timeZone: zone).dateInterval(of: .day, for: day.date)!
+    private func dayRow(_ day: ReviewDay, showScale: Bool) -> some View {
+        let calendar = TimeMath.calendar(timeZone: zone)
+        let interval = calendar.dateInterval(of: .day, for: day.date)!
         let spans = insights.spans.filter { $0.id.day == day.date }
+        let hours = [0, 6, 12, 18, 24]
         return Button { select(day.date) } label: {
-            HStack(spacing: FocusDesign.Space.row) {
+            HStack(alignment: .bottom, spacing: FocusDesign.Space.control) {
                 Text(FocusPresentation.dayLabel(day.date, timeZone: zone, format: "E M/d"))
                     .font(.caption).foregroundStyle(.secondary).frame(width: 54, alignment: .leading)
+                    .frame(height: 20)
                 GeometryReader { geometry in
-                    ZStack(alignment: .leading) {
-                        RoundedRectangle(cornerRadius: 4).fill(Color.primary.opacity(0.04))
+                    let bandY: CGFloat = showScale ? 16 : 0
+                    ZStack(alignment: .topLeading) {
+                        RoundedRectangle(cornerRadius: 3).fill(Color.primary.opacity(0.04))
+                            .frame(height: 20).offset(y: bandY)
+                        ForEach(hours, id: \.self) { hour in
+                            let tick = hour == 24 ? interval.end : calendar.date(bySettingHour: hour, minute: 0, second: 0, of: day.date) ?? interval.start
+                            let x = geometry.size.width * tick.timeIntervalSince(interval.start) / interval.duration
+                            Rectangle().fill(Color.secondary.opacity(0.16)).frame(width: 0.5, height: 20)
+                                .offset(x: min(geometry.size.width - 0.5, x), y: bandY)
+                            if showScale {
+                                Text(String(format: "%02d", hour)).font(.caption2).foregroundStyle(.tertiary)
+                                    .frame(width: 20)
+                                    .offset(x: min(max(0, x - 10), max(0, geometry.size.width - 20)))
+                            }
+                        }
                         ForEach(spans) { span in
                             RoundedRectangle(cornerRadius: 2)
-                                .fill(Color.accentColor.opacity(0.8))
-                                .frame(width: max(1, geometry.size.width * span.end.timeIntervalSince(span.start) / interval.duration), height: 14)
-                                .offset(x: geometry.size.width * span.start.timeIntervalSince(interval.start) / interval.duration)
+                                .fill(Color.accentColor)
+                                .frame(width: max(2, geometry.size.width * span.end.timeIntervalSince(span.start) / interval.duration), height: 10)
+                                .offset(x: geometry.size.width * span.start.timeIntervalSince(interval.start) / interval.duration, y: bandY + 5)
                                 .help("\(span.title) · \(time(span.start)) — \(time(span.end)) · \(TimeMath.formatDuration(span.end.timeIntervalSince(span.start)))")
                         }
                         if spans.isEmpty {
                             Text(day.isFuture ? "未到" : "未记录").font(.caption2).foregroundStyle(.tertiary)
-                                .frame(maxWidth: .infinity)
+                                .frame(maxWidth: .infinity).frame(height: 20).offset(y: bandY)
                         }
                     }
-                }.frame(height: 24)
+                }.frame(height: showScale ? 36 : 20)
                 Text(day.total > 0 ? FocusPresentation.shortDuration(day.total) : "—")
                     .font(.caption).monospacedDigit().foregroundStyle(.secondary)
-                    .frame(width: 64, alignment: .trailing)
+                    .frame(width: 64, alignment: .trailing).frame(height: 20)
             }
             .contentShape(Rectangle())
         }

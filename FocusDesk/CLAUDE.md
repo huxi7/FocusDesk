@@ -1,7 +1,7 @@
 # FocusDesk/
 > L2 | 父级: ../CLAUDE.md
 
-AppIdentity.swift: 将 Bundle ID 映射为名称与数据目录；未知标识默认开发版。
+AppIdentity.swift: 将 Bundle ID 映射为名称、数据目录和开发预览权限，含本地版本对比包身份。
 App/: 装配存储、控制器与菜单栏 Scene。
 Domain/: 定义值类型、计时动作与日期交集。
 Persistence/: 将业务快照事务写入本地 SQLite。

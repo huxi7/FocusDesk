@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖共享导航、工作区时区与 SessionTimeView 显示时钟。
- * [OUTPUT]: 提供居中的日期入口与翻日组；日期在前，移动操作在后。
+ * [OUTPUT]: 提供居中的日期入口与翻日组；编辑期间禁用日期切换。
  * [POS]: 系统工具栏提供玻璃背景；入口 ID 随紧凑模式切换，防止旧宽度残留。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -10,6 +10,7 @@ struct ReviewDateNavigator: ToolbarContent {
     @Bindable var controller: SessionController
     @Bindable var navigation: WorkbenchNavigation
     var compact = false
+    var disabled = false
 
     private var timeZone: TimeZone { FocusPresentation.timeZone(for: controller.snapshot) }
 
@@ -19,7 +20,7 @@ struct ReviewDateNavigator: ToolbarContent {
                 ReviewDateButton(date: navigation.selectedDate, now: now, timeZone: timeZone, compact: compact) {
                     navigation.showDay($0)
                 }
-            }
+            }.disabled(disabled)
         }
         ToolbarSpacer(.fixed, placement: .principal)
         ToolbarItem(id: compact ? "history.dayNavigation.compact" : "history.dayNavigation.full", placement: .principal) {
@@ -27,7 +28,7 @@ struct ReviewDateNavigator: ToolbarContent {
                 ReviewDayControls(date: navigation.selectedDate, now: now, timeZone: timeZone) {
                     navigation.showDay($0)
                 }
-            }
+            }.disabled(disabled)
         }
     }
 }

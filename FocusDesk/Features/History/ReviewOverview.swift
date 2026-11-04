@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 FocusDesign、七日汇总、片段洞察、Swift Charts 与回顾导航。
- * [OUTPUT]: 提供自适应概览，组合趋势、同期对比、节奏与投入分配。
+ * [OUTPUT]: 累计与日均并列，日投入与专注节奏各占一整行。悬停柱顶显示实际用时。
  * [POS]: 页面只组织只读数据；日期和事项点击进入既有记录页。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -35,31 +35,24 @@ struct ReviewOverview: View {
                             .font(.headline)
                     }
                 }
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: wideLayout ? 4 : 2), spacing: FocusDesign.Space.row) {
-                    metric("累计专注", value: FocusPresentation.shortDuration(summary.total),
-                           detail: comparison(total: summary.total, previous: insights.previousTotal), id: "review.total")
-                        .help("与前一周相同日期范围及截止时刻比较；分类范围保持一致。")
-                    metric("日均投入", value: FocusPresentation.shortDuration(dailyAverage),
-                           detail: "日均包含未记录的日期", id: "review.average")
-                    metric("活跃天数", value: "\(activeDays) / \(elapsedDays) 天",
-                           detail: "有已确认专注片段的日期", id: "review.activeDays")
-                    metric("专注事项", value: "\(insights.tasks.count) 项",
-                           detail: "共 \(insights.segmentCount) 个专注片段", id: "review.taskCount")
-                }
-                GroupBox {
-                    VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
-                        DailyReviewChart(days: summary.days, average: dailyAverage, zone: zone, now: now) {
+                summaryHeader(summary: summary, insights: insights, average: dailyAverage,
+                              activeDays: activeDays, elapsedDays: elapsedDays)
+                if insights.segmentCount == 0 {
+                    ContentUnavailableView("当前时段暂无记录", systemImage: "clock",
+                                           description: Text("所选时段与分类内没有已确认的专注片段。"))
+                        .frame(maxWidth: .infinity)
+                } else {
+                    GroupBox {
+                        DailyReviewChart(days: summary.days, zone: zone, now: now) {
                             navigation.showDay($0)
                         }.frame(height: 210)
-                        Text("虚线为日均 · 点选日期查看记录")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                } label: { Text("每日投入").font(.headline) }
-                ReviewRhythm(summary: summary, insights: insights, zone: zone) { navigation.showDay($0) }
-                ReviewDistribution(summary: summary, insights: insights, snapshot: controller.snapshot,
-                                   wide: wideLayout, select: { task in
-                    navigation.showDay(task.latestDate, sessionID: task.id)
-                })
+                    } label: { Text("每日投入").font(.headline) }
+                    ReviewRhythm(summary: summary, insights: insights, zone: zone) { navigation.showDay($0) }
+                    ReviewDistribution(summary: summary, insights: insights, snapshot: controller.snapshot,
+                                       wide: wideLayout, select: { sessionID, date in
+                        navigation.showDay(date, sessionID: sessionID)
+                    })
+                }
             }
             .frame(maxWidth: 1200)
             .padding(FocusDesign.Space.page)
@@ -67,16 +60,34 @@ struct ReviewOverview: View {
         }
     }
 
-    private func metric(_ title: String, value: String, detail: String, id: String) -> some View {
+    private func summaryHeader(summary: ReviewSummary, insights: ReviewInsights, average: TimeInterval,
+                               activeDays: Int, elapsedDays: Int) -> some View {
         FocusSurface {
-            VStack(alignment: .leading, spacing: FocusDesign.Space.control) {
-                Text(title).font(.subheadline).foregroundStyle(.secondary)
-                Text(value).font(.system(size: 25, weight: .semibold)).monospacedDigit()
-                    .lineLimit(1).minimumScaleFactor(0.8).accessibilityIdentifier(id)
-                Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                    .frame(height: 30, alignment: .topLeading)
-            }.frame(maxWidth: .infinity, alignment: .leading)
+            HStack(alignment: .top, spacing: FocusDesign.Space.section) {
+                metric("累计专注", seconds: summary.total, weight: .semibold, id: "review.total") {
+                    Text(comparison(total: summary.total, previous: insights.previousTotal))
+                        .help("上一同期：\(FocusPresentation.shortDuration(insights.previousTotal))")
+                }
+                metric("日均投入", seconds: average, weight: .medium, id: "review.average") {
+                    Text("已过 \(elapsedDays) 天，\(activeDays) 天有记录")
+                        .accessibilityIdentifier("review.activeDays")
+                        .help("按已到日期平均，包含未记录的日期。")
+                }
+            }
         }
+    }
+
+    private func metric<Caption: View>(_ title: String, seconds: TimeInterval, weight: Font.Weight,
+                                       id: String, @ViewBuilder caption: () -> Caption) -> some View {
+        VStack(alignment: .leading, spacing: FocusDesign.Space.control) {
+            Text(title).font(.callout).foregroundStyle(.secondary)
+            Text(FocusPresentation.shortDuration(seconds))
+                .font(.system(size: 24, weight: weight)).monospacedDigit()
+                .lineLimit(1).minimumScaleFactor(0.8)
+                .accessibilityIdentifier(id)
+            caption().font(.caption).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func comparison(total: TimeInterval, previous: TimeInterval) -> String {
@@ -98,7 +109,6 @@ struct ReviewOverview: View {
 
 private struct DailyReviewChart: View {
     let days: [ReviewDay]
-    let average: TimeInterval
     let zone: TimeZone
     let now: Date
     let select: (Date) -> Void
@@ -116,9 +126,9 @@ private struct DailyReviewChart: View {
     var body: some View {
         Chart {
             ForEach(days) { day in
-                BarMark(x: .value("日期", key(day)), y: .value("小时", day.total / 3600), width: .ratio(0.48))
-                    .foregroundStyle(Color.accentColor.opacity(isEmphasized(day) ? 1 : 0.72))
-                    .cornerRadius(3)
+                BarMark(x: .value("日期", key(day)), y: .value("小时", day.total / 3600), width: .fixed(22))
+                    .foregroundStyle(Color.accentColor)
+                    .cornerRadius(4)
                     .annotation(position: .top) {
                         if hoveredDate == day.date && day.total > 0 {
                             Text(TimeMath.formatDuration(day.total))
@@ -130,13 +140,6 @@ private struct DailyReviewChart: View {
                     }
                     .accessibilityLabel(FocusPresentation.dayLabel(day.date, timeZone: zone))
                     .accessibilityValue(durationLabel(day))
-            }
-            if average > 0 {
-                RuleMark(y: .value("日均小时", average / 3600))
-                    .foregroundStyle(Color.secondary.opacity(0.45))
-                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                    .accessibilityLabel("日均专注")
-                    .accessibilityValue(FocusPresentation.shortDuration(average))
             }
         }
         .chartXScale(domain: days.map(key))
@@ -158,7 +161,7 @@ private struct DailyReviewChart: View {
         }
         .chartYAxis {
             AxisMarks(position: .trailing, values: .stride(by: tickHours)) { value in
-                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [2, 3]))
+                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
                     .foregroundStyle(Color.secondary.opacity(0.28))
                 AxisValueLabel {
                     if let hours = value.as(Double.self) { Text(axisLabel(hours)) }
@@ -193,10 +196,6 @@ private struct DailyReviewChart: View {
     }
 
     private func key(_ day: ReviewDay) -> String { CalendarDay(day.date, timeZone: zone).storageValue }
-
-    private func isEmphasized(_ day: ReviewDay) -> Bool {
-        hoveredDate == day.date || calendar.isDate(day.date, inSameDayAs: now)
-    }
 
     private func durationLabel(_ day: ReviewDay) -> String {
         day.total > 0 ? FocusPresentation.shortDuration(day.total) : (day.isFuture ? "未到" : "未记录")

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 SwiftUI、Domain 值类型与 SessionController。
- * [OUTPUT]: 提供日期和时长格式、分类选择与统一错误提示。
+ * [OUTPUT]: 提供日期和时长格式、显示当前值的原生分类选择按钮与统一错误提示。
  * [POS]: Features 的显示边界；时间事实仍由 Domain 计算。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -70,6 +70,11 @@ struct CategoryPicker: View {
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
+    private var selectedTitle: String {
+        guard let category = categories.first(where: { $0.id == selection }) else { return "未分类" }
+        return category.name + (category.isArchived ? "（已归档）" : "")
+    }
+
     var body: some View {
         Picker("分类", selection: $selection) {
             Text("未分类").tag(Optional<UUID>.none)
@@ -79,6 +84,11 @@ struct CategoryPicker: View {
             }
         }
         .pickerStyle(.menu)
+        .buttonStyle(.bordered)
+        .labelsHidden()
+        .help("选择分类")
+        .accessibilityLabel("分类")
+        .accessibilityValue(selectedTitle)
         .accessibilityIdentifier("session.category")
     }
 }

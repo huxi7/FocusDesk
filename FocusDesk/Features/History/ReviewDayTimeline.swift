@@ -1,0 +1,155 @@
+/**
+ * [INPUT]: 依赖单日裁切片段、记录快照、工作区时区与记录动作。
+ * [OUTPUT]: 提供按时间排列的两列片段行和原记录选择入口；行内不使用分类色条。
+ * [POS]: 记录详情的时间索引；同一记录的多个片段保持独立可见。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+import SwiftUI
+
+struct ReviewDayTimeline: View {
+    let snapshot: WorkspaceSnapshot
+    let date: Date
+    let filter: ReviewFilter
+    let now: Date
+    let selectedSessionID: UUID?
+    let isRecovering: Bool
+    let select: (UUID) -> Void
+    let edit: (SessionRecord) -> Void
+    let delete: (SessionRecord) -> Void
+    @ViewState private var locallySelectedSessionID: UUID?
+
+    private var zone: TimeZone { FocusPresentation.timeZone(for: snapshot) }
+    private var calendar: Calendar { TimeMath.calendar(timeZone: zone) }
+    private var spans: [ReviewFocusSpan] {
+        ReviewInsights.spans(snapshot: snapshot, on: date, filter: filter, now: now)
+    }
+    private var unsegmented: [SessionRecord] {
+        snapshot.sessions.filter {
+            $0.segments.isEmpty && filter.includes($0.categoryID) && calendar.isDate($0.createdAt, inSameDayAs: date)
+        }.sorted { $0.createdAt < $1.createdAt }
+    }
+
+    var body: some View {
+        let daySpans = spans
+        let sessionsByID = Dictionary(uniqueKeysWithValues: snapshot.sessions.map { ($0.id, $0) })
+        let total = daySpans.reduce(0) { $0 + $1.end.timeIntervalSince($1.start) }
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("当日投入").font(.callout).foregroundStyle(.secondary)
+                Spacer(minLength: 8)
+                Text(TimeMath.formatDuration(total)).font(.headline).monospacedDigit()
+            }
+            .padding(.horizontal, FocusDesign.Space.group).padding(.vertical, FocusDesign.Space.row)
+            Divider()
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: FocusDesign.Space.tight) {
+                        if daySpans.isEmpty && unsegmented.isEmpty {
+                            empty
+                        } else {
+                            ForEach(daySpans) { span in
+                                if let session = sessionsByID[span.sessionID] {
+                                    timelineRow(span, session: session)
+                                        .id(span.id)
+                                }
+                            }
+                            if !unsegmented.isEmpty {
+                                Text("无已确认片段").font(.caption).foregroundStyle(.secondary)
+                                    .padding(.top, FocusDesign.Space.row).padding(.horizontal, FocusDesign.Space.row)
+                                ForEach(unsegmented) { session in
+                                    Button { locallySelectedSessionID = session.id; select(session.id) } label: {
+                                        HStack {
+                                            Text(session.title).lineLimit(2)
+                                            Spacer()
+                                            Text(FocusPresentation.status(session.status)).foregroundStyle(.secondary)
+                                        }.padding(FocusDesign.Space.row).contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .contextMenu { actions(session) }
+                                    .id(session.id)
+                                    .accessibilityIdentifier("history.record.\(session.id.uuidString)")
+                                }
+                            }
+
+                        }
+                    }
+                    .padding(FocusDesign.Space.control)
+                }
+                .onAppear { scrollToSelection(proxy, spans: daySpans) }
+                .onChange(of: selectedSessionID) { _, id in
+                    if id != locallySelectedSessionID { scrollToSelection(proxy, spans: daySpans) }
+                    locallySelectedSessionID = nil
+                }
+            }
+        }
+        .accessibilityIdentifier("history.timeline")
+    }
+
+    private var empty: some View {
+        VStack(alignment: .leading, spacing: FocusDesign.Space.control) {
+            Text(filter == .all ? "当天暂无记录" : "当前分类下暂无记录")
+                .font(.headline)
+            if filter != .all {
+                Text("时间轴仅显示当前分类。")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+        }.padding(FocusDesign.Space.row)
+    }
+
+    private func timelineRow(_ span: ReviewFocusSpan, session: SessionRecord) -> some View {
+        let selected = selectedSessionID == span.sessionID
+        return Button { locallySelectedSessionID = span.sessionID; select(span.sessionID) } label: {
+            HStack(alignment: .top, spacing: FocusDesign.Space.row) {
+                VStack(alignment: .trailing, spacing: FocusDesign.Space.tight) {
+                    Text(time(span.start)).font(.caption).foregroundStyle(.secondary)
+                    Text(time(span.end)).font(.caption).foregroundStyle(.secondary)
+                }.monospacedDigit().frame(width: 36, alignment: .trailing)
+                VStack(alignment: .leading, spacing: FocusDesign.Space.tight) {
+                    Text(span.title).font(.body.weight(.medium)).lineLimit(2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    HStack(alignment: .firstTextBaseline, spacing: FocusDesign.Space.control) {
+                        Text(FocusPresentation.categoryName(span.categoryID, in: snapshot))
+                            .lineLimit(2).help(FocusPresentation.categoryName(span.categoryID, in: snapshot))
+                        Spacer(minLength: 4)
+                        Text(TimeMath.formatDuration(span.end.timeIntervalSince(span.start)))
+                            .monospacedDigit().fixedSize()
+                    }.font(.caption).foregroundStyle(.secondary)
+                    if session.status == .running && session.segments.contains(where: { $0.id == span.id.segment && $0.endedAt == nil }) {
+                        Text("正在专注").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(FocusDesign.Space.control)
+            .background(selected ? Color.primary.opacity(0.065) : Color.clear,
+                        in: RoundedRectangle(cornerRadius: FocusDesign.cornerRadius))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .contextMenu { actions(session) }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityHint("查看原记录的全部片段与备注")
+        .accessibilityIdentifier("history.record.\(session.id.uuidString)")
+    }
+
+    @ViewBuilder private func actions(_ session: SessionRecord) -> some View {
+        Button(session.status == .running ? "暂停并编辑…" : "编辑记录…") { edit(session) }
+            .disabled(isRecovering)
+        Button("删除记录", role: .destructive) { delete(session) }
+            .disabled(isRecovering || session.status == .running)
+    }
+
+    private func time(_ value: Date) -> String {
+        if value > calendar.startOfDay(for: date), calendar.isDate(value, inSameDayAs: calendar.date(byAdding: .day, value: 1, to: date) ?? date) {
+            return "24:00"
+        }
+        return FocusPresentation.dayLabel(value, timeZone: zone, format: "HH:mm")
+    }
+
+    private func scrollToSelection(_ proxy: ScrollViewProxy, spans: [ReviewFocusSpan]) {
+        guard let id = selectedSessionID else { return }
+        if let span = spans.first(where: { $0.sessionID == id }) { proxy.scrollTo(span.id, anchor: .center) }
+        else { proxy.scrollTo(id, anchor: .center) }
+    }
+}

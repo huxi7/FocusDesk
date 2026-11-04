@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖系统语义颜色、字体、原生 GroupBox 与 SwiftUI 布局。
- * [OUTPUT]: 提供视觉常量、灰底分组、字段、开关与月历输入。
- * [POS]: 工作台与编辑弹层共用视觉规则；业务视图只组合内容，不定义另一套皮肤。
+ * [OUTPUT]: 提供单层 12 点卡片边距；字段沿用控件固有高度。
+ * [POS]: 工作台与设置共用卡片；浮窗外边距左右 20 点、上下 16 点。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -12,16 +12,25 @@ enum FocusDesign {
         static let control: CGFloat = 8
         static let row: CGFloat = 12
         static let group: CGFloat = 16
+        static let card: CGFloat = 12
         static let section: CGFloat = 24
         static let page: CGFloat = 24
     }
 
+    // MARK: - 菜单栏浮窗
+    enum PanelSpace {
+        static let row: CGFloat = 12
+        static let group: CGFloat = 16
+        static let horizontalEdge: CGFloat = 20
+        static let verticalEdge: CGFloat = 16
+    }
+
     static let cornerRadius: CGFloat = 12
-    static let fieldLabelWidth: CGFloat = 76
-    static let scrollGutter: CGFloat = 20
-    static let editorWidth: CGFloat = 500
-    static let recordEditorWidth: CGFloat = 600
-    static let editorContentHeight: CGFloat = 360
+    static let editorWidth: CGFloat = 420
+    static let recordEditorWidth: CGFloat = 500
+    static let editorContentHeight: CGFloat = 400
+    static let noteInputHeight: CGFloat = 64
+    static let noteEditorHeight: CGFloat = 140
     static let pageWidth: CGFloat = 760
     static let title = Font.title3.weight(.semibold)
     static let sectionTitle = Font.headline
@@ -37,7 +46,7 @@ struct FocusSurface<Content: View>: View {
     var body: some View {
         content
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(FocusDesign.Space.group)
+            .padding(FocusDesign.Space.card)
             .background(Color.primary.opacity(colorScheme == .dark ? 0.065 : 0.045),
                         in: RoundedRectangle(cornerRadius: FocusDesign.cornerRadius))
             .overlay {
@@ -58,7 +67,7 @@ struct FocusGroupBoxStyle: GroupBoxStyle {
     }
 }
 
-/// 短字段使用统一标签列；长文本使用 EditorField 的上方标签。
+/// 短值字段采用左右排列；自由文本使用 EditorTextField。
 struct EditorRow<Content: View>: View {
     let title: String
     @ViewBuilder var content: Content
@@ -69,10 +78,12 @@ struct EditorRow<Content: View>: View {
     }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: FocusDesign.Space.row) {
+        HStack(alignment: .firstTextBaseline, spacing: FocusDesign.Space.section) {
             Text(title).font(FocusDesign.fieldLabel)
-                .frame(width: FocusDesign.fieldLabelWidth, alignment: .leading)
-            content.frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize()
+            content
+                .multilineTextAlignment(.trailing)
+                .frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
 }
@@ -114,6 +125,53 @@ struct EditorDatePicker: View {
                         .onChange(of: date) { _, _ in showingCalendar = false }
                         .onExitCommand { showingCalendar = false }
                 }
+        }
+    }
+}
+
+// MARK: - 自由文本输入
+
+struct EditorTextField: View {
+    let title: String
+    let prompt: String
+    @Binding var text: String
+    let identifier: String
+    var initiallyFocused = true
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        EditorRow(title) {
+            TextField(title, text: $text, prompt: Text(prompt))
+                .textFieldStyle(.plain)
+                .multilineTextAlignment(.trailing)
+                .focused($focused)
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
+                .simultaneousGesture(TapGesture().onEnded { focused = true })
+                .accessibilityIdentifier(identifier)
+        }
+        .onAppear { if initiallyFocused { focused = true } }
+    }
+}
+
+// MARK: - 标题与箭头共享同一展开动作
+
+struct RowDisclosureStyle: DisclosureGroupStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        VStack(alignment: .leading, spacing: FocusDesign.Space.control) {
+            Button { configuration.isExpanded.toggle() } label: {
+                HStack(spacing: FocusDesign.Space.control) {
+                    Image(systemName: configuration.isExpanded ? "chevron.down" : "chevron.right")
+                        .font(.caption).frame(width: 12).foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                    configuration.label
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(configuration.isExpanded ? "已展开" : "已折叠")
+            if configuration.isExpanded { configuration.content }
         }
     }
 }

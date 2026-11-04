@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 SQLite 存储、备份服务与启动参数。
- * [OUTPUT]: 装配共享快照、计时、计划、导航与备份。
+ * [OUTPUT]: 装配共享快照、计时、计划、导航与备份；显式开发参数定位预览。
  * [POS]: 依赖根；启动失败保留原库并显示可重试错误。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -39,6 +39,7 @@ final class AppServices {
             self.controller = controller
             self.plan = FocusPlanController(workspace: controller.workspace, now: { controller.now })
             navigation.selectedDate = controller.now
+            if AppIdentity.current.supportsInterfacePreview && arguments.contains("--show-interface-preview") { navigation.showPreview() }
             startupError = nil
             if !controller.snapshot.sessions.isEmpty || !controller.snapshot.countdowns.isEmpty || controller.snapshot.dailyGoal != nil {
                 _ = try? backup.backup(controller.snapshot, now: controller.now)

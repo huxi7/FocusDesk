@@ -3,7 +3,7 @@
 
 ARCHITECTURE.md: 说明应用身份、写入边界、时间事实与保护恢复。
 IMPLEMENTATION_CONTRACT.md: 固定共享状态、计时和计划的接口边界。
-WORKBENCH_DESIGN.md: 定义视觉常量、灰底分组、编辑布局与原生工具栏规则。
+WORKBENCH_DESIGN.md: 定义组件组合、开发预览、日时间轴、计划动作与编辑保护。
 DESIGN_DECISIONS.md: 记录市场来源、实际规模与搜索、窗口和浮窗的取舍。
 previews/: 保存由真实原生视图渲染的隔离示例截图。
 preview-render.log: 保存原生离屏渲染验收结果。

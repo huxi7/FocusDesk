@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖 SessionDraft、EditorSheet 与 TimeRangeFields。
+ * [INPUT]: 依赖 SessionDraft、CategoryPicker、NoteInput 与 TimeRangeFields。
  *          ViewState 复用系统 State，避开 SDK 27 同名宏。
- * [OUTPUT]: 提供统一分组的补记与记录草稿；新增片段自动滚动到可编辑位置。
+ * [OUTPUT]: 名称与分类以系统细线分隔；新增片段自动滚入视口。
  * [POS]: 窗口保存本地草稿；提交成功前不改存储事实。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -40,9 +40,7 @@ struct SessionEditor: View {
     @ViewState private var categoryID: UUID?
     @ViewState private var note: String
     @ViewState private var ranges: [TimeRange]
-    @ViewState private var showingNote: Bool
     @ViewState private var addedRangeID: UUID?
-    @FocusState private var titleFocused: Bool
 
     init(controller: SessionController, target: SessionEditorTarget) {
         self.controller = controller
@@ -51,7 +49,6 @@ struct SessionEditor: View {
         _categoryID = State(initialValue: target.draft.categoryID)
         _note = State(initialValue: target.draft.note)
         _ranges = State(initialValue: target.draft.ranges)
-        _showingNote = State(initialValue: !target.draft.note.isEmpty)
     }
 
     var body: some View {
@@ -59,18 +56,9 @@ struct SessionEditor: View {
             EditorSheet(title: target.sessionID == nil ? "补记专注" : "编辑记录", controller: controller, width: FocusDesign.recordEditorWidth) {
                 VStack(alignment: .leading, spacing: FocusDesign.Space.section) {
                     FocusSurface {
-                        VStack(spacing: FocusDesign.Space.row) {
-                            EditorRow("事项") {
-                                TextField("这段时间做了什么？", text: $title)
-                                    .focused($titleFocused)
-                                    .accessibilityLabel("事项")
-                                    .accessibilityIdentifier("editor.title")
-                            }
-                            EditorRow("分类") {
-                                CategoryPicker(selection: $categoryID, categories: controller.snapshot.categories)
-                                    .labelsHidden()
-                            }
-                        }
+                        SessionIdentityFields(title: $title, categoryID: $categoryID,
+                                              categories: controller.snapshot.categories,
+                                              initiallyFocused: true, titleIdentifier: "editor.title")
                     }
                     VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
                         HStack(alignment: .firstTextBaseline) {
@@ -81,11 +69,10 @@ struct SessionEditor: View {
                         }
                         TimeRangeFields(ranges: $ranges, timeZone: FocusPresentation.timeZone(for: controller.snapshot))
                     }
-                    DisclosureGroup("备注", isExpanded: $showingNote) {
-                        TextField("记下进展或后续安排", text: $note, axis: .vertical)
-                            .lineLimit(3...5).padding(.top, FocusDesign.Space.control)
-                            .accessibilityLabel("进展备注")
-                    }.font(FocusDesign.detail)
+                    VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
+                        Text("备注").font(FocusDesign.sectionTitle)
+                        NoteInput(text: $note, identifier: "editor.note")
+                    }
                 }
                 .onChange(of: addedRangeID) { _, id in
                     if let id { proxy.scrollTo(id, anchor: .bottom) }
@@ -102,7 +89,6 @@ struct SessionEditor: View {
                     .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || ranges.isEmpty || controller.isRecovering)
                     .accessibilityIdentifier("editor.save")
             }
-            .onAppear { titleFocused = true }
         }
     }
 
@@ -124,5 +110,28 @@ struct SessionEditor: View {
     private func save() {
         let draft = SessionDraft(title: title, categoryID: categoryID, note: note, ranges: ranges)
         if controller.perform({ try controller.saveSession(id: target.sessionID, draft: draft) }) { dismiss() }
+    }
+}
+
+// MARK: - 记录与开发预览共用的两列表单
+
+struct SessionIdentityFields: View {
+    @Binding var title: String
+    @Binding var categoryID: UUID?
+    let categories: [CategoryRecord]
+    let initiallyFocused: Bool
+    let titleIdentifier: String
+    var body: some View {
+        VStack(spacing: FocusDesign.Space.control) {
+            EditorTextField(title: "事项", prompt: "输入事项名称", text: $title,
+                            identifier: titleIdentifier, initiallyFocused: initiallyFocused)
+            Divider()
+            EditorRow("分类") {
+                ViewThatFits(in: .horizontal) {
+                    CategoryPicker(selection: $categoryID, categories: categories).fixedSize()
+                    CategoryPicker(selection: $categoryID, categories: categories)
+                }
+            }
+        }
     }
 }

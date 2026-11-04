@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖 FocusDesign、每日目标、倒计时列表和统一导航。
- * [OUTPUT]: 提供同一页面中的目标摘要、倒计时浏览与编辑入口。
- * [POS]: 工作台的计划内容页；不创建窗口，不持有编辑草稿。
+ * [INPUT]: 依赖 FocusDesign、计划快照、倒计时列表与统一导航。
+ * [OUTPUT]: 提供每日目标灰卡、标题行编辑入口与倒计时卡片列表。
+ * [POS]: 工作台计划页只组合摘要；目标内容留在卡内，编辑入口悬在标题行；列表预览注入不提交业务数据。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -10,12 +10,13 @@ struct PlanView: View {
     @Bindable var controller: SessionController
     let plan: FocusPlanController
     @Bindable var navigation: WorkbenchNavigation
+    var previewFixtures: CountdownList.PreviewFixtures?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: FocusDesign.Space.section) {
                 goalSummary
-                CountdownList(controller: controller, plan: plan, navigation: navigation)
+                CountdownList(controller: controller, plan: plan, navigation: navigation, previewFixtures: previewFixtures)
                 if controller.errorMessage != nil {
                     ControllerErrorNotice(controller: controller)
                 }
@@ -34,19 +35,25 @@ struct PlanView: View {
                 Spacer()
                 Button(controller.snapshot.dailyGoal == nil ? "设置" : "编辑") {
                     navigation.showGoalEditor()
-                }.accessibilityIdentifier("plan.editGoal")
+                }
+                .help(controller.snapshot.dailyGoal == nil ? "设置每日目标" : "编辑每日目标")
+                .accessibilityIdentifier("plan.editGoal")
             }
             FocusSurface {
                 HStack(alignment: .center, spacing: FocusDesign.Space.section) {
                     VStack(alignment: .leading, spacing: FocusDesign.Space.control) {
                         if let goal = controller.snapshot.dailyGoal, goal.isEnabled {
-                            Text(TimeMath.formatDuration(goal.targetSeconds))
-                                .font(.system(size: 26, weight: .semibold)).monospacedDigit()
-                            Text(scope(goal)).font(.callout).foregroundStyle(.secondary)
+                            Text(FocusPresentation.shortDuration(goal.targetSeconds))
+                                .font(.system(size: 24, weight: .semibold)).monospacedDigit()
+                            Text(scope(goal)).font(FocusDesign.detail).foregroundStyle(.secondary)
+                                .lineLimit(2)
                         } else {
-                            Text("未启用").font(.title3.weight(.medium))
-                            Text("设置每天希望投入的专注时长。")
-                                .font(.callout).foregroundStyle(.secondary)
+                            Text(controller.snapshot.dailyGoal == nil ? "未设置" : "已停用")
+                                .font(.body.weight(.medium))
+                            if let goal = controller.snapshot.dailyGoal {
+                                Text("已设目标 \(FocusPresentation.shortDuration(goal.targetSeconds)) · \(scope(goal))")
+                                    .font(FocusDesign.detail).foregroundStyle(.secondary).lineLimit(2)
+                            }
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -54,9 +61,9 @@ struct PlanView: View {
                         SessionTimeView(controller: controller, refreshIdleDate: true) { now in
                             let total = goal.duration(snapshot: controller.snapshot, on: now, now: now)
                             VStack(alignment: .trailing, spacing: FocusDesign.Space.control) {
-                                Text("今日计入目标").font(.caption).foregroundStyle(.secondary)
+                                Text("今日计入").font(.caption).foregroundStyle(.secondary)
                                 Text(FocusPresentation.shortDuration(total))
-                                    .font(.callout.weight(.medium)).monospacedDigit()
+                                    .font(FocusDesign.detail).monospacedDigit()
                             }
                         }
                     }
@@ -66,7 +73,7 @@ struct PlanView: View {
     }
 
     private func scope(_ goal: DailyGoal) -> String {
-        guard let ids = goal.categoryIDs else { return "统计全部专注" }
+        guard let ids = goal.categoryIDs else { return "全部分类" }
         return controller.snapshot.categories.filter { ids.contains($0.id) }.map(\.name).joined(separator: "、")
     }
 }

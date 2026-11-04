@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 FocusDesign、计时控制器、结束反馈、工作台导航与所属窗口引用。
- * [OUTPUT]: 提供即时计时、浮窗备注和打开后收起的工作台入口。
- * [POS]: 浮窗直达同一工作台或编辑弹层；保留 MenuBarExtra 系统材质。
+ * [OUTPUT]: 提供即时计时、备注与置顶倒计时；外边距左右 20 点、上下 16 点。
+ * [POS]: 当前计时优先；目标与日期摘要直达同一工作台，保留系统材质。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
@@ -20,7 +20,7 @@ struct MenuPanel: View {
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
-                VStack(alignment: .leading, spacing: FocusDesign.Space.group) {
+                VStack(alignment: .leading, spacing: FocusDesign.PanelSpace.group) {
                     if controller.isRecovering { recoveryNotice }
                     else if controller.currentSession != nil {
                         CurrentSessionPanel(controller: controller, onEnd: completion.show)
@@ -43,7 +43,10 @@ struct MenuPanel: View {
                         Divider()
                         CountdownPreview(controller: controller, navigation: navigation, openDates: openWorkbench)
                     }
-                }.padding(FocusDesign.Space.page)
+                }
+                .padding(.horizontal, FocusDesign.PanelSpace.horizontalEdge)
+                .padding(.top, FocusDesign.PanelSpace.verticalEdge)
+                .padding(.bottom, FocusDesign.PanelSpace.group)
             }
             .scrollBounceBehavior(.basedOnSize)
             .frame(maxHeight: min(600, max(300, (NSScreen.main?.visibleFrame.height ?? 900) - 150)))
@@ -73,7 +76,7 @@ struct MenuPanel: View {
     }
 
     private var startForm: some View {
-        VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
+        VStack(alignment: .leading, spacing: FocusDesign.PanelSpace.row) {
             TextField("事项名称", text: $controller.draftTitle)
                 .textFieldStyle(.roundedBorder)
                 .focused($titleFocused)
@@ -145,7 +148,7 @@ struct MenuPanel: View {
     }
 
     private var footer: some View {
-        HStack(spacing: FocusDesign.Space.group) {
+        HStack(spacing: FocusDesign.PanelSpace.group) {
             Button("打开工作台", systemImage: "macwindow", action: openWorkbench)
                 .accessibilityIdentifier("workbench.open")
             Spacer()
@@ -153,7 +156,8 @@ struct MenuPanel: View {
                 .keyboardShortcut("q", modifiers: .command).accessibilityIdentifier("application.quit")
         }
         .font(.callout).buttonStyle(.borderless)
-        .padding(.horizontal, FocusDesign.Space.page).padding(.vertical, 12)
+        .padding(.horizontal, FocusDesign.PanelSpace.horizontalEdge)
+        .padding(.bottom, FocusDesign.PanelSpace.verticalEdge)
     }
 
     private func start() {

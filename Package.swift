@@ -9,7 +9,7 @@ let appExcludes = [
     "Persistence/CLAUDE.md", "Platform/CLAUDE.md", "Features/CLAUDE.md",
     "Features/MenuBar/CLAUDE.md", "Features/History/CLAUDE.md",
     "Features/Settings/CLAUDE.md", "Features/Shared/CLAUDE.md", "Features/Planning/CLAUDE.md",
-    "Features/Workbench/CLAUDE.md"
+    "Features/Workbench/CLAUDE.md", "Features/Preview/CLAUDE.md"
 ]
 let package = Package(
     name: "FocusDesk",

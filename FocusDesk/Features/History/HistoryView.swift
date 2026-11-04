@@ -1,8 +1,8 @@
 /**
- * [INPUT]: 依赖工作台导航、内容分栏、工具栏和计时控制器。
+ * [INPUT]: 依赖工作台导航、单日片段时间轴、详情与计时控制器。
  *          ViewState 复用系统 State，避开 SDK 27 同名宏。
- * [OUTPUT]: 概览只提供统计筛选；记录页提供复制、补记和现有记录编辑。
- * [POS]: 嵌入 WorkbenchView；记录编辑时锁定页面，不创建侧栏或普通窗口。
+ * [OUTPUT]: 提供概览与按日时间轴；组合全部编辑弹层的导航锁。
+ * [POS]: 嵌入 WorkbenchView；备注与记录草稿共用页面导航保护。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
@@ -16,12 +16,15 @@ struct HistoryView: View {
     @ViewState private var showingRecovery = false
     @ViewState private var copied = false
     @ViewState private var compactToolbar = false
+    @ViewState private var showingCompactDetail = false
+    @ViewState private var showingNote = false
+
+    private var isPresenting: Bool { editorTarget != nil || showingRecovery || pendingDeletion != nil || showingNote }
 
     private var timeZone: TimeZone { FocusPresentation.timeZone(for: controller.snapshot) }
     private var selectedSession: SessionRecord? {
         controller.snapshot.sessions.first { $0.id == navigation.selectedSessionID }
     }
-    private var calendar: Calendar { TimeMath.calendar(timeZone: timeZone) }
 
     var body: some View {
         reviewContent
@@ -34,14 +37,15 @@ struct HistoryView: View {
                             Text(period.rawValue).tag(period)
                         }
                     }
-                    .pickerStyle(.segmented).labelsHidden()
+                    .pickerStyle(.segmented).labelsHidden().disabled(isPresenting)
                     .accessibilityIdentifier("review.period")
                 }
             } else {
-                ReviewDateNavigator(controller: controller, navigation: navigation, compact: compactToolbar)
+                ReviewDateNavigator(controller: controller, navigation: navigation, compact: compactToolbar, disabled: isPresenting)
             }
             ToolbarItem(id: compactToolbar ? "review.category.compact" : "review.category.full", placement: .navigation) {
                 ReviewCategoryPicker(snapshot: controller.snapshot, selection: $navigation.filter, compact: compactToolbar)
+                    .disabled(isPresenting)
             }
             if navigation.page == .records {
                 ToolbarItem(id: "history.copy", placement: .automatic) {
@@ -57,7 +61,7 @@ struct HistoryView: View {
                         editorTarget = .manual(on: navigation.selectedDate, now: controller.now, timeZone: timeZone)
                     }
                     .labelStyle(.iconOnly).help("补记专注")
-                    .disabled(controller.isRecovering).keyboardShortcut("n", modifiers: .command)
+                    .disabled(controller.isRecovering || isPresenting).keyboardShortcut("n", modifiers: .command)
                     .accessibilityIdentifier("history.add")
                 }
             }
@@ -72,15 +76,20 @@ struct HistoryView: View {
             }
         } message: { session in Text("“\(session.title)”及其全部专注片段将被删除。") }
         .environment(\.timeZone, timeZone)
-        .onChange(of: editorTarget != nil || showingRecovery || pendingDeletion != nil, initial: true) { _, presented in
+        .onChange(of: isPresenting, initial: true) { _, presented in
             navigation.isPagePresenting = presented
         }
         .onAppear { validateFilter(); validateSelection(); if controller.isRecovering { showingRecovery = true } }
-        .onChange(of: navigation.page) { _, page in if page == .records { validateSelection() } }
+        .onChange(of: navigation.page) { _, page in
+            if page == .records {
+                showingCompactDetail = navigation.selectedSessionID != nil
+                validateSelection()
+            }
+        }
         .onChange(of: navigation.selectedSessionID) { _, id in if id == nil { validateSelection() } }
         .onChange(of: controller.snapshot.categories) { _, _ in validateFilter() }
-        .onChange(of: navigation.selectedDate) { _, _ in validateSelection(); copied = false }
-        .onChange(of: navigation.filter) { _, _ in validateSelection(); copied = false }
+        .onChange(of: navigation.selectedDate) { _, _ in showingCompactDetail = false; validateSelection(); copied = false }
+        .onChange(of: navigation.filter) { _, _ in showingCompactDetail = false; validateSelection(); copied = false }
         .onChange(of: controller.isRecovering) { _, recovering in if recovering { showingRecovery = true } }
         .onChange(of: controller.snapshot.sessions) { _, _ in validateSelection(); copied = false }
         .task(id: copied) {
@@ -105,14 +114,22 @@ struct HistoryView: View {
     }
 
     private var records: some View {
-        ReviewRecordsSplit {
+        ReviewRecordsSplit(showingDetail: $showingCompactDetail) {
             SessionTimeView(controller: controller, refreshIdleDate: true) { now in
-                recordList(at: now)
+                ReviewDayTimeline(snapshot: controller.snapshot, date: navigation.selectedDate,
+                                  filter: navigation.filter, now: now,
+                                  selectedSessionID: navigation.selectedSessionID, isRecovering: controller.isRecovering,
+                                  select: { id in
+                    navigation.selectedSessionID = id
+                    showingCompactDetail = true
+                }, edit: edit, delete: { pendingDeletion = $0 })
+                .disabled(isPresenting)
             }
         } detail: {
             if let session = selectedSession {
                 SessionDetail(controller: controller, session: session, selectedDate: navigation.selectedDate,
-                              onEdit: { edit(session) }, onDelete: { pendingDeletion = session })
+                              onEdit: { edit(session) }, onDelete: { pendingDeletion = session },
+                              onNotePresentationChange: { showingNote = $0 })
                     .id(session.id)
             } else {
                 VStack(spacing: 12) {
@@ -121,35 +138,6 @@ struct HistoryView: View {
                         Button("查看全部分类") { navigation.filter = .all }
                     }
                 }
-            }
-        }
-    }
-
-    private func recordList(at now: Date) -> some View {
-        let sessions = matchingSessions(now: now)
-        let total = sessions.reduce(0) { $0 + TimeMath.contribution(of: $1, on: navigation.selectedDate, timeZone: timeZone, now: now) }
-        return VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text("当日投入")
-                Spacer()
-                Text(TimeMath.formatDuration(total)).monospacedDigit()
-            }.font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
-                .padding(.horizontal, 18).padding(.top, 18).padding(.bottom, 10)
-            ScrollViewReader { proxy in
-                List(selection: $navigation.selectedSessionID) {
-                    ForEach(sessions) { session in
-                        HistoryRecordRow(session: session, date: navigation.selectedDate, snapshot: controller.snapshot, now: now)
-                            .tag(session.id).id(session.id)
-                            .contextMenu {
-                                Button("编辑记录…") { edit(session) }.disabled(controller.isRecovering)
-                                Button("删除记录", role: .destructive) { pendingDeletion = session }
-                                    .disabled(controller.isRecovering || session.status == .running)
-                            }
-                    }
-                }
-                .listStyle(.inset)
-                .onAppear { if let id = navigation.selectedSessionID { proxy.scrollTo(id) } }
-                .onChange(of: navigation.selectedSessionID) { _, id in if let id { proxy.scrollTo(id) } }
             }
         }
     }
@@ -166,7 +154,11 @@ struct HistoryView: View {
     }
     private func validateSelection() {
         let sessions = matchingSessions(now: controller.now)
-        if !sessions.contains(where: { $0.id == navigation.selectedSessionID }) { navigation.selectedSessionID = sessions.first?.id }
+        if !sessions.contains(where: { $0.id == navigation.selectedSessionID }) {
+            navigation.selectedSessionID = ReviewInsights.spans(snapshot: controller.snapshot, on: navigation.selectedDate,
+                                                               filter: navigation.filter, now: controller.now).first?.sessionID
+                ?? sessions.last?.id
+        }
     }
     private func copySummary() {
         let text = ReviewSummary.dayText(snapshot: controller.snapshot, date: navigation.selectedDate, now: controller.now, filter: navigation.filter)
@@ -177,27 +169,5 @@ struct HistoryView: View {
         guard !controller.isRecovering else { return }
         if session.status == .running && !controller.perform({ try controller.pause() }) { return }
         if let saved = controller.snapshot.sessions.first(where: { $0.id == session.id }) { editorTarget = SessionEditorTarget(session: saved) }
-    }
-}
-
-private struct HistoryRecordRow: View {
-    let session: SessionRecord
-    let date: Date
-    let snapshot: WorkspaceSnapshot
-    let now: Date
-    var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(session.title).font(.body.weight(.medium)).lineLimit(2)
-            HStack(spacing: 5) {
-                Text(FocusPresentation.categoryName(session.categoryID, in: snapshot)).lineLimit(1)
-                Spacer(minLength: 5)
-                Text(TimeMath.formatDuration(TimeMath.contribution(of: session, on: date, timeZone: FocusPresentation.timeZone(for: snapshot), now: now)))
-                    .monospacedDigit()
-            }.font(.caption).foregroundStyle(.secondary)
-            if session.status != .ended {
-                Text(FocusPresentation.status(session.status)).font(.caption).foregroundStyle(.secondary)
-            }
-        }.padding(.vertical, 5).accessibilityElement(children: .combine)
-            .accessibilityIdentifier("history.record.\(session.id.uuidString)")
     }
 }

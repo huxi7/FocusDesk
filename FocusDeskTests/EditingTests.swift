@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖记录草稿、分类引用和统一保存入口。
- * [OUTPUT]: 验证人工修正、非法输入拒绝与汇总重算。
+ * [OUTPUT]: 验证人工修正、备注基线冲突、非法输入与汇总重算。
  * [POS]: 历史编辑验收；错误草稿不得覆盖原有事实。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -144,6 +144,53 @@ struct EditingTests {
         #expect(updated.segments == session.segments)
         #expect(updated.status == .ended)
         #expect(TimeMath.duration(of: updated, at: rig.clock.read().wall) == 60)
+    }
+
+    @Test("备注基线拒绝同一时刻保存的新值，空字符串也是有效基线", arguments: ["", "原有备注"])
+    func staleNoteBaselineDoesNotWrite(baseline: String) throws {
+        let rig = try TestRig()
+        try rig.controller.start(title: "数学", categoryID: nil)
+        rig.clock.advance(60)
+        try rig.controller.end()
+        let session = try #require(rig.controller.snapshot.sessions.first)
+        try rig.controller.updateNote(id: session.id, note: baseline)
+        try rig.controller.updateNote(id: session.id, note: "其他入口的新备注", expectedNote: baseline)
+        let saved = rig.store.snapshot
+        let attempts = rig.store.saveAttempts
+        #expect(saved.sessions.first?.updatedAt == session.updatedAt)
+        #expect(throws: FocusDeskError.self) {
+            try rig.controller.updateNote(id: session.id, note: "过期草稿", expectedNote: baseline)
+        }
+        #expect(rig.store.saveAttempts == attempts)
+        #expect(rig.controller.snapshot == saved)
+        #expect(rig.store.snapshot == saved)
+    }
+
+    @Test("仅比较备注基线，允许记录元数据变化并保留其他记录")
+    func noteBaselinePreservesUnrelatedEdits() throws {
+        let rig = try TestRig()
+        try rig.controller.start(title: "数学", categoryID: nil)
+        rig.clock.advance(60)
+        try rig.controller.end()
+        let session = try #require(rig.controller.snapshot.sessions.first)
+        let endedAt = try #require(session.endedAt)
+        rig.clock.advance(30)
+        try rig.controller.saveSession(id: session.id, draft: SessionDraft(
+            title: "工作台修正标题", categoryID: nil, note: session.note,
+            ranges: [TimeRange(start: session.createdAt.addingTimeInterval(10), end: endedAt)]))
+        try rig.controller.saveSession(id: nil, draft: SessionDraft(
+            title: "另一条记录", categoryID: nil, note: "独立备注",
+            ranges: [TimeRange(start: endedAt, end: rig.clock.read().wall)]))
+        var expected = try #require(rig.controller.snapshot.sessions.first { $0.id == session.id })
+        let other = try #require(rig.controller.snapshot.sessions.first { $0.id != session.id })
+        #expect(expected.updatedAt != session.updatedAt)
+        rig.clock.advance(10)
+        try rig.controller.updateNote(id: session.id, note: "新进展", expectedNote: session.note)
+        expected.note = "新进展"
+        expected.updatedAt = rig.clock.read().wall
+        #expect(rig.controller.snapshot.sessions.first { $0.id == session.id } == expected)
+        #expect(rig.controller.snapshot.sessions.first { $0.id == other.id } == other)
+        #expect(rig.store.snapshot == rig.controller.snapshot)
     }
 
     private func summary(_ rig: TestRig, on day: Date) -> DailySummary {

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖记录标识、日期和 Observation。
- * [OUTPUT]: 提供唯一工作台的页面定位与计划编辑目标。
+ * [OUTPUT]: 提供唯一工作台的页面定位、开发预览权限与编辑拦截反馈。
  * [POS]: 编辑期间锁定页面；浮窗只唤起现有草稿，导航不提交业务快照。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -8,7 +8,7 @@ import Foundation
 import Observation
 
 enum WorkbenchPage: String, CaseIterable, Identifiable {
-    case overview = "概览", records = "记录", plan = "计划", settings = "设置"
+    case overview = "概览", records = "记录", plan = "计划", preview = "界面预览", settings = "设置"
     var id: Self { self }
 }
 
@@ -26,11 +26,17 @@ enum PlanEditorTarget: Identifiable {
 
 @Observable @MainActor
 final class WorkbenchNavigation {
+    private let identity: AppIdentity
     private var selectedPage: WorkbenchPage = .overview
+    var notice: String?
+    var canShowPreview: Bool { identity.supportsInterfacePreview }
+
+    init(identity: AppIdentity = .current) { self.identity = identity }
     var page: WorkbenchPage {
         get { selectedPage }
         set {
-            guard !isPresentingEditor || newValue == selectedPage else { return }
+            guard newValue != .preview || canShowPreview else { return }
+            guard newValue == selectedPage || allowNavigation() else { return }
             selectedPage = newValue
         }
     }
@@ -55,20 +61,31 @@ final class WorkbenchNavigation {
 
     func showSettings() { page = .settings }
 
+    func showPreview() { page = .preview }
+
+    private func allowNavigation() -> Bool {
+        guard !isPresentingEditor else {
+            notice = "请先保存或取消当前编辑。"
+            return false
+        }
+        notice = nil
+        return true
+    }
+
     func showGoalEditor() {
-        guard !isPresentingEditor else { return }
+        guard allowNavigation() else { return }
         page = .plan
         planEditor = .dailyGoal
     }
 
     func showCountdownEditor(_ record: CountdownRecord) {
-        guard !isPresentingEditor else { return }
+        guard allowNavigation() else { return }
         page = .plan
         planEditor = .countdown(record)
     }
 
     func showDay(_ date: Date, sessionID: UUID? = nil, filter: ReviewFilter? = nil) {
-        guard !isPresentingEditor else { return }
+        guard allowNavigation() else { return }
         if let filter { self.filter = filter }
         selectedDate = date
         selectedSessionID = sessionID

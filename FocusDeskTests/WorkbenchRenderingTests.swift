@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖真实 SwiftUI 视图、AppKit 离屏渲染和隔离测试快照。
- * [OUTPUT]: 检查工具栏、弹层高度与单一滚动区，生成浅深色布局 PNG。
- * [POS]: 布局夹具覆盖最窄窗口、长分类与内容分隔线；动画需实机验证。
+ * [OUTPUT]: 检查工具栏、弹层高度与表单滚动区，区分原生多行输入的内部滚动。
+ * [POS]: 隔离快照覆盖窄窗、开发预览、长字段与固定详情操作区与收敛后的计划动作；动画需实机验证。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
@@ -27,6 +27,7 @@ struct WorkbenchRenderingTests {
         navigation.selectedDate = now
         let plan = FocusPlanController(workspace: controller.workspace, now: { controller.now })
         let backup = try BackupService(directory: output.appendingPathComponent("Backups"))
+        try backup.backup(snapshot, now: now)
         func workbench(_ value: SessionController) -> WorkbenchView {
             WorkbenchView(controller: value,
                           plan: FocusPlanController(workspace: value.workspace, now: { value.now }),
@@ -52,22 +53,43 @@ struct WorkbenchRenderingTests {
         try await render(workbench(emptyController),
                          size: NSSize(width: 980, height: 1400), scheme: .light,
                          at: output.appendingPathComponent("review-empty.png"), windowChrome: true)
-        try await render(DailyGoalEditor(controller: controller, plan: plan), size: NSSize(width: 500, height: 470), scheme: .light, at: output.appendingPathComponent("goal.png"), contentSized: true)
+        try await render(DailyGoalEditor(controller: controller, plan: plan), size: NSSize(width: FocusDesign.editorWidth, height: 470), scheme: .light, at: output.appendingPathComponent("goal.png"), contentSized: true)
+        navigation.showPreview()
+        try await render(workbench(controller), size: NSSize(width: 980, height: 1600), scheme: .light,
+                         at: output.appendingPathComponent("preview-light.png"), windowChrome: true)
+        try await render(workbench(controller), size: NSSize(width: 780, height: 900), scheme: .dark,
+                         at: output.appendingPathComponent("preview-narrow-dark.png"), windowChrome: true)
         navigation.showPlan()
         try await render(workbench(controller), size: NSSize(width: 980, height: 720), scheme: .light,
                          at: output.appendingPathComponent("dates.png"), windowChrome: true)
         try await render(workbench(controller), size: NSSize(width: 780, height: 640), scheme: .dark,
                          at: output.appendingPathComponent("plan-narrow.png"), windowChrome: true)
+        var fullPins = snapshot
+        fullPins.countdowns.append(CountdownRecord(title: "项目交付", startDay: CalendarDay(year: 2026, month: 10, day: 1),
+                                                   targetDay: CalendarDay(year: 2026, month: 11, day: 14), isPinned: false))
+        let fullPinsController = try SessionController(store: MemorySessionStore(snapshot: fullPins), clock: clock)
+        try await render(workbench(fullPinsController), size: NSSize(width: 780, height: 720), scheme: .light,
+                         at: output.appendingPathComponent("dates-pin-full.png"), windowChrome: true)
         navigation.page = .overview
-        try await render(CountdownEditor(controller: controller, plan: plan, record: snapshot.countdowns[0]), size: NSSize(width: 500, height: 500), scheme: .light, at: output.appendingPathComponent("date-editor.png"), contentSized: true)
+        try await render(CountdownEditor(controller: controller, plan: plan, record: snapshot.countdowns[0]), size: NSSize(width: FocusDesign.editorWidth, height: 500), scheme: .light, at: output.appendingPathComponent("date-editor.png"), contentSized: true)
         navigation.addCountdown(in: snapshot, now: now)
         let editor = try #require(navigation.planEditor)
         guard case .countdown(let newCountdown) = editor else { return }
         navigation.planEditor = nil
         navigation.page = .overview
         try await render(CountdownEditor(controller: controller, plan: plan, record: newCountdown),
-                         size: NSSize(width: 500, height: 500), scheme: .light,
+                         size: NSSize(width: FocusDesign.editorWidth, height: 500), scheme: .light,
                          at: output.appendingPathComponent("date-new-pin-full.png"), contentSized: true)
+        try await render(InterfacePreviewView(initialScenario: .longContent, initialCompact: true),
+                         size: NSSize(width: 560, height: 1500), scheme: .light,
+                         at: output.appendingPathComponent("preview-long-content.png"))
+        try await render(InterfacePreviewView(initialScenario: .fullPins, initialAppearance: .dark),
+                         size: NSSize(width: 980, height: 1400), scheme: .dark,
+                         at: output.appendingPathComponent("preview-full-pins.png"))
+        try await render(CountdownEditor(controller: controller, plan: plan, record: snapshot.countdowns[0],
+                                         previewFixtures: .init(showStartDate: true)),
+                         size: NSSize(width: FocusDesign.editorWidth, height: 540), scheme: .light,
+                         at: output.appendingPathComponent("sheet-countdown-expanded.png"), contentSized: true)
         var archivedSnapshot = snapshot
         archivedSnapshot.countdowns = snapshot.countdowns.map { record in
             var archived = record
@@ -188,16 +210,35 @@ struct WorkbenchRenderingTests {
         for scheme in [ColorScheme.light, .dark] {
             let suffix = scheme == .light ? "light" : "dark"
             try await capture(CountdownEditor(controller: controller, plan: plan, record: snapshot.countdowns[0]),
-                              name: "sheet-countdown-\(suffix)", width: 500, scheme: scheme)
+                              name: "sheet-countdown-\(suffix)", width: FocusDesign.editorWidth, scheme: scheme)
             try await capture(DailyGoalEditor(controller: controller, plan: plan),
-                              name: "sheet-goal-\(suffix)", width: 500, scheme: scheme)
+                              name: "sheet-goal-\(suffix)", width: FocusDesign.editorWidth, scheme: scheme)
             try await capture(SessionEditor(controller: controller, target: .manual(on: now, now: now, timeZone: zone)),
-                              name: "sheet-manual-\(suffix)", width: 600, scheme: scheme)
+                              name: "sheet-manual-\(suffix)", width: FocusDesign.recordEditorWidth, scheme: scheme)
             try await capture(SessionEditor(controller: controller, target: SessionEditorTarget(session: snapshot.sessions.last!)),
-                              name: "sheet-session-\(suffix)", width: 600, scheme: scheme)
+                              name: "sheet-session-\(suffix)", width: FocusDesign.recordEditorWidth, scheme: scheme)
             try await capture(NoteEditor(controller: controller, session: snapshot.sessions.last!),
-                              name: "sheet-note-\(suffix)", width: 480, scheme: scheme)
+                              name: "sheet-note-\(suffix)", width: FocusDesign.editorWidth, scheme: scheme)
+            var longNote = snapshot.sessions.last!
+            longNote.note = (1...40).map { "进展 \($0)：记录推导过程，下次从这里继续。" }.joined(separator: "\n")
+            try await capture(NoteEditor(controller: controller, session: longNote),
+                              name: "sheet-note-long-\(suffix)", width: FocusDesign.editorWidth, scheme: scheme)
         }
+        try await capture(RecoveryEditor(controller: controller), name: "sheet-recovery", width: FocusDesign.recordEditorWidth, scheme: .light)
+        let backup = try BackupService(directory: output.appendingPathComponent("ImportBackups"))
+        let prepared = PreparedImport(candidate: snapshot, original: snapshot,
+                                      protectionURL: output.appendingPathComponent("protection.json"), fileName: "FocusDesk.json")
+        try await capture(ImportReview(controller: controller, backup: backup, prepared: prepared, onComplete: {}),
+                          name: "sheet-import", width: FocusDesign.recordEditorWidth, scheme: .light)
+        var longFields = snapshot
+        longFields.categories[0].name = "数学与专业课程分类名称很长时仍需保留右侧选择入口"
+        longFields.categories[0].isArchived = true
+        var longSession = snapshot.sessions.last!
+        longSession.title = "这是一条用于检查右对齐输入和长事项编辑行为的完整记录名称"
+        longSession.segments = Array(longSession.segments.prefix(1))
+        let longController = try SessionController(store: MemorySessionStore(snapshot: longFields), clock: TestClock(now: now))
+        try await capture(SessionEditor(controller: longController, target: SessionEditorTarget(session: longSession)),
+                          name: "sheet-session-long-fields", width: FocusDesign.recordEditorWidth, scheme: .light)
         var many = snapshot
         for index in 1...20 {
             many.categories.append(CategoryRecord(name: "分类 \(index)", createdAt: now, updatedAt: now))
@@ -205,7 +246,7 @@ struct WorkbenchRenderingTests {
         let manyController = try SessionController(store: MemorySessionStore(snapshot: many), clock: TestClock(now: now))
         try await capture(DailyGoalEditor(controller: manyController,
                                          plan: FocusPlanController(workspace: manyController.workspace, now: { now })),
-                          name: "sheet-goal-many", width: 500, scheme: .light)
+                          name: "sheet-goal-many", width: FocusDesign.editorWidth, scheme: .light)
         var session = snapshot.sessions.last!
         let segment = session.segments[0]
         session.segments = (0..<8).map { index in
@@ -218,10 +259,16 @@ struct WorkbenchRenderingTests {
         let disabledController = try SessionController(store: MemorySessionStore(snapshot: disabledGoal), clock: TestClock(now: now))
         try await capture(DailyGoalEditor(controller: disabledController,
                                          plan: FocusPlanController(workspace: disabledController.workspace, now: { now })),
-                          name: "sheet-goal-disabled", width: 500, scheme: .light)
+                          name: "sheet-goal-disabled", width: FocusDesign.editorWidth, scheme: .light)
+        for width in [340.0, 700.0] {
+            let detail = SessionDetail(controller: controller, session: session, selectedDate: now, onEdit: {}, onDelete: {})
+                .groupBoxStyle(FocusGroupBoxStyle())
+            try await render(detail, size: NSSize(width: width, height: 540), scheme: .light,
+                             at: output.appendingPathComponent("detail-many-\(Int(width)).png"), scrollToEnd: true)
+        }
         controller.errorMessage = "结束时间必须晚于开始时间。请调整片段后重新保存。"
         try await capture(SessionEditor(controller: controller, target: SessionEditorTarget(session: session)),
-                          name: "sheet-session-many-error", width: 600, scheme: .light)
+                          name: "sheet-session-many-error", width: FocusDesign.recordEditorWidth, scheme: .light)
         controller.errorMessage = [
             "无法保存这条记录。当前草稿已保留。",
             "起止时间不得重叠，也不能超过当前时间。",
@@ -230,12 +277,56 @@ struct WorkbenchRenderingTests {
             "关闭错误提示不会清空当前输入。"
         ].joined(separator: "\n")
         try await capture(SessionEditor(controller: controller, target: SessionEditorTarget(session: session)),
-                          name: "sheet-session-multiline-error", width: 600, scheme: .light)
+                          name: "sheet-session-multiline-error", width: FocusDesign.recordEditorWidth, scheme: .light)
+    }
+
+    @Test("滚动表单左右等距且卡片只保留一层内边距", .enabled(if: ProcessInfo.processInfo.environment["FOCUSDESK_RENDER_DIR"] != nil))
+    func renderSymmetricMargins() async throws {
+        let directory = try #require(ProcessInfo.processInfo.environment["FOCUSDESK_RENDER_DIR"])
+        let output = URL(fileURLWithPath: directory, isDirectory: true)
+        let now = testDate("2026-11-02T07:25:00Z")
+        let controller = try SessionController(store: MemorySessionStore(snapshot: sample(now: now)), clock: TestClock(now: now))
+        for rowCount in [1, 12] {
+            let frames = LayoutFrames()
+            let content = EditorSheet(title: "间距检查", controller: controller, width: FocusDesign.recordEditorWidth) {
+                VStack(spacing: FocusDesign.Space.row) {
+                    ForEach(0..<rowCount, id: \.self) { index in
+                        FocusSurface {
+                            Text("专注片段 \(index + 1)")
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                                    if index == 0 { frames.text = $0 }
+                                }
+                        }
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                            if index == 0 { frames.card = $0 }
+                        }
+                    }
+                }
+            } actions: {
+                Spacer()
+                Button("取消") {}
+                Button("保存记录") {}
+            }
+            try await render(content, size: NSSize(width: FocusDesign.recordEditorWidth, height: 540), scheme: .light,
+                             at: output.appendingPathComponent("sheet-margins-\(rowCount).png"), contentSized: true)
+            #expect(abs(frames.card.minX - FocusDesign.Space.page) < 1)
+            #expect(abs(FocusDesign.recordEditorWidth - frames.card.maxX - FocusDesign.Space.page) < 1)
+            #expect(abs(frames.text.minX - frames.card.minX - FocusDesign.Space.card) < 1)
+            #expect(abs(frames.card.maxX - frames.text.maxX - FocusDesign.Space.card) < 1)
+            #expect(abs(frames.text.minY - frames.card.minY - FocusDesign.Space.card) < 1)
+            #expect(abs(frames.card.maxY - frames.text.maxY - FocusDesign.Space.card) < 1)
+        }
+    }
+
+    private final class LayoutFrames {
+        var card: CGRect = .zero
+        var text: CGRect = .zero
     }
 
     private func render<Content: View>(_ content: Content, size requestedSize: NSSize, scheme: ColorScheme, at url: URL,
                                        windowChrome: Bool = false, initialSize: NSSize? = nil,
-                                       transition: (() -> Void)? = nil, contentSized: Bool = false) async throws {
+                                       transition: (() -> Void)? = nil, contentSized: Bool = false, scrollToEnd: Bool = false) async throws {
         var size = contentSized ? NSHostingView(rootView: content.environment(\.locale, Locale(identifier: "zh_CN"))).fittingSize : requestedSize
         let startingSize = initialSize ?? size
         let appearance = NSAppearance(named: scheme == .light ? .aqua : .darkAqua)!
@@ -272,11 +363,20 @@ struct WorkbenchRenderingTests {
             #expect(abs(size.width - requestedSize.width) < 1, "弹层宽度遵守编辑外壳约束")
             #expect(size.height > 100 && size.height <= 540, "滚动时动作仍留在最小工作台内")
             print("Editor layout \(url.lastPathComponent): \(size)")
-            if !url.lastPathComponent.contains("note") {
-                let scrolls = nativeScrollViews(in: hosting)
-                #expect(scrolls.count == 1, "编辑弹层只使用一个滚动区域")
-                print("Editor scroll views: \(scrolls.count)")
+            let scrolls = nativeScrollViews(in: hosting)
+            let textViews = nativeTextViews(in: hosting).filter { !$0.isFieldEditor }
+            #expect(scrolls.count == 1 + textViews.count, "外层只滚动表单；额外滚动区只属于原生多行编辑器")
+            if url.lastPathComponent.hasPrefix("sheet-note-long-") {
+                let editor = try #require(textViews.first)
+                #expect(editor.string.components(separatedBy: "\n").count == 40, "长备注保留全部行，不按可见高度截断")
+                #expect(editor.isEditable && editor.isSelectable, "长备注仍能编辑和选择")
             }
+            print("Editor scroll views: \(scrolls.count), multiline editors: \(textViews.count)")
+        }
+        if scrollToEnd, let scroll = nativeScrollViews(in: hosting).first, let document = scroll.documentView {
+            scroll.contentView.scroll(to: NSPoint(x: 0, y: max(0, document.bounds.height - scroll.contentView.bounds.height)))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            hosting.layoutSubtreeIfNeeded()
         }
         window.displayIfNeeded()
         let captureView = windowChrome ? (window.contentView?.superview ?? hosting) : hosting
@@ -330,6 +430,10 @@ struct WorkbenchRenderingTests {
 
     private func nativeScrollViews(in view: NSView) -> [NSScrollView] {
         ((view as? NSScrollView).map { [$0] } ?? []) + view.subviews.flatMap { nativeScrollViews(in: $0) }
+    }
+
+    private func nativeTextViews(in view: NSView) -> [NSTextView] {
+        ((view as? NSTextView).map { [$0] } ?? []) + view.subviews.flatMap { nativeTextViews(in: $0) }
     }
 
     private func verifyReviewToolbar(_ frames: [String: NSRect], toolbar: NSToolbar) throws {

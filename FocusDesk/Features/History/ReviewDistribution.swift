@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖 FocusDesign、分类汇总、事项排行、快照分类名与记录定位回调。
- * [OUTPUT]: 提供宽窗并列、窄窗纵排的分类占比和事项排行。
- * [POS]: 展示投入分配；同名事项按记录标识保留独立事实。
+ * [INPUT]: 依赖分类汇总、聚合事项、片段成员关系与日期定位回调。
+ * [OUTPUT]: 提供分类占比与事项展开明细；首尾不叠加卡片边距。
+ * [POS]: 汇总行只展开累计来源；具体日期才进入原记录，避免掩盖累计。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -11,7 +11,10 @@ struct ReviewDistribution: View {
     let insights: ReviewInsights
     let snapshot: WorkspaceSnapshot
     let wide: Bool
-    let select: (ReviewTaskTotal) -> Void
+    let select: (UUID, Date) -> Void
+    @ViewState private var expandedTasks: Set<UUID> = []
+
+    private var zone: TimeZone { FocusPresentation.timeZone(for: snapshot) }
 
     var body: some View {
         let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: FocusDesign.Space.section)) : AnyLayout(VStackLayout(spacing: FocusDesign.Space.section))
@@ -21,14 +24,14 @@ struct ReviewDistribution: View {
                     if summary.categories.isEmpty { empty }
                     ForEach(summary.categories) { category in
                         VStack(spacing: FocusDesign.Space.control) {
-                            HStack {
-                                Text(category.name).lineLimit(1).help(category.name)
+                            HStack(alignment: .firstTextBaseline) {
+                                Text(category.name).lineLimit(2).help(category.name)
                                 Spacer(minLength: 8)
-                                Text(FocusPresentation.shortDuration(category.duration)).monospacedDigit()
-                                Text(proportion(category.duration)).foregroundStyle(.secondary).monospacedDigit()
+                                Text(FocusPresentation.shortDuration(category.duration)).monospacedDigit().fixedSize()
+                                Text(proportion(category.duration)).foregroundStyle(.secondary).monospacedDigit().fixedSize()
                             }.font(.callout)
                             ProgressView(value: summary.total > 0 ? category.duration / summary.total : 0)
-                                .controlSize(.small).accessibilityHidden(true)
+                                .tint(Color.accentColor).controlSize(.small).accessibilityHidden(true)
                         }.accessibilityElement(children: .combine)
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
@@ -37,30 +40,94 @@ struct ReviewDistribution: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if insights.tasks.isEmpty { empty }
                     ForEach(Array(insights.tasks.prefix(5).enumerated()), id: \.element.id) { index, task in
-                        if index > 0 { Divider().padding(.vertical, 10) }
-                        Button { select(task) } label: {
-                            HStack(spacing: FocusDesign.Space.row) {
-                                Text("\(index + 1)").font(.caption).foregroundStyle(.tertiary).frame(width: 12)
-                                VStack(alignment: .leading, spacing: FocusDesign.Space.tight) {
-                                    Text(task.title).font(.callout).lineLimit(1)
-                                    Text(FocusPresentation.categoryName(task.categoryID, in: snapshot) + " · " +
-                                         FocusPresentation.dayLabel(task.latestDate, timeZone: FocusPresentation.timeZone(for: snapshot), format: "M/d"))
-                                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                                }
-                                Spacer(minLength: 8)
-                                Text(FocusPresentation.shortDuration(task.duration)).font(.callout).monospacedDigit()
-                                Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
-                            }.contentShape(Rectangle())
-                        }.buttonStyle(.plain).help("\(task.title) · 查看记录")
-                            .accessibilityIdentifier("review.task.\(task.id.uuidString)")
+                        if index > 0 { Divider() }
+                        taskRow(task, isFirst: index == 0, isLast: index == min(5, insights.tasks.count) - 1)
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
-            } label: { Text("投入最多的事项 · 前 5 项").font(.headline) }
+            } label: {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("事项投入").font(.headline)
+                    Spacer(minLength: 4)
+                    Text(insights.tasks.count > 5 ? "前 5 项 · 共 \(insights.tasks.count) 项" : "共 \(insights.tasks.count) 项").font(.caption).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("review.taskCount")
+                }
+            }
         }
     }
 
+    private func taskRow(_ task: ReviewTaskTotal, isFirst: Bool, isLast: Bool) -> some View {
+        let expanded = expandedTasks.contains(task.id)
+        let needsCategory = insights.tasks.contains { $0.id != task.id && $0.title == task.title }
+        return VStack(alignment: .leading, spacing: 0) {
+            Button {
+                if expanded { expandedTasks.remove(task.id) } else { expandedTasks.insert(task.id) }
+            } label: {
+                HStack(alignment: .firstTextBaseline, spacing: FocusDesign.Space.control) {
+                    Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                        .font(.caption2).foregroundStyle(.secondary).frame(width: 10)
+                        .accessibilityHidden(true)
+                    Text(task.title).font(.callout.weight(.medium)).lineLimit(2)
+                        .help(task.title)
+                    if needsCategory {
+                        Text(FocusPresentation.categoryName(task.categoryID, in: snapshot))
+                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    Spacer(minLength: 4)
+                    Text(FocusPresentation.shortDuration(task.duration))
+                        .font(.callout).monospacedDigit().fixedSize()
+                }
+                .padding(.top, isFirst ? 0 : FocusDesign.Space.control)
+                .padding(.bottom, isLast && !expanded ? 0 : FocusDesign.Space.control)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(expanded ? "已展开" : "已折叠")
+            .accessibilityIdentifier("review.task.\(task.id.uuidString)")
+            if expanded {
+                members(task).padding(.bottom, isLast ? 0 : FocusDesign.Space.control)
+            }
+        }
+    }
+
+    // MARK: - 原记录的逐日贡献
+
+    private struct RecordDay: Hashable {
+        let sessionID: UUID
+        let day: Date
+    }
+
+    private func members(_ task: ReviewTaskTotal) -> some View {
+        let ids = Set(task.sessionIDs)
+        let days = Dictionary(grouping: insights.spans.filter { ids.contains($0.sessionID) }) {
+            RecordDay(sessionID: $0.sessionID, day: $0.id.day)
+        }
+        // spans 已按起点排序；同日不同记录用首段时刻区分。
+        let entries = days.compactMap { key, spans -> (key: RecordDay, start: Date, duration: TimeInterval)? in
+            guard let first = spans.first else { return nil }
+            return (key, first.start, spans.reduce(0) { $0 + $1.end.timeIntervalSince($1.start) })
+        }.sorted { $0.start > $1.start }
+        return VStack(spacing: FocusDesign.Space.control) {
+            ForEach(entries, id: \.key) { entry in
+                Button { select(entry.key.sessionID, entry.key.day) } label: {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(FocusPresentation.dayLabel(entry.start, timeZone: zone, format: "M/d HH:mm"))
+                        Spacer(minLength: 4)
+                        Text(FocusPresentation.shortDuration(entry.duration)).monospacedDigit()
+                        Image(systemName: "chevron.right").font(.caption2)
+                    }
+                    .font(.caption).foregroundStyle(.secondary)
+                    .padding(.vertical, 2).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("查看这条记录当天的片段与备注")
+                .accessibilityIdentifier("review.taskRecord.\(entry.key.sessionID.uuidString).\(CalendarDay(entry.key.day, timeZone: zone).storageValue)")
+            }
+        }
+        .padding(.leading, FocusDesign.Space.group)
+    }
+
     private var empty: some View {
-        Text("当前时段与分类下暂无记录").font(.callout).foregroundStyle(.secondary).padding(.vertical, 16)
+        Text("暂无记录").font(.callout).foregroundStyle(.secondary)
     }
 
     private func proportion(_ duration: TimeInterval) -> String {

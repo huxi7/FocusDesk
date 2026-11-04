@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖计时状态、校准显示时钟与结束成功回调。
- * [OUTPUT]: 提供暂停或继续、独立文字结束按钮。
- * [POS]: 结束成功后交回浮窗展示反馈；不参与工作台导航。
+ * [INPUT]: 依赖浮窗独立间距、计时状态、校准显示时钟与结束回调。
+ * [OUTPUT]: 提供暂停、继续及结束按钮；暂停与继续共用 Command-Shift-P。
+ * [POS]: 结束成功交回浮窗；计时动作不占用 Return 默认动作。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -13,7 +13,7 @@ struct CurrentSessionPanel: View {
     var body: some View {
         SessionTimeView(controller: controller) { now in
             if let session = controller.currentSession {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: FocusDesign.PanelSpace.row) {
                     Text(session.title)
                         .font(.system(size: 16, weight: .semibold)).lineLimit(3)
                         .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
@@ -39,6 +39,8 @@ struct CurrentSessionPanel: View {
                                 Label("暂停", systemImage: "pause.fill").frame(maxWidth: .infinity)
                             }
                             .buttonStyle(.glassProminent)
+                            .keyboardShortcut("p", modifiers: [.command, .shift])
+                            .help("暂停专注（Command-Shift-P）")
                             .accessibilityIdentifier("session.pause")
                         } else {
                             Button {
@@ -47,7 +49,8 @@ struct CurrentSessionPanel: View {
                                 Label("继续", systemImage: "play.fill").frame(maxWidth: .infinity)
                             }
                             .buttonStyle(.glassProminent)
-                            .keyboardShortcut(.defaultAction)
+                            .keyboardShortcut("p", modifiers: [.command, .shift])
+                            .help("继续专注（Command-Shift-P）")
                             .accessibilityIdentifier("session.resume")
                         }
                         Button("结束专注", systemImage: "stop.fill") {

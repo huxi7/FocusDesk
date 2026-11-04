@@ -1,25 +1,40 @@
 /**
- * [INPUT]: 依赖 FocusDesign、计划快照、计划动作与统一导航。
- * [OUTPUT]: 提供只读日期摘要、明确编辑按钮和次级置顶归档菜单。
- * [POS]: 只呈现列表；编辑草稿和附属表单由工作台统一承载。
+ * [INPUT]: 依赖 FocusDesign、计划快照、最新记录动作与统一导航。
+ * [OUTPUT]: 提供整行编辑、明确的浮窗显示标记、归档恢复与撤销反馈。
+ * [POS]: 列表只以 ID 记住归档反馈；恢复不写回旧记录或旧快照；标题行切换活动与归档，列表首尾只取卡片内边距。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
 
 struct CountdownList: View {
+    struct PreviewFixtures {
+        var showArchived = false
+        var undoCountdownID: UUID?
+    }
+
     @Bindable var controller: SessionController
     let plan: FocusPlanController
     @Bindable var navigation: WorkbenchNavigation
-    @ViewState private var showArchived = false
+    @ViewState private var showArchived: Bool
+    @ViewState private var lastArchivedID: UUID?
 
-    private var pinned: [CountdownRecord] {
-        sorted(controller.snapshot.countdowns.filter { !$0.isArchived && $0.isPinned })
+    init(controller: SessionController, plan: FocusPlanController, navigation: WorkbenchNavigation,
+         previewFixtures: PreviewFixtures? = nil) {
+        self.controller = controller
+        self.plan = plan
+        self.navigation = navigation
+        _showArchived = State(initialValue: previewFixtures?.showArchived ?? false)
+        _lastArchivedID = State(initialValue: previewFixtures?.undoCountdownID)
     }
-    private var unpinned: [CountdownRecord] {
-        sorted(controller.snapshot.countdowns.filter { !$0.isArchived && !$0.isPinned })
+
+    private var active: [CountdownRecord] {
+        sorted(controller.snapshot.countdowns.filter { !$0.isArchived })
     }
     private var archived: [CountdownRecord] {
         sorted(controller.snapshot.countdowns.filter(\.isArchived))
+    }
+    private var lastArchived: CountdownRecord? {
+        controller.snapshot.countdowns.first { $0.id == lastArchivedID && $0.isArchived }
     }
     private var hasOnlyArchived: Bool {
         !controller.snapshot.countdowns.isEmpty && controller.snapshot.countdowns.allSatisfy(\.isArchived)
@@ -31,34 +46,38 @@ struct CountdownList: View {
             HStack {
                 Text("倒计时").font(.headline)
                 Spacer()
+                if !archived.isEmpty {
+                    Picker("倒计时范围", selection: $showArchived) {
+                        Text("进行中").tag(false)
+                        Text("已归档").tag(true)
+                    }
+                    .labelsHidden().pickerStyle(.segmented).fixedSize()
+                    .accessibilityIdentifier("countdown.scope")
+                }
                 Button("添加", systemImage: "plus", action: add)
                     .help("添加倒计时")
                     .accessibilityIdentifier("countdown.add")
             }
+            if let lastArchived {
+                HStack(spacing: FocusDesign.Space.row) {
+                    Text("已归档「\(lastArchived.title)」")
+                        .font(FocusDesign.detail).foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Button("撤销") { restore(lastArchived.id) }
+                        .buttonStyle(.borderless)
+                        .accessibilityIdentifier("countdown.undoArchive")
+                }
+                .accessibilityIdentifier("countdown.archiveFeedback")
+            }
             SessionTimeView(controller: controller, refreshIdleDate: true) { now in
-                VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
-                    if pinned.isEmpty && unpinned.isEmpty {
-                        FocusSurface {
-                            VStack(alignment: .leading, spacing: FocusDesign.Space.control) {
-                                Text(archived.isEmpty ? "暂无倒计时" : "暂无进行中的倒计时")
-                                    .font(.callout.weight(.medium))
-                                Text(archived.isEmpty ? "添加截止日期，在浮窗里查看还剩多少天。" : "已归档的日期保留在下方。")
-                                    .font(.callout).foregroundStyle(.secondary)
-                            }.frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                    }
-                    if !pinned.isEmpty {
-                        countdownGroup(pinned, title: "浮窗显示 · \(pinned.count)/2", now: now)
-                    }
-                    if !unpinned.isEmpty {
-                        countdownGroup(unpinned, title: pinned.isEmpty ? "全部倒计时" : "其他倒计时", now: now)
-                    }
-                    if !archived.isEmpty {
-                        DisclosureGroup("已归档（\(archived.count)）", isExpanded: $showArchived) {
-                            FocusSurface { rows(archived, now: now) }
-                                .padding(.top, 8)
-                        }
-                        .font(.callout).foregroundStyle(.secondary)
+                let records = showArchived && !archived.isEmpty ? archived : active
+                FocusSurface {
+                    if records.isEmpty {
+                        Text(archived.isEmpty ? "暂无倒计时" : "暂无进行中的倒计时")
+                            .font(.callout).foregroundStyle(.secondary)
+                    } else {
+                        rows(records, now: now)
                     }
                 }
             }
@@ -66,12 +85,17 @@ struct CountdownList: View {
         .onChange(of: hasOnlyArchived, initial: true) { _, onlyArchived in
             if onlyArchived { showArchived = true }
         }
-    }
-
-    private func countdownGroup(_ records: [CountdownRecord], title: String, now: Date) -> some View {
-        VStack(alignment: .leading, spacing: FocusDesign.Space.control) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
-            FocusSurface { rows(records, now: now) }
+        .onChange(of: controller.snapshot.countdowns) { previous, updated in
+            let oldIDs = Set(previous.map(\.id))
+            if !updated.contains(where: \.isArchived) || updated.contains(where: { !$0.isArchived && !oldIDs.contains($0.id) }) {
+                showArchived = false
+            }
+            let activeIDs = Set(previous.filter { !$0.isArchived }.map(\.id))
+            if let archived = updated.last(where: { $0.isArchived && activeIDs.contains($0.id) }) {
+                lastArchivedID = archived.id
+            } else if let lastArchivedID, !updated.contains(where: { $0.id == lastArchivedID && $0.isArchived }) {
+                self.lastArchivedID = nil
+            }
         }
     }
 
@@ -79,50 +103,56 @@ struct CountdownList: View {
         VStack(spacing: 0) {
             ForEach(Array(records.enumerated()), id: \.element.id) { index, record in
                 if index > 0 { Divider() }
-                row(record, now: now)
+                HStack(spacing: FocusDesign.Space.row) {
+                    Button { navigation.showCountdownEditor(record) } label: {
+                        rowSummary(record, now: now)
+                            .padding(.top, index == 0 ? 0 : FocusDesign.Space.control)
+                            .padding(.bottom, index == records.count - 1 ? 0 : FocusDesign.Space.control)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("编辑倒计时")
+                    .accessibilityIdentifier("countdown.edit.\(record.id.uuidString)")
+                    if record.isArchived {
+                        Button("恢复") { restore(record.id) }
+                            .buttonStyle(.borderless)
+                            .help("恢复后默认不在浮窗显示")
+                            .accessibilityIdentifier("countdown.restore.\(record.id.uuidString)")
+                    }
+                }
             }
         }
     }
 
-    private func row(_ record: CountdownRecord, now: Date) -> some View {
-        let today = CalendarDay(now, timeZone: zone)
-        return HStack(spacing: FocusDesign.Space.row) {
-            VStack(alignment: .leading, spacing: 5) {
+    private func rowSummary(_ record: CountdownRecord, now: Date) -> some View {
+        HStack(spacing: FocusDesign.Space.row) {
+            VStack(alignment: .leading, spacing: FocusDesign.Space.tight) {
                 Text(record.title).font(.body.weight(.medium)).lineLimit(2)
                 Text(FocusPresentation.dayLabel(record.targetDay.date(in: zone), timeZone: zone, format: "yyyy年M月d日"))
                     .font(.caption).foregroundStyle(.secondary)
-            }.frame(maxWidth: .infinity, alignment: .leading)
-            Text(record.remainingLabel(on: today))
-                .font(.callout.weight(.medium)).monospacedDigit().fixedSize()
-            Button("编辑") { navigation.showCountdownEditor(record) }
-                .buttonStyle(.borderless).padding(.leading, 8)
-                .accessibilityIdentifier("countdown.edit.\(record.id.uuidString)")
-            Menu {
-                if record.isArchived {
-                    Button("恢复倒计时", systemImage: "arrow.uturn.backward") {
-                        _ = controller.perform { try plan.toggleArchive(record) }
-                    }
-                } else {
-                    Button(record.isPinned ? "从浮窗移除" : "在浮窗显示", systemImage: record.isPinned ? "pin.slash" : "pin") {
-                        _ = controller.perform { try plan.togglePin(record) }
-                    }
-                    .disabled(!record.isPinned && pinned.count >= 2)
-                    .accessibilityIdentifier("countdown.pin.\(record.id.uuidString)")
-                    if !record.isPinned && pinned.count >= 2 {
-                        Text("浮窗已显示两项")
-                    }
-                    Button("归档倒计时", systemImage: "archivebox") {
-                        _ = controller.perform { try plan.toggleArchive(record) }
-                    }
-                }
-            } label: {
-                Image(systemName: "ellipsis")
             }
-            .menuStyle(.borderlessButton).fixedSize()
-            .help("更多操作").accessibilityLabel("\(record.title)的更多操作")
+            .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .trailing, spacing: FocusDesign.Space.tight) {
+                Text(record.remainingLabel(on: CalendarDay(now, timeZone: zone)))
+                    .font(.body.weight(.medium)).monospacedDigit()
+                if record.isPinned && !record.isArchived {
+                    Label("浮窗显示", systemImage: "pin.fill")
+                        .font(.caption).foregroundStyle(Color.accentColor)
+                        .accessibilityIdentifier("countdown.pinned.\(record.id.uuidString)")
+                }
+            }.fixedSize()
+            Image(systemName: "chevron.right")
+                .font(.caption).foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
         }
-        .padding(.vertical, FocusDesign.Space.control)
-        .accessibilityElement(children: .contain)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func restore(_ id: UUID) {
+        guard let latest = controller.snapshot.countdowns.first(where: { $0.id == id && $0.isArchived }) else { return }
+        if controller.perform({ try plan.toggleArchive(latest) }), lastArchivedID == id {
+            lastArchivedID = nil
+        }
     }
 
     private func add() {
@@ -132,7 +162,8 @@ struct CountdownList: View {
     private func sorted(_ records: [CountdownRecord]) -> [CountdownRecord] {
         records.sorted {
             if $0.targetDay != $1.targetDay { return $0.targetDay < $1.targetDay }
-            return $0.title.localizedStandardCompare($1.title) == .orderedAscending
+            let comparison = $0.title.localizedStandardCompare($1.title)
+            return comparison == .orderedSame ? $0.id.uuidString < $1.id.uuidString : comparison == .orderedAscending
         }
     }
 }

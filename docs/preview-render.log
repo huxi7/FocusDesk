@@ -1,4 +1,8 @@
+Building for debugging...
+Build complete! (0.24秒)
 ◇ Test run started.
+↳ Testing Library Version: 2403
+↳ Target Platform: arm64e-apple-macos14.0
 ◇ Suite "原生布局快照" started.
 ◇ Test "渲染工作台的代表状态" started.
 Toolbar layout review-light.png: 6 items
@@ -25,16 +29,24 @@ Toolbar layout review-empty.png: 6 items
   com.apple.SwiftUI.navigationSplitView.toggleSidebar: window (116.0, 1356.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
   review.period: window (479.0, 1356.0, 187.5, 36.0), intrinsic: (187.5, 36.0)
   review.category.full: window (168.5, 1356.0, 76.5, 36.0), intrinsic: (76.5, 36.0)
-Editor layout goal.png: (500.0, 417.0)
-Editor scroll views: 1
+Editor layout goal.png: (500.0, 422.0)
+Editor scroll views: 1, multiline editors: 0
+Toolbar layout preview-light.png: 3 items
+  com.apple.SwiftUI.navigationSplitView.toggleSidebar: window (116.0, 1556.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
+Toolbar layout preview-narrow-dark.png: 3 items
+  com.apple.SwiftUI.navigationSplitView.toggleSidebar: window (116.0, 856.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
 Toolbar layout dates.png: 3 items
   com.apple.SwiftUI.navigationSplitView.toggleSidebar: window (116.0, 676.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
 Toolbar layout plan-narrow.png: 3 items
   com.apple.SwiftUI.navigationSplitView.toggleSidebar: window (116.0, 596.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
-Editor layout date-editor.png: (500.0, 375.0)
-Editor scroll views: 1
-Editor layout date-new-pin-full.png: (500.0, 396.0)
-Editor scroll views: 1
+Toolbar layout dates-pin-full.png: 3 items
+  com.apple.SwiftUI.navigationSplitView.toggleSidebar: window (116.0, 676.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
+Editor layout date-editor.png: (500.0, 434.0)
+Editor scroll views: 1, multiline editors: 0
+Editor layout date-new-pin-full.png: (500.0, 361.0)
+Editor scroll views: 1, multiline editors: 0
+Editor layout sheet-countdown-expanded.png: (500.0, 466.0)
+Editor scroll views: 1, multiline editors: 0
 Toolbar layout dates-archived.png: 3 items
   com.apple.SwiftUI.navigationSplitView.toggleSidebar: window (116.0, 676.0, 36.0, 36.0), intrinsic: (36.0, 36.0)
 Toolbar layout settings.png: 3 items
@@ -123,34 +135,42 @@ Toolbar layout records-resize-contracted.png: 10 items
   history.copy: window (698.0, 548.0, 37.0, 36.0), intrinsic: (37.0, 36.0)
   history.add: window (735.0, 548.0, 37.0, 36.0), intrinsic: (37.0, 36.0)
 Record content native split views: 1
-✔ Test "渲染工作台的代表状态" passed after 12.597 seconds.
+✔ Test "渲染工作台的代表状态" passed after 15.248 seconds.
 ◇ Test "编辑弹层按内容收缩并限制长列表高度" started.
-Editor layout sheet-countdown-light.png: (500.0, 375.0)
-Editor scroll views: 1
-Editor layout sheet-goal-light.png: (500.0, 417.0)
-Editor scroll views: 1
-Editor layout sheet-manual-light.png: (600.0, 418.0)
-Editor scroll views: 1
-Editor layout sheet-session-light.png: (600.0, 483.0)
-Editor scroll views: 1
-Editor layout sheet-note-light.png: (480.0, 309.0)
-Editor layout sheet-countdown-dark.png: (500.0, 375.0)
-Editor scroll views: 1
-Editor layout sheet-goal-dark.png: (500.0, 417.0)
-Editor scroll views: 1
-Editor layout sheet-manual-dark.png: (600.0, 418.0)
-Editor scroll views: 1
-Editor layout sheet-session-dark.png: (600.0, 483.0)
-Editor scroll views: 1
-Editor layout sheet-note-dark.png: (480.0, 309.0)
-Editor layout sheet-goal-many.png: (500.0, 483.0)
-Editor scroll views: 1
-Editor layout sheet-goal-disabled.png: (500.0, 219.0)
-Editor scroll views: 1
-Editor layout sheet-session-many-error.png: (600.0, 483.0)
-Editor scroll views: 1
-Editor layout sheet-session-multiline-error.png: (600.0, 483.0)
-Editor scroll views: 1
-✔ Test "编辑弹层按内容收缩并限制长列表高度" passed after 6.420 seconds.
-✔ Suite "原生布局快照" passed after 19.019 seconds.
-✔ Test run with 93 tests in 15 suites passed after 19.020 seconds.
+Editor layout sheet-countdown-light.png: (500.0, 434.0)
+Editor scroll views: 1, multiline editors: 0
+Editor layout sheet-goal-light.png: (500.0, 422.0)
+Editor scroll views: 1, multiline editors: 0
+Editor layout sheet-manual-light.png: (600.0, 535.0)
+Editor scroll views: 2, multiline editors: 1
+Editor layout sheet-session-light.png: (600.0, 535.0)
+Editor scroll views: 2, multiline editors: 1
+Editor layout sheet-note-light.png: (480.0, 341.0)
+Editor scroll views: 2, multiline editors: 1
+Editor layout sheet-note-long-light.png: (480.0, 400.0)
+Editor scroll views: 2, multiline editors: 1
+Editor layout sheet-countdown-dark.png: (500.0, 434.0)
+Editor scroll views: 1, multiline editors: 0
+Editor layout sheet-goal-dark.png: (500.0, 422.0)
+Editor scroll views: 1, multiline editors: 0
+Editor layout sheet-manual-dark.png: (600.0, 535.0)
+Editor scroll views: 2, multiline editors: 1
+Editor layout sheet-session-dark.png: (600.0, 535.0)
+Editor scroll views: 2, multiline editors: 1
+Editor layout sheet-note-dark.png: (480.0, 341.0)
+Editor scroll views: 2, multiline editors: 1
+Editor layout sheet-note-long-dark.png: (480.0, 400.0)
+Editor scroll views: 2, multiline editors: 1
+Editor layout sheet-session-long-fields.png: (600.0, 535.0)
+Editor scroll views: 2, multiline editors: 1
+Editor layout sheet-goal-many.png: (500.0, 535.0)
+Editor scroll views: 1, multiline editors: 0
+Editor layout sheet-goal-disabled.png: (500.0, 445.0)
+Editor scroll views: 1, multiline editors: 0
+Editor layout sheet-session-many-error.png: (600.0, 535.0)
+Editor scroll views: 2, multiline editors: 1
+Editor layout sheet-session-multiline-error.png: (600.0, 535.0)
+Editor scroll views: 2, multiline editors: 1
+✔ Test "编辑弹层按内容收缩并限制长列表高度" passed after 7.535 seconds.
+✔ Suite "原生布局快照" passed after 22.784 seconds.
+✔ Test run with 2 tests in 1 suite passed after 22.784 seconds.

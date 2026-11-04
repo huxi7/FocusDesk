@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 AppServices、AppIdentity 与各功能视图。
  *          ViewState 复用系统 State，避开 SDK 27 同名宏。
- * [OUTPUT]: 提供菜单栏、唯一工作台与全局打开和设置命令。
+ * [OUTPUT]: 提供菜单栏、唯一工作台和开发预览命令；显式参数可打开验收窗口。
  * [POS]: 应用入口持有浮窗备注草稿；工作台承载计划与记录弹层。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -32,7 +32,8 @@ struct FocusDeskApp: App {
         }
         .defaultSize(width: 980, height: 650)
         .windowToolbarStyle(.unified)
-        .defaultLaunchBehavior(.suppressed)
+        .defaultLaunchBehavior(ProcessInfo.processInfo.arguments.contains("--show-workbench")
+            || (AppIdentity.current.supportsInterfacePreview && ProcessInfo.processInfo.arguments.contains("--show-interface-preview")) ? .presented : .suppressed)
         .commands { WorkbenchCommands(navigation: services.navigation) }
 
         Window("\(AppIdentity.current.displayName) 测试面板", id: "test-panel") {
@@ -57,6 +58,9 @@ private struct WorkbenchCommands: Commands {
         CommandMenu("工作台") {
             Button("打开工作台", action: openWorkbench)
                 .keyboardShortcut("1", modifiers: .command)
+            if AppIdentity.current.supportsInterfacePreview {
+                Button("界面预览") { navigation.showPreview(); openWorkbench() }
+            }
         }
     }
 

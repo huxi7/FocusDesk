@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖控制器保存边界、用户草稿和快照校验。
- * [OUTPUT]: 提供补记、时间修正、备注、分类和替换恢复。
- * [POS]: 扩展唯一写入口；取消表单不会改变存储事实。
+ * [OUTPUT]: 提供补记、时间修正、备注基线校验、分类和替换恢复。
+ * [POS]: 备注按字段比较后串行提交；旧调用省略基线仍可保存。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -36,12 +36,16 @@ extension SessionController {
         try commit(next, at: reading)
     }
 
-    func updateNote(id: UUID, note: String) throws {
+    func updateNote(id: UUID, note: String, expectedNote: String? = nil) throws {
         var next = snapshot
         guard let index = next.sessions.firstIndex(where: { $0.id == id }) else { throw FocusDeskError.invalid("记录已不存在。") }
+        if let expectedNote, next.sessions[index].note != expectedNote {
+            throw FocusDeskError.invalid("备注已在其他位置更新，请重新载入最新备注后再保存。")
+        }
+        let reading = try checkedReading()
         next.sessions[index].note = note
-        next.sessions[index].updatedAt = clock.read().wall
-        try commit(next, at: try checkedReading())
+        next.sessions[index].updatedAt = reading.wall
+        try commit(next, at: reading)
     }
 
     func deleteSession(id: UUID) throws {

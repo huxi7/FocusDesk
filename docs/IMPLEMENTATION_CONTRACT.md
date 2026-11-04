@@ -55,9 +55,13 @@ ReviewCategoryPicker 用 Menu 承载按钮，内部 Picker 按 ReviewFilter 回�
 不提供自定义颜色或按钮材质实现。
 ViewState 直接别名 SwiftUI.State；不增加新的状态实现。
 ReviewOverview 使用 Swift Charts 显示每日总时长。
-ReviewInsights 只读派生同期、片段和事项指标，不写入数据库。
+ReviewInsights 只读派生同期、片段、聚合事项和小时交集，不写入数据库。
+ReviewDayTimeline 按日裁切并展示全部匹配片段。
+ReviewTaskTotal 保留成员记录标识、覆盖天数与最近贡献记录。
 ReviewRhythm 按日显示片段；ReviewDistribution 显示分类和事项排行。
-DailyGoalEditor、CountdownList 和 CountdownEditor 提交计划控制器。
+DailyGoalEditor 和 CountdownEditor 提交计划信息草稿。
+CountdownList 整行请求编辑；浮窗显示与归档归属 CountdownEditor。
+归档反馈只保留 ID，撤销从最新快照执行恢复，不写旧字段。
 PlanView 同页组合每日目标摘要与倒计时列表。
 目标表单冻结初始草稿；外部目标变化后要求重新载入。
 CountdownEditor 比较打开时快照与当前记录，冲突时拒绝保存。
@@ -72,8 +76,19 @@ ReviewDateButton 只显示短日期；工具栏提供玻璃和点击区域。
 WorkbenchNavigation 只持有页面、筛选、记录标识和草稿。
 PlanEditorTarget 表达目标或日期编辑，保证只存在一个计划弹层。
 任何编辑或导入确认存在时，侧栏和外部入口不切走当前页面。
+独立备注和预览弹层同样登记保护；拦截后显示必要反馈。
 浮窗直接请求编辑目标，不先打开独立的列表窗口。
 它不持有可写的业务快照。
+
+## 开发预览与备注基线
+
+AppIdentity.supportsInterfacePreview 只允许开发身份。
+WorkbenchNavigation 同时限制入口和目标页，不只隐藏按钮。
+PreviewWorkspace 独占内存 SQLite 和固定时钟，不装配业务备份。
+InterfacePreviewView 直接调用真实组件，重置新建隔离工作区。
+updateNote(id:note:expectedNote:) 在同一次同步提交前比较备注。
+省略基线保留旧接口，编辑入口必须传入载入时的备注。
+冲突后保留草稿；载入最新备注是明确的替换操作。
 
 ## 验证
 
