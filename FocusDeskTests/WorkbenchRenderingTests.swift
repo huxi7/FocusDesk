@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖真实 SwiftUI 视图、AppKit 离屏渲染和隔离测试快照。
- * [OUTPUT]: 检查工具栏、弹层高度与表单滚动区，区分原生多行输入的内部滚动。
+ * [OUTPUT]: 检查周期切换、工具栏、弹层与时间轴滚动条边距。
  * [POS]: 隔离快照覆盖窄窗、开发预览、长字段与固定详情操作区与收敛后的计划动作；动画需实机验证。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -44,10 +44,14 @@ struct WorkbenchRenderingTests {
         try await render(workbench(controller),
                          size: NSSize(width: 780, height: 1700), scheme: .light,
                          at: output.appendingPathComponent("review-narrow.png"), windowChrome: true)
-        navigation.period = .thisWeek
         try await render(workbench(controller),
                          size: NSSize(width: 980, height: 1400), scheme: .dark,
-                         at: output.appendingPathComponent("review-this-week.png"), windowChrome: true)
+                         at: output.appendingPathComponent("review-this-week.png"), windowChrome: true,
+                         transition: { navigation.period = .thisWeek })
+        try await render(workbench(controller),
+                         size: NSSize(width: 980, height: 1400), scheme: .light,
+                         at: output.appendingPathComponent("review-last-week.png"), windowChrome: true,
+                         transition: { navigation.period = .lastWeek })
         navigation.period = .recent
         let emptyController = try SessionController(store: MemorySessionStore(snapshot: .empty(now: now, timeZone: TimeZone(identifier: "Asia/Shanghai")!)), clock: clock)
         try await render(workbench(emptyController),
@@ -324,6 +328,24 @@ struct WorkbenchRenderingTests {
         var text: CGRect = .zero
     }
 
+    @Test("时间轴内容与滚动条分别保留标准边距", .enabled(if: ProcessInfo.processInfo.environment["FOCUSDESK_RENDER_DIR"] != nil))
+    func renderTimelineMargins() async throws {
+        let directory = try #require(ProcessInfo.processInfo.environment["FOCUSDESK_RENDER_DIR"])
+        let now = testDate("2026-11-05T12:00:00Z")
+        var snapshot = WorkspaceSnapshot.empty(now: now, timeZone: TimeZone(secondsFromGMT: 0)!)
+        for index in 0..<30 {
+            let start = now.addingTimeInterval(Double(index - 30) * 120)
+            snapshot.sessions.append(endedSession(title: "时间轴间距检查", start: start, end: start.addingTimeInterval(60)))
+        }
+        let timeline = ReviewDayTimeline(snapshot: snapshot, date: now, filter: .all, now: now,
+                                         selectedSessionID: snapshot.sessions.first?.id, isRecovering: false,
+                                         select: { _ in }, edit: { _ in }, delete: { _ in })
+        for width in [240.0, 280.0, 420.0] {
+            try await render(timeline, size: NSSize(width: width, height: 360), scheme: .light,
+                             at: URL(fileURLWithPath: directory).appendingPathComponent("timeline-scroll-\(Int(width)).png"))
+        }
+    }
+
     private func render<Content: View>(_ content: Content, size requestedSize: NSSize, scheme: ColorScheme, at url: URL,
                                        windowChrome: Bool = false, initialSize: NSSize? = nil,
                                        transition: (() -> Void)? = nil, contentSized: Bool = false, scrollToEnd: Bool = false) async throws {
@@ -379,6 +401,14 @@ struct WorkbenchRenderingTests {
             hosting.layoutSubtreeIfNeeded()
         }
         window.displayIfNeeded()
+        if url.lastPathComponent.hasPrefix("timeline-scroll-") {
+            let scroll = try #require(nativeScrollViews(in: hosting).first)
+            #expect(abs(scroll.frame.width - size.width) < 1, "滚动容器铺满时间轴列")
+            print("Timeline margins width=\(scroll.frame.width) content=\(scroll.contentInsets) indicators=\(scroll.scrollerInsets)")
+            #expect(abs(scroll.contentInsets.right - FocusDesign.Space.group) < 1)
+            #expect(abs(scroll.contentInsets.right + scroll.scrollerInsets.right) < 1,
+                    "滚动条贴齐列外缘，原生滚动条保留自身系统留白")
+        }
         let captureView = windowChrome ? (window.contentView?.superview ?? hosting) : hosting
         if windowChrome {
             let toolbar = try #require(window.toolbar)
@@ -445,7 +475,7 @@ struct WorkbenchRenderingTests {
         } else {
             let add = try #require(frames["history.add"])
             let date = try #require(frames["history.date.full"] ?? frames["history.date.compact"])
-            let days = try #require(frames["history.dayNavigation.full"] ?? frames["history.dayNavigation.compact"])
+            let days = try #require(frames["history.dayNavigation"])
             let copy = try #require(frames["history.copy"])
             #expect(date.maxX <= days.minX, "当前日期在前，翻日操作在后")
             #expect(days.minX - date.maxX < days.height, "日期与翻日保持相邻")
@@ -455,7 +485,7 @@ struct WorkbenchRenderingTests {
         }
         #expect(category.maxX < time.minX, "分类筛选位于时间导航左侧")
 
-        let timeIDs = frames.keys.filter { $0 == "review.period" || $0.hasPrefix("history.date.") || $0.hasPrefix("history.dayNavigation.") }
+        let timeIDs = frames.keys.filter { $0 == "review.period" || $0.hasPrefix("history.date.") || $0 == "history.dayNavigation" }
         let centered = Set(toolbar.centeredItemIdentifiers.map(\.rawValue))
         #expect(Set(timeIDs).isSubset(of: centered), "时间导航由系统统一居中")
     }

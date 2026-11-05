@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖单日裁切片段、记录快照、工作区时区与记录动作。
  * [OUTPUT]: 提供按时间排列的两列片段行和原记录选择入口；行内不使用分类色条。
- * [POS]: 记录详情的时间索引；同一记录的多个片段保持独立可见。
+ * [POS]: 记录详情的时间索引；内容边距与滚动条边距独立，滚动条沿分栏外缘。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -39,7 +39,7 @@ struct ReviewDayTimeline: View {
                 Spacer(minLength: 8)
                 Text(TimeMath.formatDuration(total)).font(.headline).monospacedDigit()
             }
-            .padding(.horizontal, FocusDesign.Space.group).padding(.vertical, FocusDesign.Space.row)
+            .padding(.horizontal, FocusDesign.Space.page).padding(.vertical, FocusDesign.Space.row)
             Divider()
             ScrollViewReader { proxy in
                 ScrollView {
@@ -73,8 +73,10 @@ struct ReviewDayTimeline: View {
 
                         }
                     }
-                    .padding(FocusDesign.Space.control)
                 }
+                .contentMargins(.horizontal, FocusDesign.Space.group, for: .scrollContent)
+                .contentMargins(.vertical, FocusDesign.Space.control, for: .scrollContent)
+                .contentMargins(.trailing, 0, for: .scrollIndicators)
                 .onAppear { scrollToSelection(proxy, spans: daySpans) }
                 .onChange(of: selectedSessionID) { _, id in
                     if id != locallySelectedSessionID { scrollToSelection(proxy, spans: daySpans) }

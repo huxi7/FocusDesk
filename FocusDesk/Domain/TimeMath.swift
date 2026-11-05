@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖值类型记录、日期和显式统计时区。
  * [OUTPUT]: 提供片段交集、日分类汇总及统一时长格式。
- * [POS]: 纯计算层；面板与历史共用同一统计规则。
+ * [POS]: 纯计算层；日边界只求一次，片段贡献供筛选与分类累计共用。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -19,6 +19,10 @@ enum TimeMath {
 
     static func contribution(of session: SessionRecord, on date: Date, timeZone: TimeZone, now: Date) -> TimeInterval {
         guard let day = calendar(timeZone: timeZone).dateInterval(of: .day, for: date) else { return 0 }
+        return contribution(of: session, in: day, now: now)
+    }
+
+    private static func contribution(of session: SessionRecord, in day: DateInterval, now: Date) -> TimeInterval {
         return session.segments.reduce(0) { result, segment in
             let start = max(segment.startedAt, day.start)
             let end = min(segment.endedAt ?? now, day.end)
@@ -29,25 +33,29 @@ enum TimeMath {
     static func summary(snapshot: WorkspaceSnapshot, on date: Date, now: Date) -> DailySummary {
         let zone = TimeZone(identifier: snapshot.timeZoneIdentifier) ?? .current
         let calendar = calendar(timeZone: zone)
-        let rows = snapshot.sessions.filter {
-            contribution(of: $0, on: date, timeZone: zone, now: now) > 0
-                || ($0.segments.isEmpty && calendar.isDate($0.createdAt, inSameDayAs: date))
-        }.sorted {
-            ($0.segments.map(\.startedAt).min() ?? $0.createdAt) > ($1.segments.map(\.startedAt).min() ?? $1.createdAt)
+        guard let day = calendar.dateInterval(of: .day, for: date) else {
+            return DailySummary(total: 0, categories: [], sessions: [])
         }
+        let rows = snapshot.sessions.compactMap { session -> (session: SessionRecord, seconds: TimeInterval, start: Date)? in
+            let seconds = contribution(of: session, in: day, now: now)
+            guard seconds > 0 || (session.segments.isEmpty && session.createdAt >= day.start && session.createdAt < day.end) else {
+                return nil
+            }
+            return (session, seconds, session.segments.lazy.map(\.startedAt).min() ?? session.createdAt)
+        }.sorted { $0.start > $1.start }
         var totals: [String: CategoryTotal] = [:]
-        for session in rows {
+        for row in rows {
+            let session = row.session
             let key = session.categoryID?.uuidString ?? "uncategorized"
-            let seconds = contribution(of: session, on: date, timeZone: zone, now: now)
             let name = snapshot.categories.first { $0.id == session.categoryID }?.name ?? "未分类"
             var entry = totals[key] ?? CategoryTotal(categoryID: session.categoryID, name: name, duration: 0)
-            entry.duration += seconds
+            entry.duration += row.seconds
             totals[key] = entry
         }
         let categories = totals.values.sorted { a, b in
             a.duration == b.duration ? a.name < b.name : a.duration > b.duration
         }
-        return DailySummary(total: categories.reduce(0) { $0 + $1.duration }, categories: categories, sessions: rows)
+        return DailySummary(total: categories.reduce(0) { $0 + $1.duration }, categories: categories, sessions: rows.map(\.session))
     }
 
     static func formatDuration(_ seconds: TimeInterval) -> String {

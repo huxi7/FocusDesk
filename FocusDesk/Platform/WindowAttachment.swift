@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 NSView 所属窗口及调用方的窗口配置闭包。
- * [OUTPUT]: 提供 WindowAttachment 与不延长窗口生命周期的 WindowReference。
+ * [OUTPUT]: 提供窗口附着与弱引用；侧栏使用保留原生按钮的约束动画。
  * [POS]: 将原生窗口能力限定在所属视图；不查找或修改全局 keyWindow。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -14,6 +14,23 @@ final class WindowReference {
 
 struct WindowAttachment: NSViewRepresentable {
     let attach: (NSWindow) -> Void
+
+    static func keepSidebarInsideWindow(_ window: NSWindow) {
+        // ---- 原生侧栏动画 ----
+        // 等待 SwiftUI 装配分栏；约束动画保留标题区的原生按钮。
+        Task { @MainActor [weak window] in
+            guard let content = window?.contentView,
+                  let split = splitView(in: content),
+                  let controller = split.delegate as? NSSplitViewController,
+                  let sidebar = controller.splitViewItems.first(where: { $0.behavior == .sidebar }) else { return }
+            sidebar.collapseBehavior = .useConstraints
+        }
+    }
+
+    private static func splitView(in view: NSView) -> NSSplitView? {
+        if let split = view as? NSSplitView { return split }
+        return view.subviews.lazy.compactMap { splitView(in: $0) }.first
+    }
 
     func makeNSView(context: Context) -> AttachmentView {
         AttachmentView(attach: attach)

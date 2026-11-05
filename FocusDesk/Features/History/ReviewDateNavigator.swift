@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖共享导航、工作区时区与 SessionTimeView 显示时钟。
  * [OUTPUT]: 提供居中的日期入口与翻日组；编辑期间禁用日期切换。
- * [POS]: 系统工具栏提供玻璃背景；入口 ID 随紧凑模式切换，防止旧宽度残留。
+ * [POS]: 日期入口随窗口密度重新测量；翻日项保持身份，侧栏收放不触发变化。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -23,7 +23,7 @@ struct ReviewDateNavigator: ToolbarContent {
             }.disabled(disabled)
         }
         ToolbarSpacer(.fixed, placement: .principal)
-        ToolbarItem(id: compact ? "history.dayNavigation.compact" : "history.dayNavigation.full", placement: .principal) {
+        ToolbarItem(id: "history.dayNavigation", placement: .principal) {
             SessionTimeView(controller: controller, refreshIdleDate: true) { now in
                 ReviewDayControls(date: navigation.selectedDate, now: now, timeZone: timeZone) {
                     navigation.showDay($0)

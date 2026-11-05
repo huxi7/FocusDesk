@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 FocusDesign、七日汇总、片段洞察、Swift Charts 与回顾导航。
- * [OUTPUT]: 累计与日均并列，日投入与专注节奏各占一整行。悬停柱顶显示实际用时。
- * [POS]: 页面只组织只读数据；日期和事项点击进入既有记录页。
+ * [OUTPUT]: 累计与日均并列，日投入与节奏各占整行；七个固定图表槽位显示所选日期。
+ * [POS]: 区块按可见区域创建；分配区独立响应宽度，日期和事项点击进入记录页。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Charts
@@ -10,14 +10,10 @@ import SwiftUI
 struct ReviewOverview: View {
     @Bindable var controller: SessionController
     @Bindable var navigation: WorkbenchNavigation
-    @ViewState private var wideLayout = false
-
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 60)) { context in
-            let _ = context.date
+        TimelineView(.periodic(from: .now, by: 60)) { _ in
             content(now: controller.now)
         }
-        .onGeometryChange(for: Bool.self) { $0.size.width >= 800 } action: { wideLayout = $0 }
     }
 
     private func content(now: Date) -> some View {
@@ -28,12 +24,10 @@ struct ReviewOverview: View {
         let dailyAverage = summary.total / Double(max(1, elapsedDays))
         let activeDays = summary.days.filter { $0.total > 0 }.count
         return ScrollView {
-            VStack(alignment: .leading, spacing: FocusDesign.Space.section) {
-                HStack(alignment: .firstTextBaseline) {
-                    if let first = summary.days.first, let last = summary.days.last {
-                        Text(dateRange(from: first.date, through: last.date, zone: zone))
-                            .font(.headline)
-                    }
+            LazyVStack(alignment: .leading, spacing: FocusDesign.Space.section) {
+                if let first = summary.days.first, let last = summary.days.last {
+                    Text(dateRange(from: first.date, through: last.date, zone: zone))
+                        .font(.headline)
                 }
                 summaryHeader(summary: summary, insights: insights, average: dailyAverage,
                               activeDays: activeDays, elapsedDays: elapsedDays)
@@ -49,7 +43,7 @@ struct ReviewOverview: View {
                     } label: { Text("每日投入").font(.headline) }
                     ReviewRhythm(summary: summary, insights: insights, zone: zone) { navigation.showDay($0) }
                     ReviewDistribution(summary: summary, insights: insights, snapshot: controller.snapshot,
-                                       wide: wideLayout, select: { sessionID, date in
+                                       select: { sessionID, date in
                         navigation.showDay(date, sessionID: sessionID)
                     })
                 }
@@ -124,9 +118,11 @@ private struct DailyReviewChart: View {
     private var calendar: Calendar { TimeMath.calendar(timeZone: zone) }
 
     var body: some View {
+        let columns = Array(days.enumerated())
+        let axisValues = days.indices.map(String.init)
         Chart {
-            ForEach(days) { day in
-                BarMark(x: .value("日期", key(day)), y: .value("小时", day.total / 3600), width: .fixed(22))
+            ForEach(columns, id: \.offset) { index, day in
+                BarMark(x: .value("日期", String(index)), y: .value("小时", day.total / 3600), width: .fixed(22))
                     .foregroundStyle(Color.accentColor)
                     .cornerRadius(4)
                     .annotation(position: .top) {
@@ -142,12 +138,13 @@ private struct DailyReviewChart: View {
                     .accessibilityValue(durationLabel(day))
             }
         }
-        .chartXScale(domain: days.map(key))
+        .chartXScale(domain: axisValues)
         .chartYScale(domain: 0...(ceiling * 1.12))
         .chartXAxis {
-            AxisMarks(values: days.map(key)) { value in
+            AxisMarks(values: axisValues) { value in
                 AxisValueLabel {
-                    if let dateKey = value.as(String.self), let day = days.first(where: { key($0) == dateKey }) {
+                    if let index = value.as(String.self).flatMap(Int.init), days.indices.contains(index) {
+                        let day = days[index]
                         VStack(spacing: FocusDesign.Space.tight) {
                             Text(calendar.isDate(day.date, inSameDayAs: now) ? "今天" : FocusPresentation.dayLabel(day.date, timeZone: zone, format: "EEE"))
                                 .fontWeight(calendar.isDate(day.date, inSameDayAs: now) ? .semibold : .regular)
@@ -173,7 +170,7 @@ private struct DailyReviewChart: View {
                 if let anchor = proxy.plotFrame {
                     let frame = geometry[anchor]
                     HStack(spacing: 0) {
-                        ForEach(days) { day in
+                        ForEach(columns, id: \.offset) { _, day in
                             Button { select(day.date) } label: {
                                 Color.clear.contentShape(Rectangle())
                             }

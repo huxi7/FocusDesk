@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖分类汇总、聚合事项、片段成员关系与日期定位回调。
  * [OUTPUT]: 提供分类占比与事项展开明细；首尾不叠加卡片边距。
- * [POS]: 汇总行只展开累计来源；具体日期才进入原记录，避免掩盖累计。
+ * [POS]: 局部观察宽度，避免重算概览统计；汇总行展开来源，日期进入原记录。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -10,8 +10,8 @@ struct ReviewDistribution: View {
     let summary: ReviewSummary
     let insights: ReviewInsights
     let snapshot: WorkspaceSnapshot
-    let wide: Bool
     let select: (UUID, Date) -> Void
+    @ViewState private var wide = false
     @ViewState private var expandedTasks: Set<UUID> = []
 
     private var zone: TimeZone { FocusPresentation.timeZone(for: snapshot) }
@@ -53,6 +53,7 @@ struct ReviewDistribution: View {
                 }
             }
         }
+        .onGeometryChange(for: Bool.self) { $0.size.width >= 800 - 2 * FocusDesign.Space.page } action: { wide = $0 }
     }
 
     private func taskRow(_ task: ReviewTaskTotal, isFirst: Bool, isLast: Bool) -> some View {

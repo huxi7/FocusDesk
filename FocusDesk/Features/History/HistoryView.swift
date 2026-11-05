@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖工作台导航、单日片段时间轴、详情与计时控制器。
+ * [INPUT]: 依赖工作台导航、窗口工具栏密度、时间轴、详情与计时控制器。
  *          ViewState 复用系统 State，避开 SDK 27 同名宏。
  * [OUTPUT]: 提供概览与按日时间轴；组合全部编辑弹层的导航锁。
  * [POS]: 嵌入 WorkbenchView；备注与记录草稿共用页面导航保护。
@@ -11,11 +11,11 @@ import SwiftUI
 struct HistoryView: View {
     @Bindable var controller: SessionController
     @Bindable var navigation: WorkbenchNavigation
+    let compactToolbar: Bool
     @ViewState private var editorTarget: SessionEditorTarget?
     @ViewState private var pendingDeletion: SessionRecord?
     @ViewState private var showingRecovery = false
     @ViewState private var copied = false
-    @ViewState private var compactToolbar = false
     @ViewState private var showingCompactDetail = false
     @ViewState private var showingNote = false
 
@@ -28,7 +28,6 @@ struct HistoryView: View {
 
     var body: some View {
         reviewContent
-        .onGeometryChange(for: Bool.self) { $0.size.width < 720 } action: { compactToolbar = $0 }
         .toolbar {
             if navigation.page == .overview {
                 ToolbarItem(id: "review.period", placement: .principal) {

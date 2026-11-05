@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 SwiftUI、Domain 值类型与 SessionController。
- * [OUTPUT]: 提供日期和时长格式、显示当前值的原生分类选择按钮与统一错误提示。
+ * [OUTPUT]: 提供日期和时长格式、分类选择按钮与错误提示；主线程按时区和格式复用日历格式器。
  * [POS]: Features 的显示边界；时间事实仍由 Domain 计算。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -120,6 +120,13 @@ struct ControllerErrorNotice: View {
 }
 
 extension FocusPresentation {
+    private struct DayFormat: Hashable {
+        let timeZone: TimeZone
+        let pattern: String
+    }
+
+    @MainActor private static var dayFormatters: [DayFormat: DateFormatter] = [:]
+
     static func shortDuration(_ seconds: TimeInterval) -> String {
         let minutes = Int(max(0, seconds) / 60)
         if minutes == 0 { return seconds > 0 ? "不足 1 分钟" : "0 分钟" }
@@ -127,11 +134,15 @@ extension FocusPresentation {
         return minutes % 60 == 0 ? "\(minutes / 60) 小时" : "\(minutes / 60) 小时 \(minutes % 60) 分"
     }
 
+    @MainActor
     static func dayLabel(_ date: Date, timeZone: TimeZone, format: String = "M月d日 EEEE") -> String {
+        let key = DayFormat(timeZone: timeZone, pattern: format)
+        if let formatter = dayFormatters[key] { return formatter.string(from: date) }
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "zh_CN")
         formatter.timeZone = timeZone
         formatter.dateFormat = format
+        dayFormatters[key] = formatter
         return formatter.string(from: date)
     }
 }

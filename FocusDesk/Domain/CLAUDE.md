@@ -9,7 +9,7 @@ ReviewInsights.swift: 按日期交集派生单日片段、聚合事项、峰值�
 ReviewSummary.swift: 按固定时区计算七日汇总；摘要沿用日期和分类范围。
 SessionStore.swift: 定义存储、备份能力边界和统一错误。
 FocusClock.swift: 注入墙上时间与包含睡眠的持续时间。
-TimeMath.swift: 按统计时区求每日交集，再汇总原始秒数。
+TimeMath.swift: 共享当日日边界，单次片段交集供记录筛选与分类累计复用。
 SnapshotValidator.swift: 校验状态、引用与重叠，未来校验容忍 1 毫秒序列化误差。
 SnapshotCodec.swift: 编解码版本化 JSON；冻结导出副本。
 SessionController.swift: 维护计时状态机与开始草稿；提交交回 WorkspaceState。

@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 SwiftUI 列宽光标、拖动手势与紧凑详情绑定。
  * [OUTPUT]: 宽窗为事项详情保留主空间，左侧时间轴默认 280 点；窄窗优先时间轴并允许返回。
- * [POS]: 内容分栏不嵌套系统侧栏；详情至少保留 340 点。
+ * [POS]: 细线对齐时间轴右缘，拖动热区留在详情侧；详情至少保留 340 点。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -53,7 +53,7 @@ struct ReviewRecordsSplit<Records: View, Detail: View>: View {
     private func divider(restingWidth: CGFloat, maximumWidth: CGFloat) -> some View {
         Color.clear
             .frame(width: dividerWidth)
-            .overlay { Divider().allowsHitTesting(false) }
+            .overlay(alignment: .leading) { Divider().frame(width: 1).allowsHitTesting(false) }
             .contentShape(Rectangle())
             .pointerStyle(.columnResize)
             .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named("history.recordsSplit"))

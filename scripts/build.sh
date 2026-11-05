@@ -1,6 +1,6 @@
 #!/bin/bash
 # [INPUT]: toolchain.sh、应用源码与 development/production 参数。
-# [OUTPUT]: 验证 SDK 标识后输出各版本独立身份的应用包。
+# [OUTPUT]: 验证 SDK 后输出独立应用包，原子替换可执行文件。
 # [POS]: 默认生成开发版；日常版产物置于 noindex 目录。
 # [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 set -euo pipefail
@@ -36,7 +36,11 @@ if [ "$BUILT_SDK" != "$FOCUSDESK_SDK_VERSION" ]; then
 fi
 APP_PATH="$OUTPUT_DIRECTORY/$APP_NAME.app"
 mkdir -p "$APP_PATH/Contents/MacOS" "$APP_PATH/Contents/Resources"
-cp "$BIN_PATH/FocusDesk" "$APP_PATH/Contents/MacOS/FocusDesk"
+STAGED_EXECUTABLE="$(mktemp "$APP_PATH/Contents/MacOS/.FocusDesk.XXXXXX")"
+trap 'rm -f "$STAGED_EXECUTABLE"' EXIT
+cp "$BIN_PATH/FocusDesk" "$STAGED_EXECUTABLE"
+chmod 755 "$STAGED_EXECUTABLE"
+mv -f "$STAGED_EXECUTABLE" "$APP_PATH/Contents/MacOS/FocusDesk"
 cp FocusDesk/Resources/Info.plist "$APP_PATH/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName $APP_NAME" "$APP_PATH/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleName $APP_NAME" "$APP_PATH/Contents/Info.plist"

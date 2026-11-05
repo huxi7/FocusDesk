@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖共享导航、控制器、功能页面与 WindowAttachment。
- * [OUTPUT]: 提供业务导航、开发预览入口与统一附属编辑弹层。
- * [POS]: 唯一普通窗口；根视图统一灰卡分组样式；预览数据与业务数据分离，编辑期间保留当前页面。
+ * [OUTPUT]: 提供业务导航与编辑弹层；保留原生侧栏按钮，按窗口宽度选择密度。
+ * [POS]: 唯一普通窗口；系统负责侧栏按钮位置与收放，页面共享编辑保护。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -11,9 +11,14 @@ struct WorkbenchView: View {
     let plan: FocusPlanController
     @Bindable var backup: BackupService
     @Bindable var navigation: WorkbenchNavigation
+    @ViewState private var compactToolbar = true
+    @ViewState private var columnVisibility: NavigationSplitViewVisibility = .all
+
+    private let maximumSidebarWidth: CGFloat = 200
+    private let regularToolbarContentWidth: CGFloat = 720
 
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columnVisibility) {
             sidebar
         } detail: {
             VStack(spacing: 0) {
@@ -39,8 +44,12 @@ struct WorkbenchView: View {
         .background(WindowAttachment { window in
             window.titlebarAppearsTransparent = true
             window.titlebarSeparatorStyle = .none
+            WindowAttachment.keepSidebarInsideWindow(window)
         })
         .frame(minWidth: 780, minHeight: 540)
+        .onGeometryChange(for: Bool.self) {
+            $0.size.width < regularToolbarContentWidth + maximumSidebarWidth
+        } action: { compactToolbar = $0 }
         .sheet(item: $navigation.planEditor) { target in
             switch target {
             case .dailyGoal:
@@ -57,7 +66,7 @@ struct WorkbenchView: View {
     @ViewBuilder private var pageContent: some View {
         switch navigation.page {
         case .overview, .records:
-            HistoryView(controller: controller, navigation: navigation)
+            HistoryView(controller: controller, navigation: navigation, compactToolbar: compactToolbar)
         case .plan:
             PlanView(controller: controller, plan: plan, navigation: navigation)
         case .settings:
@@ -92,7 +101,7 @@ struct WorkbenchView: View {
             .padding(.top, FocusDesign.Space.section)
             .padding(.bottom, FocusDesign.Space.row)
         }
-        .navigationSplitViewColumnWidth(min: 140, ideal: 160, max: 200)
+        .navigationSplitViewColumnWidth(min: 140, ideal: 160, max: maximumSidebarWidth)
     }
 
     private func sidebarButton(_ page: WorkbenchPage, image: String) -> some View {

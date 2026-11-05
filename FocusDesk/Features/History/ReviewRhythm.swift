@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖逐日片段、小时投入峰值与工作区时区。
+ * [INPUT]: 依赖逐日片段、小时投入峰值、工作区时区与 SwiftUI Layout。
  * [OUTPUT]: 提供带时刻刻度的七日时间带、片段摘要与投入最多的时段。
- * [POS]: 时间带只陈述已记录投入；空白与峰值不推断休息或效率。
+ * [POS]: 固定七个日期槽位；布局只定位现有子视图，日期和文字在布局外生成。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -33,7 +33,7 @@ struct ReviewRhythm: View {
                         .accessibilityIdentifier("review.peakHour")
                 }
                 VStack(spacing: FocusDesign.Space.row) {
-                    ForEach(Array(summary.days.enumerated()), id: \.element.id) { index, day in
+                    ForEach(Array(summary.days.enumerated()), id: \.offset) { index, day in
                         dayRow(day, showScale: index == 0)
                     }
                 }
@@ -49,41 +49,41 @@ struct ReviewRhythm: View {
         let calendar = TimeMath.calendar(timeZone: zone)
         let interval = calendar.dateInterval(of: .day, for: day.date)!
         let spans = insights.spans.filter { $0.id.day == day.date }
-        let hours = [0, 6, 12, 18, 24]
+        let ticks = [0, 6, 12, 18, 24].map { hour in
+            let date = hour == 24 ? interval.end : calendar.date(bySettingHour: hour, minute: 0, second: 0, of: day.date) ?? interval.start
+            return (hour: hour, position: date.timeIntervalSince(interval.start) / interval.duration,
+                    label: String(format: "%02d", hour))
+        }
+        let bands = spans.map { span in
+            (span: span, help: "\(span.title) · \(time(span.start)) — \(time(span.end)) · \(TimeMath.formatDuration(span.end.timeIntervalSince(span.start)))")
+        }
         return Button { select(day.date) } label: {
             HStack(alignment: .bottom, spacing: FocusDesign.Space.control) {
                 Text(FocusPresentation.dayLabel(day.date, timeZone: zone, format: "E M/d"))
                     .font(.caption).foregroundStyle(.secondary).frame(width: 54, alignment: .leading)
                     .frame(height: 20)
-                GeometryReader { geometry in
-                    let bandY: CGFloat = showScale ? 16 : 0
-                    ZStack(alignment: .topLeading) {
-                        RoundedRectangle(cornerRadius: 3).fill(Color.primary.opacity(0.04))
-                            .frame(height: 20).offset(y: bandY)
-                        ForEach(hours, id: \.self) { hour in
-                            let tick = hour == 24 ? interval.end : calendar.date(bySettingHour: hour, minute: 0, second: 0, of: day.date) ?? interval.start
-                            let x = geometry.size.width * tick.timeIntervalSince(interval.start) / interval.duration
-                            Rectangle().fill(Color.secondary.opacity(0.16)).frame(width: 0.5, height: 20)
-                                .offset(x: min(geometry.size.width - 0.5, x), y: bandY)
-                            if showScale {
-                                Text(String(format: "%02d", hour)).font(.caption2).foregroundStyle(.tertiary)
-                                    .frame(width: 20)
-                                    .offset(x: min(max(0, x - 10), max(0, geometry.size.width - 20)))
-                            }
-                        }
-                        ForEach(spans) { span in
-                            RoundedRectangle(cornerRadius: 2)
-                                .fill(Color.accentColor)
-                                .frame(width: max(2, geometry.size.width * span.end.timeIntervalSince(span.start) / interval.duration), height: 10)
-                                .offset(x: geometry.size.width * span.start.timeIntervalSince(interval.start) / interval.duration, y: bandY + 5)
-                                .help("\(span.title) · \(time(span.start)) — \(time(span.end)) · \(TimeMath.formatDuration(span.end.timeIntervalSince(span.start)))")
-                        }
-                        if spans.isEmpty {
-                            Text(day.isFuture ? "未到" : "未记录").font(.caption2).foregroundStyle(.tertiary)
-                                .frame(maxWidth: .infinity).frame(height: 20).offset(y: bandY)
+                RhythmBandLayout(showScale: showScale) {
+                    RoundedRectangle(cornerRadius: 3).fill(Color.primary.opacity(0.04))
+                    ForEach(ticks, id: \.hour) { tick in
+                        Rectangle().fill(Color.secondary.opacity(0.16))
+                            .layoutValue(key: RhythmElement.self, value: .tick(tick.position))
+                        if showScale {
+                            Text(tick.label).font(.caption2).foregroundStyle(.tertiary)
+                                .layoutValue(key: RhythmElement.self, value: .label(tick.position))
                         }
                     }
-                }.frame(height: showScale ? 36 : 20)
+                    ForEach(bands, id: \.span.id) { band in
+                        RoundedRectangle(cornerRadius: 2).fill(Color.accentColor)
+                            .help(band.help)
+                            .layoutValue(key: RhythmElement.self, value: .span(
+                                start: band.span.start.timeIntervalSince(interval.start) / interval.duration,
+                                length: band.span.end.timeIntervalSince(band.span.start) / interval.duration))
+                    }
+                    if spans.isEmpty {
+                        Text(day.isFuture ? "未到" : "未记录").font(.caption2).foregroundStyle(.tertiary)
+                            .frame(maxWidth: .infinity)
+                    }
+                }.frame(maxWidth: .infinity)
                 Text(day.total > 0 ? FocusPresentation.shortDuration(day.total) : "—")
                     .font(.caption).monospacedDigit().foregroundStyle(.secondary)
                     .frame(width: 64, alignment: .trailing).frame(height: 20)
@@ -98,5 +98,44 @@ struct ReviewRhythm: View {
 
     private func time(_ date: Date) -> String {
         FocusPresentation.dayLabel(date, timeZone: zone, format: "M/d HH:mm")
+    }
+}
+
+// MARK: - 时间带布局
+
+private enum RhythmElement: LayoutValueKey {
+    case background
+    case tick(Double)
+    case label(Double)
+    case span(start: Double, length: Double)
+
+    static let defaultValue = RhythmElement.background
+}
+
+private struct RhythmBandLayout: Layout {
+    let showScale: Bool
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        CGSize(width: proposal.width ?? 0, height: showScale ? 36 : 20)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let bandY: CGFloat = showScale ? 16 : 0
+        for subview in subviews {
+            let frame: CGRect
+            switch subview[RhythmElement.self] {
+            case .background:
+                frame = CGRect(x: 0, y: bandY, width: bounds.width, height: 20)
+            case .tick(let position):
+                frame = CGRect(x: min(bounds.width - 0.5, bounds.width * position), y: bandY, width: 0.5, height: 20)
+            case .label(let position):
+                let x = min(max(0, bounds.width * position - 10), max(0, bounds.width - 20))
+                frame = CGRect(x: x, y: 0, width: 20, height: 16)
+            case .span(let start, let length):
+                frame = CGRect(x: bounds.width * start, y: bandY + 5, width: max(2, bounds.width * length), height: 10)
+            }
+            subview.place(at: CGPoint(x: bounds.minX + frame.midX, y: bounds.minY + frame.midY),
+                          anchor: .center, proposal: ProposedViewSize(frame.size))
+        }
     }
 }

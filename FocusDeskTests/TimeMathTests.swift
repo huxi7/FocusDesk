@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖片段交集、显式时区与固定日期。
- * [OUTPUT]: 验证跨午夜、夏令时、秒精度与分类汇总。
+ * [OUTPUT]: 验证跨午夜、夏令时、秒精度、空记录日边界与分类汇总。
  * [POS]: 纯时间验收；日边界由 Calendar 决定。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -92,5 +92,24 @@ struct TimeMathTests {
         let snapshot = WorkspaceSnapshot(exportedAt: end, timeZoneIdentifier: "Asia/Shanghai", sessions: [session])
         #expect(TimeMath.summary(snapshot: snapshot, on: testDate("2026-10-28T04:00:00Z"), now: end).total == 0)
         #expect(TimeMath.summary(snapshot: snapshot, on: testDate("2026-10-29T04:00:00Z"), now: end).total == 60)
+    }
+
+    @Test("单次日交集保留空记录、最早片段排序与半开边界")
+    func summaryPreservesEmptySessionsAndSegmentOrdering() {
+        let start = testDate("2026-11-01T07:00:00Z")
+        let end = testDate("2026-11-02T08:00:00Z")
+        let empty = SessionRecord(title: "待记录", status: .ended, createdAt: start, updatedAt: start)
+        let nextDay = SessionRecord(title: "次日记录", status: .ended, createdAt: end, updatedAt: end)
+        var segments = endedSession(start: start.addingTimeInterval(7_200), end: start.addingTimeInterval(7_260))
+        segments.segments.append(SegmentRecord(sessionID: segments.id, startedAt: start.addingTimeInterval(60),
+                                               endedAt: start.addingTimeInterval(90.5)))
+        let later = endedSession(start: start.addingTimeInterval(3_600), end: start.addingTimeInterval(3_660))
+        let snapshot = WorkspaceSnapshot(exportedAt: end, timeZoneIdentifier: "America/Los_Angeles",
+                                         sessions: [nextDay, segments, empty, later])
+        let summary = TimeMath.summary(snapshot: snapshot, on: start, now: end)
+        #expect(summary.sessions.map(\.id) == [later.id, segments.id, empty.id])
+        #expect(summary.total == 150.5)
+        #expect(summary.categories.first?.duration == 150.5)
+        #expect(TimeMath.summary(snapshot: snapshot, on: end, now: end).sessions.map(\.id) == [nextDay.id])
     }
 }
