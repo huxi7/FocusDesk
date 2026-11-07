@@ -49,5 +49,7 @@ EditorSheet 内容左右各 24 点，滚动条位于外缘。
 默认用 Command Line Tools 当前 SDK 构建，本轮为 macOS 27.2。
 Platform/ViewState 为系统 State 别名，避开 CLT 缺少的同名宏。
 完整 Xcode 是可选工具。旧 SwiftData 残留已清理。
+应用共用 A9 原生白灰圆点图标，源文件位于 Resources。
+私有 GitHub 构建机编译分层图标，本机校验摘要后装配。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

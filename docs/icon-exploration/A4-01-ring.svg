@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<!--
+[INPUT]: 依据 A 方案几何与 A4 暖瓷配色。
+[OUTPUT]: 提供无光影、透明背景的闭合填充时间环。
+[POS]: FocusDesk 图标设计资产；由 Icon Composer 装配。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+-->
+<path fill="#A5A098" d="M 880.984 413.131 A 382 382 0 1 1 610.869 143.016 A 54 54 0 0 1 582.916 247.336 A 274 274 0 1 0 776.664 441.084 A 54 54 0 0 1 880.984 413.131 Z"/>
+</svg>

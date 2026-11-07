@@ -94,6 +94,16 @@ SDK 在其他位置时，用 `FOCUSDESK_SDK` 指定已安装路径。
 卸载完整 Xcode 不影响这条构建路线；保留 `/Library/Developer/CommandLineTools`。
 具体测试和运行证据见 [验收记录](docs/VERIFICATION.md)。
 
+## 图标
+
+图标定稿为 A9 原生白灰圆点版。
+源文件为 `FocusDesk/Resources/FocusDesk.icon`，包含背景与两个矢量前景组。
+GitHub 私有仓库 [focusdesk-icon-build](https://github.com/huxi7/focusdesk-icon-build) 使用完整 Xcode 编译图标。
+本机无需下载 Xcode；打包复用 `Resources/CompiledIcon` 的 Assets.car 与 ICNS。
+构建前校验源与产物摘要，素材变更后必须重新云端编译。
+开发版与正式版共用图标，名称及 Bundle ID 继续区分身份。
+云端工作流模板位于 `scripts/icon-build.yml`，只上传图标与编译脚本。
+
 ## 测试
 
 运行全部业务、真实 SQLite 事务及磁盘重开、JSON 文件备份测试：

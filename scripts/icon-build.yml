@@ -1,0 +1,43 @@
+# [INPUT]: FocusDesk.icon 与原生图标编译脚本。
+# [OUTPUT]: 含校验摘要的原生分层图标产物。
+# [POS]: 私有仓库的 Xcode 编译入口；不上传应用源码。
+# [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+name: Compile FocusDesk layered icon
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  icon:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Select newest installed Xcode
+        shell: python
+        run: |
+          import os, pathlib, plistlib
+          candidates = []
+          for app in pathlib.Path('/Applications').glob('Xcode*.app'):
+              info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
+              version = tuple(int(p) for p in info['CFBundleShortVersionString'].split('.'))
+              if version[0] >= 26:
+                  candidates.append((version, str(app)))
+          if not candidates:
+              raise SystemExit('Xcode 26+ required')
+          version, app = max(candidates)
+          with open(os.environ['GITHUB_ENV'], 'a') as env:
+              env.write(f'DEVELOPER_DIR={app}/Contents/Developer\n')
+          print(version, app)
+      - name: Compile layered icon
+        run: python3 scripts/native-icon.py --output compiled
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: focusdesk-native-icon
+          path: compiled/
+          if-no-files-found: error
+          retention-days: 30

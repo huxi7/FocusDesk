@@ -1,0 +1,15 @@
+{
+  "generator": "built-in image_gen",
+  "references": [
+    {
+      "file": "A8-native-white.png",
+      "role": "Edit target, palette and material"
+    },
+    {
+      "file": "A2-porcelain.png",
+      "role": "Circular accent shape, size and placement only"
+    }
+  ],
+  "output": "A9-native-white-round.png",
+  "prompt": "Use case: precise-object-edit.\nImage 1 (A8) is the EDIT TARGET and authority for all appearance. Image 2 (A2) is a supporting reference ONLY for the original circular accent's shape, diameter and placement.\nMake one tightly scoped modification to image 1: replace its small rounded diamond at the upper-right opening of the ring with a perfectly circular disk, matching the circular disk in image 2 in diameter and position. Retain the disk's dark neutral graphite tone and softly luminous shading from image 1's diamond. Match the moderate depth, fine bevel and soft cast shadow of the surrounding ring. The disk is a filled circle with a smooth flawless surface, not a sphere, not a hole, not a ring.\nPreserve EVERYTHING else from image 1: clean neutral white background with absolutely no cream or yellow cast; neutral light gray main ring; wide band thickness; entire ring geometry and rounded endpoints; generous central negative space; size and alignment; enclosure silhouette and margin; all layered depth, moderate soft shadows, pristine smooth digital satin finish and delicate highlights. No change to lighting, no flattening, no added thickness, no text or other details. Do not borrow image 2's warmer palette or heavier metallic treatment. The circle remains on the upper-right circular track, never in the center of the large ring.\nThe desired result is exactly image 1 with its diamond changed to the beloved round accent from image 2. One icon only, same square framing, no labels, no watermark."
+}

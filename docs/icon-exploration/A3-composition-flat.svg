@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<!--
+[INPUT]: 依据 A 方案几何与 A3 雾白银配色。
+[OUTPUT]: 提供三层几何合成校样；不用于单层导入。
+[POS]: FocusDesk 图标设计资产；由 Icon Composer 装配。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+-->
+<defs><linearGradient id="background" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F7F7F7"/><stop offset="1" stop-color="#E6E7E8"/></linearGradient></defs><path fill="url(#background)" d="M0 0H1024V1024H0Z"/>
+<path fill="#B3B7BC" d="M 880.984 413.131 A 382 382 0 1 1 610.869 143.016 A 54 54 0 0 1 582.916 247.336 A 274 274 0 1 0 776.664 441.084 A 54 54 0 0 1 880.984 413.131 Z"/>
+<circle cx="743.931" cy="280.069" r="54" fill="#8B9198"/>
+</svg>

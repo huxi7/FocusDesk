@@ -1,6 +1,6 @@
 #!/bin/bash
-# [INPUT]: toolchain.sh、应用源码与 development/production 参数。
-# [OUTPUT]: 验证 SDK 后输出独立应用包，原子替换可执行文件。
+# [INPUT]: toolchain.sh、应用源码、已校验分层图标与构建身份。
+# [OUTPUT]: 输出包含原生分层图标的独立应用包并签名。
 # [POS]: 默认生成开发版；日常版产物置于 noindex 目录。
 # [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 set -euo pipefail
@@ -27,6 +27,7 @@ if [ "$#" -gt 1 ]; then
   exit 2
 fi
 source scripts/toolchain.sh
+python3 scripts/native-icon.py
 "$FOCUSDESK_SWIFT" build --sdk "$FOCUSDESK_SDK" --scratch-path .build/standalone -c release "${FOCUSDESK_LINK_ARGUMENTS[@]}"
 BIN_PATH="$("$FOCUSDESK_SWIFT" build --sdk "$FOCUSDESK_SDK" --scratch-path .build/standalone -c release "${FOCUSDESK_LINK_ARGUMENTS[@]}" --show-bin-path)"
 BUILT_SDK="$(/usr/bin/xcrun vtool -show-build "$BIN_PATH/FocusDesk" | awk '$1 == "sdk" { print $2; exit }')"
@@ -47,6 +48,7 @@ cp FocusDesk/Resources/Info.plist "$APP_PATH/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleExecutable FocusDesk" "$APP_PATH/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $BUNDLE_ID" "$APP_PATH/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Add :DTSDKName string macosx$FOCUSDESK_SDK_VERSION" "$APP_PATH/Contents/Info.plist"
+python3 scripts/native-icon.py --install "$APP_PATH"
 codesign --force --sign - "$APP_PATH"
 codesign --verify --strict "$APP_PATH"
 echo "$APP_PATH"

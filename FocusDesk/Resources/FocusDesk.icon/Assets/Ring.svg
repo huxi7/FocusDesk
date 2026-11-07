@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<!--
+[INPUT]: 依据已定稿 A9 的圆环几何与中性白灰配色。
+[OUTPUT]: 提供透明背景的渐变时间环；光影由系统生成。
+[POS]: FocusDesk 图标设计资产；由 Icon Composer 装配。
+[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+-->
+<defs><linearGradient id="tone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E4E4E4"/><stop offset="1" stop-color="#B3B3B3"/></linearGradient></defs>
+<path fill="url(#tone)" d="M 880.984 413.131 A 382 382 0 1 1 610.869 143.016 A 54 54 0 0 1 582.916 247.336 A 274 274 0 1 0 776.664 441.084 A 54 54 0 0 1 880.984 413.131 Z"/>
+</svg>
+

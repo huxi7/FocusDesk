@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-[INPUT]: FocusDesk 和测试目录中的 Swift 文件。
-[OUTPUT]: Debug 开发版、Release 日常版的工程与共享 scheme。
+[INPUT]: 应用和测试源码、已编译原生分层图标。
+[OUTPUT]: 两种应用身份的工程；共用图标资源与测试方案。
 [POS]: 用标准库维护构建元数据，不引入工程生成依赖。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 """
@@ -69,13 +69,21 @@ for name, folder, product_type, extension in [
                          "path": quote(path), "sourceTree": "SOURCE_ROOT"})
         references.append(reference)
         build_files.append(obj("build" + path, {"isa": "PBXBuildFile", "fileRef": reference}))
+    resource_files = []
+    if name == "FocusDesk":
+        for filename in ["Assets.car", "FocusDesk.icns"]:
+            path = "FocusDesk/Resources/CompiledIcon/" + filename
+            reference = obj("file" + path, {"isa": "PBXFileReference", "lastKnownFileType": "file",
+                            "path": quote(path), "sourceTree": "SOURCE_ROOT"})
+            references.append(reference)
+            resource_files.append(obj("build" + path, {"isa": "PBXBuildFile", "fileRef": reference}))
     groups.append(obj("group" + name, {"isa": "PBXGroup", "children": array(references), "name": name, "sourceTree": '"<group>"'}))
     product = obj("product" + name, {"isa": "PBXFileReference", "explicitFileType": "wrapper.application" if extension == "app" else "wrapper.cfbundle",
                   "includeInIndex": "0", "path": quote(name + "." + extension), "sourceTree": "BUILT_PRODUCTS_DIR"})
     products.append(product)
     phases = [obj("sources" + name, {"isa": "PBXSourcesBuildPhase", "buildActionMask": "2147483647", "files": array(build_files), "runOnlyForDeploymentPostprocessing": "0"}),
               obj("frameworks" + name, {"isa": "PBXFrameworksBuildPhase", "buildActionMask": "2147483647", "files": "()", "runOnlyForDeploymentPostprocessing": "0"}),
-              obj("resources" + name, {"isa": "PBXResourcesBuildPhase", "buildActionMask": "2147483647", "files": "()", "runOnlyForDeploymentPostprocessing": "0"})]
+              obj("resources" + name, {"isa": "PBXResourcesBuildPhase", "buildActionMask": "2147483647", "files": array(resource_files), "runOnlyForDeploymentPostprocessing": "0"})]
     settings = {"PRODUCT_NAME": '"$(TARGET_NAME)"', "PRODUCT_BUNDLE_IDENTIFIER": quote("local.focusdesk." + ("app" if name == "FocusDesk" else name)),
                 "LD_RUNPATH_SEARCH_PATHS": '"$(inherited) @executable_path/../Frameworks @loader_path/../Frameworks"'}
     dependencies = []

@@ -1,0 +1,15 @@
+{
+  "generator": "built-in image_gen",
+  "references": [
+    {
+      "file": "A7-soft-diamond.png",
+      "role": "Target icon geometry and material depth"
+    },
+    {
+      "file": "../previews/review-light.png",
+      "role": "Historical native UI screenshot, white and gray palette only"
+    }
+  ],
+  "output": "A8-native-white.png",
+  "prompt": "Use case: precise-object-edit.\nReference 1 is the TARGET ICON (open circular ring plus separate rounded diamond). Reference 2 is the actual FocusDesk app UI, supplied ONLY as neutral white/gray PALETTE CONTEXT. Never put any UI, chart, text, screenshot, blue bar or black panel from reference 2 in the icon.\nRefine the target so it visually belongs to a clean native macOS application whose interface uses neutral white backgrounds, subtle light-gray surfaces and dark-gray text. The user says the previous warm ceramic colors do not match their application and will not change the UI to match them.\nChange ONLY palette and color response. Preserve the exact icon design, wide circular band, rounded diamond in the upper-right gap, their size and position, smooth immaculate computer-drawn geometry, rounded-square enclosure, camera, margins, moderate material depth and gentle soft shadows. Keep its beautiful layered quality. It must NOT become flat or paper thin.\nUse a strictly achromatic palette: clean neutral system-white background, approximately #FAFAFA fading subtly to #EEEEEE, equal R/G/B everywhere in the icon. The ring is softly luminous neutral light gray with a satin-glass digital surface, ranging from pearl-white highlights to medium neutral-gray side shading, main body around #BCBCBC. The rounded diamond is neutral graphite gray around #777777 with a restrained lighter top surface, providing a crisp anchor. All illumination is neutral white, shadows neutral gray, no colored environmental reflections.\nRemove ALL ivory, cream, yellow, pink, peach, brown, taupe, ceramic or earthen pigment. ALSO avoid cold blue or cyan casts. Neutral white is neither warm cream nor blue-white. Keep precisely rendered gentle gradients, crisp edge light, clear separation of planes and short soft cast shadows. Surface is perfectly smooth and flawless, no stone, plaster, pottery, paper, texture, noise, scratches or handmade quality. A modern native macOS icon, simple but tangibly layered, elegant and understated. Do not introduce chrome, metallic dramatic reflections, heavy glass distortion or futuristic glow. Gray presentation background also achromatic. Single icon only, no text, labels, badges or watermark."
+}

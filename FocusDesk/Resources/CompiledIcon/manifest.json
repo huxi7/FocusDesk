@@ -1,0 +1,16 @@
+{
+  "sources": {
+    "Assets/Dot.svg": "7e174cb099be1fd5c76277ea715a91d1cbc71269c0077169d28356596ff16f66",
+    "Assets/Ring.svg": "49ffe15ee3285861705c64f863794c161a799e8f74db8e38ba2877c7c2304cef",
+    "icon.json": "e0e2a8b67b0e046c5230f9872ea43564bc20cfca538ff3e3fde4bacb98b6c917"
+  },
+  "outputs": {
+    "Assets.car": "7fe5e25e7d885a91459d102e41d6bab46328cc78cbda6128750ada28fbb78749",
+    "FocusDesk.icns": "d9cba0d9cfc27973fef8d2020720d787d88fc4fce37ec434fc1a7d6d92e9d9eb",
+    "icon-info.plist": "05f85a901f2e02876645503c59d05f0ee1a835d230f565fb2eb8348efeaceeaf"
+  },
+  "xcode": "Xcode 26.6\nBuild version 17F113",
+  "repository": "huxi7/focusdesk-icon-build",
+  "run_id": "42239086520",
+  "commit": "294a78418aee84630565e58ca73233144a6b6f2b"
+}
