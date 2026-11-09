@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖工作台导航、窗口工具栏密度、时间轴、详情与计时控制器。
+ * [INPUT]: 依赖工作台导航、窗口工具栏密度、时间轴、详情、计时控制器与 DayBoundary 的补记默认时段。
  *          ViewState 复用系统 State，避开 SDK 27 同名宏。
  * [OUTPUT]: 提供概览与按日时间轴；组合全部编辑弹层的导航锁。
  * [POS]: 嵌入 WorkbenchView；备注与记录草稿共用页面导航保护。
@@ -57,7 +57,7 @@ struct HistoryView: View {
             if navigation.page == .records {
                 ToolbarItem(id: "history.add", placement: .automatic) {
                     Button("补记专注", systemImage: "plus") {
-                        editorTarget = .manual(on: navigation.selectedDate, now: controller.now, timeZone: timeZone)
+                        editorTarget = .manual(on: navigation.selectedDate, now: controller.now, boundary: DayBoundary(controller.snapshot))
                     }
                     .labelStyle(.iconOnly).help("补记专注")
                     .disabled(controller.isRecovering || isPresenting).keyboardShortcut("n", modifiers: .command)

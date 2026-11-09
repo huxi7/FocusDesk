@@ -9,7 +9,7 @@ previews/: 保存由真实原生视图渲染的隔离示例截图。
 icon-exploration/: 保存四款生图、推荐款矢量图层与 Icon Composer 装配说明。
 preview-render.log: 保存原生离屏渲染验收结果。
 demo-seed.log: 记录显式 Dev 数据填充与重开验证结果。
-core-tests.log: 保存业务、SQLite V2 迁移、计划及开发隔离测试结果。
+core-tests.log: 保存业务、SQLite V3 迁移、日界、备份轮换与登录项测试结果及基准。
 VERIFICATION.md: 记录版本管理、构建、原生运行及未验证边界。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

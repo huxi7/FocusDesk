@@ -1,56 +1,10 @@
 /**
- * [INPUT]: 依赖公历日期、分类标识和片段统计。
+ * [INPUT]: 依赖 DayBoundary 的 CalendarDay、分类标识和片段统计。
  * [OUTPUT]: 提供日期倒计时、每日目标及其纯计算规则。
- * [POS]: 计划独立于计时状态；日期进度只表示时间流逝。
+ * [POS]: 计划独立于计时状态；日期进度只表示时间流逝。倒计时的“今天”由调用方按统计日传入。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
-
-struct CalendarDay: Codable, Equatable, Comparable, Sendable {
-    var year: Int
-    var month: Int
-    var day: Int
-
-    init(_ date: Date, timeZone: TimeZone) {
-        let parts = TimeMath.calendar(timeZone: timeZone).dateComponents([.year, .month, .day], from: date)
-        year = parts.year ?? 2001
-        month = parts.month ?? 1
-        day = parts.day ?? 1
-    }
-
-    init(year: Int, month: Int, day: Int) {
-        self.year = year
-        self.month = month
-        self.day = day
-    }
-
-    var storageValue: String { String(format: "%04d-%02d-%02d", year, month, day) }
-
-    init(storageValue: String) throws {
-        let parts = storageValue.split(separator: "-").compactMap { Int($0) }
-        guard parts.count == 3 else { throw FocusDeskError.invalid("日期格式无效。") }
-        self.init(year: parts[0], month: parts[1], day: parts[2])
-        guard isValid else { throw FocusDeskError.invalid("日期不存在。") }
-    }
-
-    func date(in timeZone: TimeZone) -> Date {
-        TimeMath.calendar(timeZone: timeZone).date(from: DateComponents(year: year, month: month, day: day))
-            ?? Date(timeIntervalSinceReferenceDate: 0)
-    }
-
-    var isValid: Bool {
-        guard (1...9999).contains(year), (1...12).contains(month), (1...31).contains(day) else { return false }
-        let zone = TimeZone(secondsFromGMT: 0)!
-        return CalendarDay(date(in: zone), timeZone: zone) == self
-    }
-
-    static func < (lhs: Self, rhs: Self) -> Bool { lhs.storageValue < rhs.storageValue }
-
-    func days(until other: CalendarDay) -> Int {
-        let zone = TimeZone(secondsFromGMT: 0)!
-        return TimeMath.calendar(timeZone: zone).dateComponents([.day], from: date(in: zone), to: other.date(in: zone)).day ?? 0
-    }
-}
 
 struct CountdownRecord: Identifiable, Codable, Equatable, Sendable {
     var id = UUID()

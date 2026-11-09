@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖 Foundation 与 FocusPlan 的计划值类型。
- * [OUTPUT]: 提供 V2 工作区快照；兼容读取 V1 备份。
- * [POS]: Domain 的数据契约；存储模型不得越过此边界。
+ * [INPUT]: 依赖 Foundation、FocusPlan 的计划值类型与 DayBoundary 的日界默认值。
+ * [OUTPUT]: 提供 V3 工作区快照；兼容读取 V1、V2 备份，缺失的日界取 04:00。
+ * [POS]: Domain 的数据契约；存储模型不得越过此边界。统计时区与日界共同决定统计日。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -53,10 +53,12 @@ struct RecoveryRecord: Codable, Equatable, Sendable {
 }
 
 struct WorkspaceSnapshot: Codable, Equatable, Sendable {
-    static let currentVersion = 2
+    static let currentVersion = 3
     var schemaVersion: Int = Self.currentVersion
     var exportedAt: Date
     var timeZoneIdentifier: String
+    /// 日界小时 H：统计日从 H:00 开始。
+    var dayStartHour: Int = DayBoundary.defaultStartHour
     var categories: [CategoryRecord] = []
     var sessions: [SessionRecord] = []
     var recovery: RecoveryRecord?
@@ -98,7 +100,7 @@ struct DailySummary {
 
 extension WorkspaceSnapshot {
     private enum CodingKeys: String, CodingKey {
-        case schemaVersion, exportedAt, timeZoneIdentifier, categories, sessions, recovery, dailyGoal, countdowns
+        case schemaVersion, exportedAt, timeZoneIdentifier, dayStartHour, categories, sessions, recovery, dailyGoal, countdowns
     }
 
     init(from decoder: Decoder) throws {
@@ -110,6 +112,7 @@ extension WorkspaceSnapshot {
         schemaVersion = Self.currentVersion
         exportedAt = try values.decode(Date.self, forKey: .exportedAt)
         timeZoneIdentifier = try values.decode(String.self, forKey: .timeZoneIdentifier)
+        dayStartHour = version < 3 ? DayBoundary.defaultStartHour : try values.decode(Int.self, forKey: .dayStartHour)
         categories = try values.decode([CategoryRecord].self, forKey: .categories)
         sessions = try values.decode([SessionRecord].self, forKey: .sessions)
         recovery = try values.decodeIfPresent(RecoveryRecord.self, forKey: .recovery)

@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 AppIdentity、工作区提交入口与当前公历日期。
+ * [INPUT]: 依赖 AppIdentity、工作区提交入口与当前统计日。
  * [OUTPUT]: 显式写入空 Dev 库的模拟记录、目标与倒计时。
  * [POS]: 一次性开发工具；拒绝覆盖已有数据和运行中的 Dev。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -66,7 +66,8 @@ struct SeedDevelopmentData {
 
     private static func makeSample(now: Date, timeZone: TimeZone) -> WorkspaceSnapshot {
         let calendar = TimeMath.calendar(timeZone: timeZone)
-        let today = calendar.startOfDay(for: now)
+        // 示例按统计日排布：today 为当前统计日的日界时刻，各日 09:00 等钟点落在同一统计日内。
+        let today = DayBoundary(timeZone: timeZone, startHour: DayBoundary.defaultStartHour).start(containing: now)
         let created = calendar.date(byAdding: .day, value: -14, to: today)!
         let math = CategoryRecord(name: "数学", createdAt: created, updatedAt: created)
         let english = CategoryRecord(name: "英语", createdAt: created, updatedAt: created)

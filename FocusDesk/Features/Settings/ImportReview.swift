@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 EditorSheet、已校验快照、BackupService 保护入口与控制器替换动作。
+ * [INPUT]: 依赖 EditorSheet、已校验快照、BackupService 保护入口、DayBoundary 与控制器替换动作。
  *          ViewState 复用系统 State，避开 SDK 27 同名宏。
  * [OUTPUT]: 提供 PreparedImport 与共享卡片、固定动作的替换确认界面。
  * [POS]: 防止预览期间新增数据落在保护范围外；变化后重新请求确认。
@@ -84,8 +84,9 @@ struct ImportReview: View {
             return session.segments.flatMap { [$0.startedAt, $0.endedAt ?? snapshot.exportedAt] }
         }
         guard let first = dates.min(), let last = dates.max() else { return "没有工作记录" }
-        let timeZone = FocusPresentation.timeZone(for: snapshot)
-        return "\(FocusPresentation.date(first, timeZone: timeZone)) — \(FocusPresentation.date(last, timeZone: timeZone))"
+        // 日期范围按备份自身的统计日显示，日界前的片段归入前一日。
+        let boundary = DayBoundary(snapshot)
+        return "\(FocusPresentation.date(boundary.start(containing: first), timeZone: boundary.timeZone)) — \(FocusPresentation.date(boundary.start(containing: last), timeZone: boundary.timeZone))"
     }
 
     private func replace() {

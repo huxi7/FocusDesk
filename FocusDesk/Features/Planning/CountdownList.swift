@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 FocusDesign、计划快照、最新记录动作与统一导航。
+ * [INPUT]: 依赖 FocusDesign、计划快照、DayBoundary 的统计日、最新记录动作与统一导航。
  * [OUTPUT]: 提供整行编辑、明确的浮窗显示标记、归档恢复与撤销反馈。
  * [POS]: 列表只以 ID 记住归档反馈；恢复不写回旧记录或旧快照；标题行切换活动与归档，列表首尾只取卡片内边距。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -133,7 +133,7 @@ struct CountdownList: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .trailing, spacing: FocusDesign.Space.tight) {
-                Text(record.remainingLabel(on: CalendarDay(now, timeZone: zone)))
+                Text(record.remainingLabel(on: DayBoundary(controller.snapshot).day(containing: now)))
                     .font(.body.weight(.medium)).monospacedDigit()
                 if record.isPinned && !record.isArchived {
                     Label("浮窗显示", systemImage: "pin.fill")

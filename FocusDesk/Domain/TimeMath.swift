@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖值类型记录、日期和显式统计时区。
- * [OUTPUT]: 提供片段交集、日分类汇总及统一时长格式。
- * [POS]: 纯计算层；日边界只求一次，片段贡献供筛选与分类累计共用。
+ * [INPUT]: 依赖值类型记录、日期和 DayBoundary 的统计日区间。
+ * [OUTPUT]: 提供统计时区公历、片段交集、统计日分类汇总及统一时长格式。
+ * [POS]: 纯计算层；统计日区间只求一次，片段贡献供筛选与分类累计共用。calendar 只做钟点计算。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -17,9 +17,8 @@ enum TimeMath {
         session.segments.reduce(0) { $0 + max(0, ($1.endedAt ?? now).timeIntervalSince($1.startedAt)) }
     }
 
-    static func contribution(of session: SessionRecord, on date: Date, timeZone: TimeZone, now: Date) -> TimeInterval {
-        guard let day = calendar(timeZone: timeZone).dateInterval(of: .day, for: date) else { return 0 }
-        return contribution(of: session, in: day, now: now)
+    static func contribution(of session: SessionRecord, on date: Date, boundary: DayBoundary, now: Date) -> TimeInterval {
+        contribution(of: session, in: boundary.interval(containing: date), now: now)
     }
 
     private static func contribution(of session: SessionRecord, in day: DateInterval, now: Date) -> TimeInterval {
@@ -31,11 +30,7 @@ enum TimeMath {
     }
 
     static func summary(snapshot: WorkspaceSnapshot, on date: Date, now: Date) -> DailySummary {
-        let zone = TimeZone(identifier: snapshot.timeZoneIdentifier) ?? .current
-        let calendar = calendar(timeZone: zone)
-        guard let day = calendar.dateInterval(of: .day, for: date) else {
-            return DailySummary(total: 0, categories: [], sessions: [])
-        }
+        let day = DayBoundary(snapshot).interval(containing: date)
         let rows = snapshot.sessions.compactMap { session -> (session: SessionRecord, seconds: TimeInterval, start: Date)? in
             let seconds = contribution(of: session, in: day, now: now)
             guard seconds > 0 || (session.segments.isEmpty && session.createdAt >= day.start && session.createdAt < day.end) else {

@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖公历日期、共享编辑控件与计划控制器快照。
+ * [INPUT]: 依赖公历日期、DayBoundary 的今天、共享编辑控件与计划控制器快照。
  * [OUTPUT]: 提供名称、目标日期、整行展开的起算日期、浮窗显示与独立归档动作。
  * [POS]: 工作台弹层保留草稿；独立归档只提交最新记录的状态。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -48,6 +48,7 @@ struct CountdownEditor: View {
     }
     private var isArchived: Bool { baseline?.isArchived ?? original.isArchived }
     private var draft: CountdownRecord {
+        // 日期控件给出所选公历日期，按日期换算，不按时刻归属统计日。
         CountdownRecord(id: original.id, title: title, startDay: CalendarDay(start, timeZone: zone),
                         targetDay: CalendarDay(target, timeZone: zone),
                         isPinned: !isArchived && pinned, isArchived: isArchived)
@@ -76,7 +77,7 @@ struct CountdownEditor: View {
                         EditorRow("目标日期") {
                             EditorDatePicker(title: "目标日期", date: $target, identifier: "countdown.targetDate")
                         }
-                        Text(draft.remainingLabel(on: CalendarDay(controller.now, timeZone: zone)))
+                        Text(draft.remainingLabel(on: DayBoundary(controller.snapshot).day(containing: controller.now)))
                             .font(.caption).foregroundStyle(.secondary).monospacedDigit()
                     }
                     DisclosureGroup("起算日期", isExpanded: $showingStartDate) {

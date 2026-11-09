@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖内存 SQLite、业务控制器与固定时钟。
+ * [INPUT]: 依赖内存 SQLite、业务控制器、固定时钟与 DayBoundary 的统计日。
  * [OUTPUT]: 提供可重置的界面示例工作区与内容场景。
  * [POS]: 开发预览的数据边界；不读取应用目录，不装配备份和生命周期桥。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -37,7 +37,8 @@ final class PreviewWorkspace: Identifiable {
         let zone = TimeZone(identifier: "Asia/Shanghai") ?? .current
         var snapshot = WorkspaceSnapshot.empty(now: now, timeZone: zone)
         guard scenario != .empty else { return snapshot }
-        let calendar = TimeMath.calendar(timeZone: zone)
+        let boundary = DayBoundary(snapshot)
+        let today = boundary.day(containing: now)
         let math = CategoryRecord(name: "数学", createdAt: now, updatedAt: now)
         let english = CategoryRecord(name: "英语", createdAt: now, updatedAt: now)
         snapshot.categories = [math, english, CategoryRecord(name: "开发", createdAt: now, updatedAt: now)]
@@ -46,11 +47,11 @@ final class PreviewWorkspace: Identifiable {
             snapshot.categories += (1...12).map { CategoryRecord(name: "专题分类 \($0)", createdAt: now, updatedAt: now) }
         }
         for offset in (0...6).reversed() {
-            guard let day = calendar.date(byAdding: .day, value: -offset, to: calendar.startOfDay(for: now)) else { continue }
-            let morning = day.addingTimeInterval(9 * 3600)
+            let dayStart = boundary.start(of: today.adding(days: -offset))
+            guard let morning = boundary.calendar.date(bySettingHour: 9, minute: 0, second: 0, of: dayStart),
+                  let afternoon = boundary.calendar.date(bySettingHour: 14, minute: 0, second: 0, of: dayStart) else { continue }
             snapshot.sessions.append(session(title: scenario == .longContent ? "高等数学 · 极限与连续，整理课堂笔记并完成本周习题" : "高等数学 · 极限与连续",
                                              categoryID: math.id, start: morning, end: morning.addingTimeInterval(5400)))
-            let afternoon = day.addingTimeInterval(14 * 3600)
             snapshot.sessions.append(session(title: "英语 · 单词与阅读", categoryID: english.id,
                                              start: afternoon, end: afternoon.addingTimeInterval(2700)))
         }

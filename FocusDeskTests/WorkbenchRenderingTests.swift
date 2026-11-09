@@ -115,13 +115,13 @@ struct WorkbenchRenderingTests {
         }.padding(16)
         try await render(toolbarControls, size: NSSize(width: 588, height: 66), scheme: .light,
                          at: output.appendingPathComponent("toolbar-controls.png"))
-        let zone = TimeZone(identifier: "Asia/Shanghai")!
+        let boundary = DayBoundary(snapshot)
         try await render(HStack {
-            ReviewDateButton(date: now.addingTimeInterval(-86400), now: now, timeZone: zone, select: { _ in })
-            ReviewDayControls(date: now.addingTimeInterval(-86400), now: now, timeZone: zone, select: { _ in })
+            ReviewDateButton(date: now.addingTimeInterval(-86400), now: now, boundary: boundary, select: { _ in })
+            ReviewDayControls(date: now.addingTimeInterval(-86400), now: now, boundary: boundary, select: { _ in })
         }, size: NSSize(width: 300, height: 55), scheme: .light,
                          at: output.appendingPathComponent("date-navigation.png"))
-        try await render(ReviewCalendar(date: now, now: now, timeZone: zone, select: { _ in }),
+        try await render(ReviewCalendar(date: now, now: now, boundary: boundary, select: { _ in }),
                          size: NSSize(width: 300, height: 300), scheme: .light, at: output.appendingPathComponent("calendar.png"))
         navigation.showSettings()
         try await render(workbench(controller), size: NSSize(width: 980, height: 780), scheme: .light,
@@ -207,6 +207,7 @@ struct WorkbenchRenderingTests {
         let controller = try SessionController(store: MemorySessionStore(snapshot: snapshot), clock: TestClock(now: now))
         let plan = FocusPlanController(workspace: controller.workspace, now: { controller.now })
         let zone = TimeZone(identifier: "Asia/Shanghai")!
+        let boundary = DayBoundary(snapshot)
         func capture<Content: View>(_ content: Content, name: String, width: CGFloat, scheme: ColorScheme) async throws {
             try await render(content, size: NSSize(width: width, height: 540), scheme: scheme,
                              at: output.appendingPathComponent("\(name).png"), contentSized: true)
@@ -217,7 +218,7 @@ struct WorkbenchRenderingTests {
                               name: "sheet-countdown-\(suffix)", width: FocusDesign.editorWidth, scheme: scheme)
             try await capture(DailyGoalEditor(controller: controller, plan: plan),
                               name: "sheet-goal-\(suffix)", width: FocusDesign.editorWidth, scheme: scheme)
-            try await capture(SessionEditor(controller: controller, target: .manual(on: now, now: now, timeZone: zone)),
+            try await capture(SessionEditor(controller: controller, target: .manual(on: now, now: now, boundary: boundary)),
                               name: "sheet-manual-\(suffix)", width: FocusDesign.recordEditorWidth, scheme: scheme)
             try await capture(SessionEditor(controller: controller, target: SessionEditorTarget(session: snapshot.sessions.last!)),
                               name: "sheet-session-\(suffix)", width: FocusDesign.recordEditorWidth, scheme: scheme)

@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖记录标识、日期和 Observation。
+ * [INPUT]: 依赖记录标识、DayBoundary 的统计日和 Observation。
  * [OUTPUT]: 提供唯一工作台的页面定位、开发预览权限与编辑拦截反馈。
  * [POS]: 编辑期间锁定页面；浮窗只唤起现有草稿，导航不提交业务快照。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -49,10 +49,8 @@ final class WorkbenchNavigation {
     var isPresentingEditor: Bool { isPagePresenting || planEditor != nil }
 
     func addCountdown(in snapshot: WorkspaceSnapshot, now: Date) {
-        let zone = TimeZone(identifier: snapshot.timeZoneIdentifier) ?? .current
-        let target = TimeMath.calendar(timeZone: zone).date(byAdding: .day, value: 30, to: now) ?? now
-        let draft = CountdownRecord(title: "", startDay: CalendarDay(now, timeZone: zone),
-            targetDay: CalendarDay(target, timeZone: zone),
+        let today = DayBoundary(snapshot).day(containing: now)
+        let draft = CountdownRecord(title: "", startDay: today, targetDay: today.adding(days: 30),
             isPinned: snapshot.countdowns.filter { $0.isPinned && !$0.isArchived }.count < 2)
         showCountdownEditor(draft)
     }

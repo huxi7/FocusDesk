@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 FocusDesign、七日汇总、片段洞察、Swift Charts 与回顾导航。
+ * [INPUT]: 依赖 FocusDesign、七日汇总、片段洞察、DayBoundary、Swift Charts 与回顾导航。
  * [OUTPUT]: 累计与日均并列，日投入与节奏各占整行；七个固定图表槽位显示所选日期。
  * [POS]: 区块按可见区域创建；分配区独立响应宽度，日期和事项点击进入记录页。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -19,7 +19,8 @@ struct ReviewOverview: View {
     private func content(now: Date) -> some View {
         let summary = ReviewSummary(snapshot: controller.snapshot, period: navigation.period, filter: navigation.filter, now: now)
         let insights = ReviewInsights(snapshot: controller.snapshot, summary: summary, filter: navigation.filter, now: now)
-        let zone = FocusPresentation.timeZone(for: controller.snapshot)
+        let boundary = DayBoundary(controller.snapshot)
+        let zone = boundary.timeZone
         let elapsedDays = summary.days.filter { !$0.isFuture }.count
         let dailyAverage = summary.total / Double(max(1, elapsedDays))
         let activeDays = summary.days.filter { $0.total > 0 }.count
@@ -37,11 +38,11 @@ struct ReviewOverview: View {
                         .frame(maxWidth: .infinity)
                 } else {
                     GroupBox {
-                        DailyReviewChart(days: summary.days, zone: zone, now: now) {
+                        DailyReviewChart(days: summary.days, boundary: boundary, now: now) {
                             navigation.showDay($0)
                         }.frame(height: 210)
                     } label: { Text("每日投入").font(.headline) }
-                    ReviewRhythm(summary: summary, insights: insights, zone: zone) { navigation.showDay($0) }
+                    ReviewRhythm(summary: summary, insights: insights, boundary: boundary) { navigation.showDay($0) }
                     ReviewDistribution(summary: summary, insights: insights, snapshot: controller.snapshot,
                                        select: { sessionID, date in
                         navigation.showDay(date, sessionID: sessionID)
@@ -103,7 +104,7 @@ struct ReviewOverview: View {
 
 private struct DailyReviewChart: View {
     let days: [ReviewDay]
-    let zone: TimeZone
+    let boundary: DayBoundary
     let now: Date
     let select: (Date) -> Void
     @ViewState private var hoveredDate: Date?
@@ -115,7 +116,8 @@ private struct DailyReviewChart: View {
         return largestHours > 2 ? 1 : 0.5
     }
     private var ceiling: Double { ceil(largestHours / tickHours) * tickHours }
-    private var calendar: Calendar { TimeMath.calendar(timeZone: zone) }
+    private var zone: TimeZone { boundary.timeZone }
+    private func isToday(_ day: ReviewDay) -> Bool { boundary.day(containing: day.date) == boundary.day(containing: now) }
 
     var body: some View {
         let columns = Array(days.enumerated())
@@ -146,8 +148,8 @@ private struct DailyReviewChart: View {
                     if let index = value.as(String.self).flatMap(Int.init), days.indices.contains(index) {
                         let day = days[index]
                         VStack(spacing: FocusDesign.Space.tight) {
-                            Text(calendar.isDate(day.date, inSameDayAs: now) ? "今天" : FocusPresentation.dayLabel(day.date, timeZone: zone, format: "EEE"))
-                                .fontWeight(calendar.isDate(day.date, inSameDayAs: now) ? .semibold : .regular)
+                            Text(isToday(day) ? "今天" : FocusPresentation.dayLabel(day.date, timeZone: zone, format: "EEE"))
+                                .fontWeight(isToday(day) ? .semibold : .regular)
                             Text(FocusPresentation.dayLabel(day.date, timeZone: zone, format: "M/d"))
                                 .font(.caption2)
                         }
@@ -192,7 +194,7 @@ private struct DailyReviewChart: View {
         }
     }
 
-    private func key(_ day: ReviewDay) -> String { CalendarDay(day.date, timeZone: zone).storageValue }
+    private func key(_ day: ReviewDay) -> String { boundary.day(containing: day.date).storageValue }
 
     private func durationLabel(_ day: ReviewDay) -> String {
         day.total > 0 ? FocusPresentation.shortDuration(day.total) : (day.isFuture ? "未到" : "未记录")

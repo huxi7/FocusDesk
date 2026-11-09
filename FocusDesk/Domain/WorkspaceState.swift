@@ -1,12 +1,18 @@
 /**
  * [INPUT]: 依赖 SessionStore、SnapshotValidator 和备份协议。
- * [OUTPUT]: 提供唯一可观察快照、事务提交和操作错误。
- * [POS]: 计时与计划共享保存边界；提交成功才发布状态。
+ * [OUTPUT]: 提供唯一可观察快照、事务提交、提交用途和操作错误。
+ * [POS]: 计时与计划共享保存边界；提交成功才发布状态，检查点提交不刷新备份。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
 import Observation
 import OSLog
+
+/// 提交用途由调用方声明。检查点只为意外退出保存确认时刻，不刷新备份。
+enum CommitKind: Sendable {
+    case change
+    case checkpoint
+}
 
 @Observable @MainActor
 final class WorkspaceState {
@@ -21,7 +27,7 @@ final class WorkspaceState {
         snapshot = try store.load()
     }
 
-    func commit(_ candidate: WorkspaceSnapshot, at date: Date) throws {
+    func commit(_ candidate: WorkspaceSnapshot, at date: Date, kind: CommitKind = .change) throws {
         var next = candidate
         next.exportedAt = date
         let evidence = max(SnapshotValidator.evidenceDate(snapshot, now: date), snapshot.recovery?.lastConfirmedAt ?? date)
@@ -30,10 +36,9 @@ final class WorkspaceState {
         catch let error as FocusDeskError { throw error }
         catch { throw FocusDeskError.persistence(error.localizedDescription) }
         snapshot = next
-        if let backupService {
-            do { _ = try backupService.backup(next, now: date, force: false) }
-            catch { logger.error("本机备份失败，业务保存已完成。") }
-        }
+        guard kind == .change, let backupService else { return }
+        do { _ = try backupService.backup(next, now: date, force: false) }
+        catch { logger.error("本机备份失败，业务保存已完成。") }
     }
 
     func update(at date: Date, _ change: (inout WorkspaceSnapshot) throws -> Void) throws {

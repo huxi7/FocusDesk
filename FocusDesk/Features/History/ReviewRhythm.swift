@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖逐日片段、小时投入峰值、工作区时区与 SwiftUI Layout。
+ * [INPUT]: 依赖逐日片段、小时投入峰值、DayBoundary 与 SwiftUI Layout。
  * [OUTPUT]: 提供带时刻刻度的七日时间带、片段摘要与投入最多的时段。
- * [POS]: 固定七个日期槽位；布局只定位现有子视图，日期和文字在布局外生成。
+ * [POS]: 固定七个日期槽位；每条时间带从日界到次日日界，刻度标真实钟点。布局只定位现有子视图，日期和文字在布局外生成。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -9,8 +9,10 @@ import SwiftUI
 struct ReviewRhythm: View {
     let summary: ReviewSummary
     let insights: ReviewInsights
-    let zone: TimeZone
+    let boundary: DayBoundary
     let select: (Date) -> Void
+
+    private var zone: TimeZone { boundary.timeZone }
 
     var body: some View {
         GroupBox {
@@ -20,7 +22,7 @@ struct ReviewRhythm: View {
                     Text("平均 \(duration(insights.averageSegment))")
                     Spacer(minLength: 0)
                 }.font(.caption).foregroundStyle(.secondary)
-                    .help("片段按所选时段裁切；跨午夜的同一个片段只计一次。最长片段 \(duration(insights.longestSegment))。")
+                    .help("片段按所选时段裁切；跨日界的同一个片段只计一次。最长片段 \(duration(insights.longestSegment))。")
                 if let hour = insights.peakHour {
                     HStack(alignment: .firstTextBaseline, spacing: FocusDesign.Space.control) {
                         Text("投入最多的时段").font(.caption).foregroundStyle(.secondary)
@@ -46,14 +48,9 @@ struct ReviewRhythm: View {
     }
 
     private func dayRow(_ day: ReviewDay, showScale: Bool) -> some View {
-        let calendar = TimeMath.calendar(timeZone: zone)
-        let interval = calendar.dateInterval(of: .day, for: day.date)!
+        let interval = boundary.interval(containing: day.date)
         let spans = insights.spans.filter { $0.id.day == day.date }
-        let ticks = [0, 6, 12, 18, 24].map { hour in
-            let date = hour == 24 ? interval.end : calendar.date(bySettingHour: hour, minute: 0, second: 0, of: day.date) ?? interval.start
-            return (hour: hour, position: date.timeIntervalSince(interval.start) / interval.duration,
-                    label: String(format: "%02d", hour))
-        }
+        let ticks = Self.ticks(in: interval, boundary: boundary)
         let bands = spans.map { span in
             (span: span, help: "\(span.title) · \(time(span.start)) — \(time(span.end)) · \(TimeMath.formatDuration(span.end.timeIntervalSince(span.start)))")
         }
@@ -93,11 +90,29 @@ struct ReviewRhythm: View {
         .buttonStyle(.plain).disabled(day.isFuture)
         .accessibilityLabel("\(FocusPresentation.dayLabel(day.date, timeZone: zone))，\(spans.count) 段，\(TimeMath.formatDuration(day.total))")
         .accessibilityHint("查看当天记录")
-        .accessibilityIdentifier("review.rhythm.\(CalendarDay(day.date, timeZone: zone).storageValue)")
+        .accessibilityIdentifier("review.rhythm.\(boundary.day(containing: day.date).storageValue)")
     }
 
     private func time(_ date: Date) -> String {
         FocusPresentation.dayLabel(date, timeZone: zone, format: "M/d HH:mm")
+    }
+
+    /// 每隔 6 小时一条刻度，从日界到次日日界；按真实钟点定位，夏令时日的间距随实际时长变化。
+    /// 标签取真实钟点；只有午夜日界的末端标 24。
+    static func ticks(in interval: DateInterval, boundary: DayBoundary) -> [(hour: Int, position: Double, label: String)] {
+        let day = boundary.day(containing: interval.start)
+        return [0, 6, 12, 18, 24].map { offset in
+            let clock = boundary.startHour + offset
+            let date: Date
+            switch offset {
+            case 0: date = interval.start
+            case 24: date = interval.end
+            // 超过 24 点的刻度落在次日公历日期。
+            default: date = boundary.instant(hour: clock % 24, on: clock < 24 ? day : day.adding(days: 1))
+            }
+            return (hour: offset, position: date.timeIntervalSince(interval.start) / interval.duration,
+                    label: String(format: "%02d", offset == 24 && boundary.startHour == 0 ? 24 : clock % 24))
+        }
     }
 }
 

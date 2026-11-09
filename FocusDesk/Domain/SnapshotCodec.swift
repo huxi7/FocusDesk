@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 JSON 编解码、快照不变量和导出时刻。
  * [OUTPUT]: 提供带版本快照及运行状态的只读冻结副本。
- * [POS]: 备份边界；真实计时不会因导出而结束。
+ * [POS]: 备份边界；真实计时不会因导出而结束。只有冻结运行记录时才重验结果。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -29,22 +29,26 @@ enum SnapshotCodec {
     }
 
     static func frozen(_ snapshot: WorkspaceSnapshot, at date: Date) throws -> WorkspaceSnapshot {
-        try SnapshotValidator.validate(snapshot, now: SnapshotValidator.evidenceDate(snapshot, now: date))
+        let evidence = SnapshotValidator.evidenceDate(snapshot, now: date)
+        try SnapshotValidator.validate(snapshot, now: evidence)
         var result = snapshot
-        if let index = result.sessions.firstIndex(where: { $0.status == .running }) {
-            guard let segmentIndex = result.sessions[index].segments.firstIndex(where: { $0.endedAt == nil }) else {
-                throw FocusDeskError.invalid("运行记录缺少片段。")
-            }
-            let start = result.sessions[index].segments[segmentIndex].startedAt
-            guard date >= start else { throw FocusDeskError.invalid("快照时间早于片段开始。") }
-            if date == start { result.sessions[index].segments.remove(at: segmentIndex) }
-            else { result.sessions[index].segments[segmentIndex].endedAt = date }
-            result.sessions[index].status = .paused
-            result.sessions[index].updatedAt = date
-            result.recovery = RecoveryRecord(sessionID: result.sessions[index].id, segmentID: nil, lastConfirmedAt: date, cleanExit: true)
-        }
         result.exportedAt = date
-        try SnapshotValidator.validate(result, now: max(date, SnapshotValidator.evidenceDate(snapshot, now: date)))
+        guard let index = result.sessions.firstIndex(where: { $0.status == .running }) else {
+            // 无运行记录时只改导出时刻；校验只读取该时刻是否有限，不必整份重验。
+            guard date.timeIntervalSince1970.isFinite else { throw FocusDeskError.invalid("备份日期无效。") }
+            return result
+        }
+        guard let segmentIndex = result.sessions[index].segments.firstIndex(where: { $0.endedAt == nil }) else {
+            throw FocusDeskError.invalid("运行记录缺少片段。")
+        }
+        let start = result.sessions[index].segments[segmentIndex].startedAt
+        guard date >= start else { throw FocusDeskError.invalid("快照时间早于片段开始。") }
+        if date == start { result.sessions[index].segments.remove(at: segmentIndex) }
+        else { result.sessions[index].segments[segmentIndex].endedAt = date }
+        result.sessions[index].status = .paused
+        result.sessions[index].updatedAt = date
+        result.recovery = RecoveryRecord(sessionID: result.sessions[index].id, segmentID: nil, lastConfirmedAt: date, cleanExit: true)
+        try SnapshotValidator.validate(result, now: evidence)
         return result
     }
 }

@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖分类汇总、聚合事项、片段成员关系与日期定位回调。
+ * [INPUT]: 依赖分类汇总、聚合事项、片段成员关系、DayBoundary 与日期定位回调。
  * [OUTPUT]: 提供分类占比与事项展开明细；首尾不叠加卡片边距。
  * [POS]: 局部观察宽度，避免重算概览统计；汇总行展开来源，日期进入原记录。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -121,7 +121,7 @@ struct ReviewDistribution: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityHint("查看这条记录当天的片段与备注")
-                .accessibilityIdentifier("review.taskRecord.\(entry.key.sessionID.uuidString).\(CalendarDay(entry.key.day, timeZone: zone).storageValue)")
+                .accessibilityIdentifier("review.taskRecord.\(entry.key.sessionID.uuidString).\(DayBoundary(snapshot).day(containing: entry.key.day).storageValue)")
             }
         }
         .padding(.leading, FocusDesign.Space.group)

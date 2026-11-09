@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖控制器状态、统计时区与 Observation。
- * [OUTPUT]: 提供菜单栏标签的独立显示时刻。
+ * [INPUT]: 依赖控制器状态、DayBoundary 的统计日区间与 Observation。
+ * [OUTPUT]: 提供菜单栏标签的独立显示时刻；空闲时只等下一个日界。
  * [POS]: 将刷新任务移出 MenuBarExtra 标签，防止布局重入。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -34,9 +34,8 @@ final class MenuBarTicker {
                 if controller.currentSession?.status == .running {
                     delay = 1
                 } else {
-                    let zone = TimeZone(identifier: controller.snapshot.timeZoneIdentifier) ?? .current
-                    let boundary = TimeMath.calendar(timeZone: zone).dateInterval(of: .day, for: controller.now)?.end
-                    delay = max(1, (boundary?.timeIntervalSince(controller.now) ?? 60) + 0.1)
+                    let boundary = DayBoundary(controller.snapshot).interval(containing: controller.now).end
+                    delay = max(1, boundary.timeIntervalSince(controller.now) + 0.1)
                 }
                 try? await Task.sleep(for: .seconds(delay))
                 guard !Task.isCancelled else { return }

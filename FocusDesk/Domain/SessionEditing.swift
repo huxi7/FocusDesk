@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖控制器保存边界、用户草稿和快照校验。
- * [OUTPUT]: 提供补记、时间修正、备注基线校验、分类和替换恢复。
- * [POS]: 备注按字段比较后串行提交；旧调用省略基线仍可保存。
+ * [INPUT]: 依赖控制器保存边界、用户草稿、快照校验与 DayBoundary 的日界范围。
+ * [OUTPUT]: 提供补记、时间修正、备注基线校验、分类、日界和替换恢复。
+ * [POS]: 备注按字段比较后串行提交；旧调用省略基线仍可保存。日界只改派生统计，不改写记录。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -83,6 +83,15 @@ extension SessionController {
         guard let index = next.categories.firstIndex(where: { $0.id == id }) else { return }
         next.categories[index].isArchived.toggle()
         next.categories[index].updatedAt = reading.wall
+        try commit(next, at: reading)
+    }
+
+    func saveDayStartHour(_ hour: Int) throws {
+        guard DayBoundary.startHours.contains(hour) else { throw FocusDeskError.invalid("一天开始时间应在 00:00 到 06:00 之间。") }
+        guard hour != snapshot.dayStartHour else { return }
+        let reading = try checkedReading()
+        var next = snapshot
+        next.dayStartHour = hour
         try commit(next, at: reading)
     }
 

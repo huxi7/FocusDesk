@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖片段交集、显式时区与固定日期。
+ * [INPUT]: 依赖片段交集、显式时区、午夜日界（H = 0）与固定日期。
  * [OUTPUT]: 验证跨午夜、夏令时、秒精度、空记录日边界与分类汇总。
- * [POS]: 纯时间验收；日边界由 Calendar 决定。
+ * [POS]: 纯时间验收；锁定 H = 0 与旧午夜行为一致。非零日界由 DayBoundaryTests 覆盖。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -17,8 +17,8 @@ struct TimeMathTests {
         let end = testDate("2026-10-28T16:20:00Z")
         let session = endedSession(start: start, end: end)
         #expect(TimeMath.duration(of: session, at: end) == 40 * 60)
-        #expect(TimeMath.contribution(of: session, on: start, timeZone: zone, now: end) == 20 * 60)
-        #expect(TimeMath.contribution(of: session, on: end, timeZone: zone, now: end) == 20 * 60)
+        #expect(TimeMath.contribution(of: session, on: start, boundary: DayBoundary(timeZone: zone, startHour: 0), now: end) == 20 * 60)
+        #expect(TimeMath.contribution(of: session, on: end, boundary: DayBoundary(timeZone: zone, startHour: 0), now: end) == 20 * 60)
         #expect(session.segments.count == 1)
     }
 
@@ -32,8 +32,8 @@ struct TimeMathTests {
         var session = endedSession(start: start, end: pause)
         session.endedAt = end
         session.segments.append(SegmentRecord(sessionID: session.id, startedAt: resume, endedAt: end))
-        #expect(TimeMath.contribution(of: session, on: start, timeZone: zone, now: end) == 10 * 60)
-        #expect(TimeMath.contribution(of: session, on: end, timeZone: zone, now: end) == 20 * 60)
+        #expect(TimeMath.contribution(of: session, on: start, boundary: DayBoundary(timeZone: zone, startHour: 0), now: end) == 10 * 60)
+        #expect(TimeMath.contribution(of: session, on: end, boundary: DayBoundary(timeZone: zone, startHour: 0), now: end) == 20 * 60)
         #expect(TimeMath.duration(of: session, at: end) == 30 * 60)
     }
 
@@ -43,8 +43,8 @@ struct TimeMathTests {
         let start = testDate("2026-03-08T08:00:00Z")
         let end = testDate("2026-03-09T07:00:00Z")
         let session = endedSession(start: start, end: end)
-        #expect(TimeMath.contribution(of: session, on: start, timeZone: zone, now: end) == 23 * 3_600)
-        #expect(TimeMath.contribution(of: session, on: end, timeZone: zone, now: end) == 0)
+        #expect(TimeMath.contribution(of: session, on: start, boundary: DayBoundary(timeZone: zone, startHour: 0), now: end) == 23 * 3_600)
+        #expect(TimeMath.contribution(of: session, on: end, boundary: DayBoundary(timeZone: zone, startHour: 0), now: end) == 0)
     }
 
     @Test("秋季夏令时日包含重复的一小时")
@@ -53,8 +53,8 @@ struct TimeMathTests {
         let start = testDate("2026-11-01T07:00:00Z")
         let end = testDate("2026-11-02T08:00:00Z")
         let session = endedSession(start: start, end: end)
-        #expect(TimeMath.contribution(of: session, on: start, timeZone: zone, now: end) == 25 * 3_600)
-        #expect(TimeMath.contribution(of: session, on: end, timeZone: zone, now: end) == 0)
+        #expect(TimeMath.contribution(of: session, on: start, boundary: DayBoundary(timeZone: zone, startHour: 0), now: end) == 25 * 3_600)
+        #expect(TimeMath.contribution(of: session, on: end, boundary: DayBoundary(timeZone: zone, startHour: 0), now: end) == 0)
     }
 
     @Test("先汇总原始秒数，未分类计入总量")
@@ -89,7 +89,7 @@ struct TimeMathTests {
         let start = testDate("2026-10-28T16:00:00Z")
         let end = start.addingTimeInterval(60)
         let session = endedSession(start: start, end: end)
-        let snapshot = WorkspaceSnapshot(exportedAt: end, timeZoneIdentifier: "Asia/Shanghai", sessions: [session])
+        let snapshot = WorkspaceSnapshot(exportedAt: end, timeZoneIdentifier: "Asia/Shanghai", dayStartHour: 0, sessions: [session])
         #expect(TimeMath.summary(snapshot: snapshot, on: testDate("2026-10-28T04:00:00Z"), now: end).total == 0)
         #expect(TimeMath.summary(snapshot: snapshot, on: testDate("2026-10-29T04:00:00Z"), now: end).total == 60)
     }
@@ -104,7 +104,7 @@ struct TimeMathTests {
         segments.segments.append(SegmentRecord(sessionID: segments.id, startedAt: start.addingTimeInterval(60),
                                                endedAt: start.addingTimeInterval(90.5)))
         let later = endedSession(start: start.addingTimeInterval(3_600), end: start.addingTimeInterval(3_660))
-        let snapshot = WorkspaceSnapshot(exportedAt: end, timeZoneIdentifier: "America/Los_Angeles",
+        let snapshot = WorkspaceSnapshot(exportedAt: end, timeZoneIdentifier: "America/Los_Angeles", dayStartHour: 0,
                                          sessions: [nextDay, segments, empty, later])
         let summary = TimeMath.summary(snapshot: snapshot, on: start, now: end)
         #expect(summary.sessions.map(\.id) == [later.id, segments.id, empty.id])

@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 Domain 协议与值类型，不使用真实时间。
- * [OUTPUT]: 提供可控时钟、失败存储和独立测试数据。
- * [POS]: 测试基础设施；每个用例独占时钟与快照。
+ * [OUTPUT]: 提供可控时钟、失败存储、独立测试数据与基准计时。
+ * [POS]: 测试基础设施；每个用例独占时钟与快照。基准只在显式启用的用例中调用。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -52,9 +52,11 @@ struct TestRig {
     let store: MemorySessionStore
     let controller: SessionController
 
-    init(now: Date = testDate("2026-10-28T10:00:00Z")) throws {
+    init(now: Date = testDate("2026-10-28T10:00:00Z"), dayStartHour: Int = DayBoundary.defaultStartHour) throws {
         clock = TestClock(now: now)
-        store = MemorySessionStore(snapshot: .empty(now: now, timeZone: TimeZone(secondsFromGMT: 0)!))
+        var snapshot = WorkspaceSnapshot.empty(now: now, timeZone: TimeZone(secondsFromGMT: 0)!)
+        snapshot.dayStartHour = dayStartHour
+        store = MemorySessionStore(snapshot: snapshot)
         controller = try SessionController(store: store, clock: clock)
     }
 }
@@ -94,4 +96,18 @@ func temporaryDirectory() throws -> URL {
         .appendingPathComponent("FocusDeskTests-\(UUID().uuidString)", isDirectory: true)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     return directory
+}
+
+/// 基准计时：返回毫秒。
+@MainActor
+func measureMilliseconds(_ work: () throws -> Void) rethrows -> Double {
+    let start = ContinuousClock.now
+    try work()
+    let elapsed = start.duration(to: .now).components
+    return Double(elapsed.seconds) * 1_000 + Double(elapsed.attoseconds) / 1e15
+}
+
+func reportPerformance(_ name: String, samples: [Double]) {
+    let sorted = samples.sorted()
+    print("PERF \(name) median=\(sorted[sorted.count / 2])ms p95=\(sorted[Int(Double(sorted.count - 1) * 0.95)])ms max=\(sorted.last!)ms")
 }

@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖记录片段、日交集、NoteInput 与备注基线校验动作。
+ * [INPUT]: 依赖记录片段、统计日交集、NoteInput 与备注基线校验动作。
  * [OUTPUT]: 提供左右摘要与固定的“编辑”“删除”入口；片段和备注在下方滚动。
  * [POS]: 片段图按实际时间比例绘制；删除复用记录页确认动作。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -85,7 +85,7 @@ struct SessionDetail: View {
     }
 
     private func summary(now: Date) -> some View {
-        let daily = TimeMath.contribution(of: session, on: selectedDate, timeZone: zone, now: now)
+        let daily = TimeMath.contribution(of: session, on: selectedDate, boundary: DayBoundary(controller.snapshot), now: now)
         let full = TimeMath.duration(of: session, at: now)
         return FocusSurface {
             VStack(alignment: .leading, spacing: FocusDesign.Space.row) {

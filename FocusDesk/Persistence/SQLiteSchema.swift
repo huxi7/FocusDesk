@@ -1,13 +1,13 @@
 /**
  * [INPUT]: 依赖 SQLiteConnection 的事务与 PRAGMA 查询。
- * [OUTPUT]: 提供 V2 六表结构与 V1 原子迁移。
- * [POS]: SQLite 的唯一结构定义；未知数据库不初始化、不清空。
+ * [OUTPUT]: 提供 V3 六表结构，以及 V2、V1 到 V3 的单事务原子迁移。
+ * [POS]: SQLite 的唯一结构定义；未知数据库不初始化、不清空。迁移只加列加表，不改写记录。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
 
 enum SQLiteSchema {
-    static let version: Int64 = 2
+    static let version: Int64 = 3
     static let applicationID: Int64 = 0x4644534B
     private static let tableNames: Set<String> = ["categories", "sessions", "segments", "workspace", "recovery", "countdowns"]
 
@@ -17,7 +17,7 @@ enum SQLiteSchema {
         let objects = try connection.query("SELECT name FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%'")
         let isEmpty = identity == 0 && existingVersion == 0 && objects.isEmpty
         if !isEmpty {
-            guard identity == applicationID, [1, version].contains(existingVersion) else {
+            guard identity == applicationID, (1...version).contains(existingVersion) else {
                 throw FocusDeskError.persistence("数据库身份或版本不受支持。原有文件已保留。")
             }
             try verifyIntegrity(connection)
@@ -42,16 +42,17 @@ enum SQLiteSchema {
         }
         if isEmpty {
             try connection.transaction(immediate: true) {
-                for statement in createStatements + migrationStatements { try connection.execute(statement) }
+                for statement in createStatements + upgradeStatements(from: 1) { try connection.execute(statement) }
                 try connection.execute("PRAGMA application_id = 0x4644534B")
-                try connection.execute("PRAGMA user_version = 2")
+                try connection.execute("PRAGMA user_version = \(version)")
             }
         }
-        if !isEmpty && existingVersion == 1 {
+        if !isEmpty && existingVersion < version {
+            // DDL、数据版本与 user_version 同处一个事务，失败时全部回滚。
             try connection.transaction(immediate: true) {
-                for statement in migrationStatements { try connection.execute(statement) }
-                try connection.execute("UPDATE workspace SET schema_version = 2")
-                try connection.execute("PRAGMA user_version = 2")
+                for statement in upgradeStatements(from: existingVersion) { try connection.execute(statement) }
+                try connection.execute("UPDATE workspace SET schema_version = \(version)")
+                try connection.execute("PRAGMA user_version = \(version)")
             }
         }
         try verifyIdentity(connection)
@@ -79,9 +80,18 @@ enum SQLiteSchema {
         }
     }
 
-    // MARK: - V2 增量迁移
+    // MARK: - 增量迁移
 
-    private static let migrationStatements = [
+    /// 从指定版本升到当前版本所需的语句；新建库从 V1 结构起步，与旧库走同一条路径。
+    private static func upgradeStatements(from existing: Int64) -> [String] {
+        (existing < 2 ? v2Statements : []) + (existing < 3 ? v3Statements : [])
+    }
+
+    private static let v3Statements = [
+        "ALTER TABLE workspace ADD COLUMN day_start_hour INTEGER NOT NULL DEFAULT 4 CHECK(day_start_hour BETWEEN 0 AND 6)"
+    ]
+
+    private static let v2Statements = [
         "ALTER TABLE workspace ADD COLUMN daily_goal TEXT",
         """
         CREATE TABLE countdowns (

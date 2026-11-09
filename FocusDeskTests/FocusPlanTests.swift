@@ -82,7 +82,7 @@ struct FocusPlanTests {
             endedSession(start: testDate("2026-11-01T23:30:00Z"), end: testDate("2026-11-02T01:00:00Z"), categoryID: math.id),
             endedSession(start: testDate("2026-11-02T02:00:00Z"), end: testDate("2026-11-02T03:00:00Z"), categoryID: coding.id)
         ]
-        let snapshot = WorkspaceSnapshot(exportedAt: now, timeZoneIdentifier: "UTC", categories: [math, coding], sessions: sessions)
+        let snapshot = WorkspaceSnapshot(exportedAt: now, timeZoneIdentifier: "UTC", dayStartHour: 0, categories: [math, coding], sessions: sessions)
         let goal = DailyGoal(targetSeconds: 1800, categoryIDs: [math.id])
         let duration = goal.duration(snapshot: snapshot, on: now, now: now)
         #expect(duration == 3600)
@@ -109,7 +109,7 @@ struct FocusPlanTests {
         #expect(rig.controller.snapshot.countdowns[0].isPinned == false)
     }
 
-    @Test("V1 JSON 读取为 V2，旧片段和备注完整保留")
+    @Test("V1 JSON 读取为当前版本，旧片段和备注完整保留，日界取默认值")
     func legacyBackupDecodes() throws {
         let now = testDate("2026-11-02T12:00:00Z")
         let expected = validSnapshot(now: now)
@@ -119,7 +119,8 @@ struct FocusPlanTests {
         object.removeValue(forKey: "countdowns")
         object.removeValue(forKey: "dailyGoal")
         let decoded = try SnapshotCodec.decode(JSONSerialization.data(withJSONObject: object), now: now)
-        #expect(decoded.schemaVersion == 2)
+        #expect(decoded.schemaVersion == WorkspaceSnapshot.currentVersion)
+        #expect(decoded.dayStartHour == DayBoundary.defaultStartHour)
         #expect(decoded.sessions == expected.sessions)
         #expect(decoded.categories == expected.categories)
         #expect(decoded.countdowns.isEmpty)

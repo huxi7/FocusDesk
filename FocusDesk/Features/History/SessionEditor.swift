@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 SessionDraft、CategoryPicker、NoteInput 与 TimeRangeFields。
+ * [INPUT]: 依赖 SessionDraft、CategoryPicker、NoteInput、TimeRangeFields 与按统计日的补记默认时段。
  *          ViewState 复用系统 State，避开 SDK 27 同名宏。
  * [OUTPUT]: 名称与分类以系统细线分隔；新增片段自动滚入视口。
  * [POS]: 窗口保存本地草稿；提交成功前不改存储事实。
@@ -26,9 +26,9 @@ struct SessionEditorTarget: Identifiable {
         self.draft = draft
     }
 
-    static func manual(on date: Date, now: Date, timeZone: TimeZone) -> Self {
+    static func manual(on date: Date, now: Date, boundary: DayBoundary) -> Self {
         Self(draft: SessionDraft(title: "", categoryID: nil,
-                                ranges: [FocusPresentation.initialRange(on: date, now: now, timeZone: timeZone)]))
+                                ranges: [FocusPresentation.initialRange(on: date, now: now, boundary: boundary)]))
     }
 }
 
@@ -100,7 +100,7 @@ struct SessionEditor: View {
         } else if let first = ordered.first {
             newRange = TimeRange(start: first.start.addingTimeInterval(-1_800), end: first.start)
         } else {
-            newRange = FocusPresentation.initialRange(on: controller.now, now: controller.now, timeZone: FocusPresentation.timeZone(for: controller.snapshot))
+            newRange = FocusPresentation.initialRange(on: controller.now, now: controller.now, boundary: DayBoundary(controller.snapshot))
         }
         ranges.append(newRange)
         addedRangeID = newRange.id

@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 PreviewWorkspace、SessionIdentityFields、真实计划页、时间轴与编辑弹层。
+ * [INPUT]: 依赖 PreviewWorkspace、SessionIdentityFields、真实计划页、时间轴、编辑弹层与 DayBoundary。
  * [OUTPUT]: 提供开发版界面预览；切换内容、宽度、外观并打开真实表单。
  * [POS]: 工作台内的组件验收页；所有操作只提交到隔离示例工作区。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -183,7 +183,7 @@ private struct PreviewGallery: View {
             switch target {
             case .manual:
                 SessionEditor(controller: workspace.controller, target: .manual(on: workspace.referenceDate, now: workspace.controller.now,
-                    timeZone: FocusPresentation.timeZone(for: workspace.controller.snapshot)))
+                    boundary: DayBoundary(workspace.controller.snapshot)))
             case .session(let record):
                 SessionEditor(controller: workspace.controller, target: SessionEditorTarget(session: record))
             case .note(let record):

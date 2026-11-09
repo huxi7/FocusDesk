@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖业务快照编解码、本地文件原子替换与统计时区。
+ * [INPUT]: 依赖业务快照编解码、本地文件原子替换、DayBoundary 的统计日与 BackupRetention。
  * [OUTPUT]: 提供每日备份、恢复保护、用户导出和导入验证。
- * [POS]: Persistence 的文件边界；验证新快照后才淘汰旧日期。
+ * [POS]: Persistence 的文件边界；热路径只比较进程内记录，新建当日文件后才按分级规则淘汰旧日期。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -14,10 +14,12 @@ final class BackupService: SnapshotBackup {
     private(set) var lastSuccess: Date?
     private(set) var lastError: String?
 
-    private static let retainedDates = 7
     private static let logger = Logger(subsystem: "FocusDesk", category: "Backup")
     private let directory: URL
     private let fileManager = FileManager.default
+    @ObservationIgnored private var written: WrittenBackup?
+    /// 本进程已校验的每日文件；尺寸和修改时刻未变时轮换不再解码。
+    @ObservationIgnored private var verifiedStamps: [String: FileStamp] = [:]
 
     init(directory: URL? = nil) throws {
         do {
@@ -28,11 +30,16 @@ final class BackupService: SnapshotBackup {
                 options: [.skipsHiddenFiles]
             )
             let now = Date()
-            for file in files where Self.isDaily(file) || file.lastPathComponent.hasPrefix("protection-") {
-                guard (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true,
-                      let data = try? Data(contentsOf: file, options: .mappedIfSafe),
-                      let snapshot = try? SnapshotCodec.decode(data, now: now) else { continue }
-                lastSuccess = max(lastSuccess ?? snapshot.exportedAt, snapshot.exportedAt)
+            // 文件名自带日期或时刻：两类各自从新到旧解码，取首个有效快照，启动耗时不随历史增长。
+            for group in [files.filter { Self.dailyDay($0) != nil }, files.filter(Self.isProtection)] {
+                for file in group.sorted(by: { $0.lastPathComponent > $1.lastPathComponent }) {
+                    guard (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true,
+                          let data = try? Data(contentsOf: file, options: .mappedIfSafe),
+                          let snapshot = try? SnapshotCodec.decode(data, now: now) else { continue }
+                    lastSuccess = max(lastSuccess ?? snapshot.exportedAt, snapshot.exportedAt)
+                    if Self.dailyDay(file) != nil { verifiedStamps[file.lastPathComponent] = FileStamp(file) }
+                    break
+                }
             }
         } catch {
             throw Self.fileError(error, operation: "无法打开本地备份目录")
@@ -44,15 +51,16 @@ final class BackupService: SnapshotBackup {
         try captureError {
             let frozen = try SnapshotCodec.frozen(snapshot, at: now)
             let target = directory.appendingPathComponent(try dailyName(frozen, at: now))
-            if !force, let previous = try? verifiedSnapshot(at: target, now: now),
-               equivalent(previous, frozen) {
+            if !force, let previous = previousBackup(at: target, now: now), equivalent(previous, frozen) {
                 lastSuccess = max(lastSuccess ?? previous.exportedAt, previous.exportedAt)
-            } else {
-                try writeVerified(frozen, to: target, now: now)
-                lastSuccess = now
+                return target
             }
-            // 成功快照已经存在，删除失败只会多留文件。
-            try pruneDailyBackups(now: now)
+            let createsDate = !fileManager.fileExists(atPath: target.path)
+            try writeVerified(frozen, to: target, now: now)
+            remember(frozen, at: target)
+            lastSuccess = now
+            // 成功快照已经存在，删除失败只会多留文件。轮换每个日期只执行一次。
+            if createsDate { try pruneDailyBackups(now: now) }
             return target
         }
     }
@@ -130,20 +138,55 @@ final class BackupService: SnapshotBackup {
         return normalized == second
     }
 
-    // MARK: - 按统计时区保留日期
+    // MARK: - 进程内记录
+
+    /// 上一次写入或核对过的当日文件。文件尺寸和修改时刻未变时，免去读盘解码。
+    private struct WrittenBackup {
+        let target: URL
+        let snapshot: WorkspaceSnapshot
+        let stamp: FileStamp
+    }
+
+    private struct FileStamp: Equatable {
+        let size: Int?
+        let modified: Date?
+
+        init?(_ target: URL) {
+            var url = target
+            // URL 会缓存资源值；替换文件后必须重新读取。
+            url.removeAllCachedResourceValues()
+            guard let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]) else { return nil }
+            size = values.fileSize
+            modified = values.contentModificationDate
+        }
+    }
+
+    private func previousBackup(at target: URL, now: Date) -> WorkspaceSnapshot? {
+        if let written, written.target == target {
+            // 外部改动或删除过文件时不信任记录，直接重写。
+            return FileStamp(target) == written.stamp ? written.snapshot : nil
+        }
+        // 进程内首次遇到该日期：读盘一次，之后只用记录比较。
+        guard let previous = try? verifiedSnapshot(at: target, now: now) else { return nil }
+        remember(previous, at: target)
+        return previous
+    }
+
+    private func remember(_ snapshot: WorkspaceSnapshot, at target: URL) {
+        let stamp = FileStamp(target)
+        written = stamp.map { WrittenBackup(target: target, snapshot: snapshot, stamp: $0) }
+        verifiedStamps[target.lastPathComponent] = stamp
+    }
+
+    // MARK: - 按统计日保留日期
 
     private func dailyName(_ snapshot: WorkspaceSnapshot, at now: Date) throws -> String {
-        guard let timeZone = TimeZone(identifier: snapshot.timeZoneIdentifier) else {
+        guard TimeZone(identifier: snapshot.timeZoneIdentifier) != nil else {
             throw FocusDeskError.invalid("统计时区无效。")
         }
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
-        let components = calendar.dateComponents([.year, .month, .day], from: now)
-        guard let year = components.year, (1...9999).contains(year),
-              let month = components.month, let day = components.day else {
-            throw FocusDeskError.invalid("备份日期超出支持范围。")
-        }
-        return String(format: "focusdesk-%04d-%02d-%02d.json", year, month, day)
+        let day = DayBoundary(snapshot).day(containing: now)
+        guard day.isValid else { throw FocusDeskError.invalid("备份日期超出支持范围。") }
+        return "focusdesk-\(day.storageValue).json"
     }
 
     private func pruneDailyBackups(now: Date) throws {
@@ -151,21 +194,39 @@ final class BackupService: SnapshotBackup {
             at: directory, includingPropertiesForKeys: [.isRegularFileKey],
             options: [.skipsHiddenFiles]
         )
-        // 损坏文件不冒充成功备份，也不触发删除更多有效日期。
-        let verified = candidates.filter { candidate in
-            Self.isDaily(candidate) && (try? verifiedSnapshot(at: candidate, now: now)) != nil
-        }.sorted { $0.lastPathComponent > $1.lastPathComponent }
-        for old in verified.dropFirst(Self.retainedDates) {
+        // 损坏文件保留为故障证据：不占保留名额，也不被删除。
+        var verified: [CalendarDay: URL] = [:]
+        for candidate in candidates {
+            guard let day = Self.dailyDay(candidate), isVerified(candidate, now: now) else { continue }
+            verified[day] = candidate
+        }
+        let kept = BackupRetention.keptDays(verified.keys)
+        for (day, old) in verified where !kept.contains(day) {
             do { try fileManager.removeItem(at: old) }
             catch { throw Self.fileError(error, operation: "备份已保存，但旧日期快照无法删除") }
+            verifiedStamps[old.lastPathComponent] = nil
         }
     }
 
-    private static func isDaily(_ url: URL) -> Bool {
-        url.lastPathComponent.range(
-            of: #"^focusdesk-[0-9]{4}-[0-9]{2}-[0-9]{2}\.json$"#,
-            options: .regularExpression
-        ) != nil
+    /// 启动后的首次轮换完整校验；之后只解码新增或被改动的文件。
+    private func isVerified(_ url: URL, now: Date) -> Bool {
+        let stamp = FileStamp(url)
+        if let stamp, verifiedStamps[url.lastPathComponent] == stamp { return true }
+        guard (try? verifiedSnapshot(at: url, now: now)) != nil else { return false }
+        verifiedStamps[url.lastPathComponent] = stamp
+        return true
+    }
+
+    private static func dailyDay(_ url: URL) -> CalendarDay? {
+        let name = url.lastPathComponent
+        guard name.range(of: #"^focusdesk-[0-9]{4}-[0-9]{2}-[0-9]{2}\.json$"#, options: .regularExpression) != nil else {
+            return nil
+        }
+        return try? CalendarDay(storageValue: String(name.dropFirst("focusdesk-".count).dropLast(".json".count)))
+    }
+
+    private static func isProtection(_ url: URL) -> Bool {
+        url.lastPathComponent.hasPrefix("protection-") && url.pathExtension == "json"
     }
 
     // MARK: - 用户文件授权与错误反馈

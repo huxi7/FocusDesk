@@ -27,7 +27,7 @@ struct PersistenceTests {
         #expect(actual.sessions.flatMap(\.segments).count == 5)
         #expect(actual.timeZoneIdentifier == "America/Los_Angeles")
         #expect(try SQLiteTestAccess.strings("PRAGMA application_id;", at: url) == [String(0x4644534B)])
-        #expect(try SQLiteTestAccess.strings("PRAGMA user_version;", at: url) == ["2"])
+        #expect(try SQLiteTestAccess.strings("PRAGMA user_version;", at: url) == [String(SQLiteSchema.version)])
         try SnapshotValidator.validate(actual, now: now)
     }
 

@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 FocusDesign、共享快照、每日目标、公历日期与窗口导航。
+ * [INPUT]: 依赖 FocusDesign、共享快照、每日目标、DayBoundary 的统计日与窗口导航。
  * [OUTPUT]: 提供今日总投入、分类目标进度与静态倒计时行。
  * [POS]: 浮窗展示当前事实；目标与日期编辑统一进入工作台计划页。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -81,7 +81,7 @@ struct CountdownPreview: View {
                 }
                 SessionTimeView(controller: controller, refreshIdleDate: true) { now in
                     let zone = FocusPresentation.timeZone(for: controller.snapshot)
-                    let today = CalendarDay(now, timeZone: zone)
+                    let today = DayBoundary(controller.snapshot).day(containing: now)
                     VStack(spacing: FocusDesign.PanelSpace.group) {
                         ForEach(pinned) { record in
                             let targetDate = FocusPresentation.dayLabel(record.targetDay.date(in: zone), timeZone: zone,

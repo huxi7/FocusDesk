@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 WorkspaceState、FocusClock 和时间不变量。
  * [OUTPUT]: 提供唯一串行计时入口及界面观察状态。
- * [POS]: 拥有计时状态机；与计划共用 WorkspaceState 保存边界。
+ * [POS]: 拥有计时状态机；与计划共用 WorkspaceState 保存边界。运行检查点声明为 checkpoint 提交，不刷新备份。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -121,7 +121,7 @@ final class SessionController {
         let reading = try checkedReading()
         var next = snapshot
         next.recovery = checkpoint(for: currentSession!, at: reading.wall)
-        try commit(next, at: reading)
+        try commit(next, at: reading, kind: .checkpoint)
     }
 
     func prepareToQuit() throws {
@@ -156,8 +156,8 @@ final class SessionController {
 
     // MARK: - 保存边界
 
-    func commit(_ candidate: WorkspaceSnapshot, at reading: ClockReading) throws {
-        try workspace.commit(candidate, at: reading.wall)
+    func commit(_ candidate: WorkspaceSnapshot, at reading: ClockReading, kind: CommitKind = .change) throws {
+        try workspace.commit(candidate, at: reading.wall, kind: kind)
         lastReading = reading
     }
 

@@ -21,6 +21,7 @@ CountdownEditor.swift: 名称使用无框右对齐字段；目标日期优先，
 撤销不覆盖后续字段修改；恢复默认不置顶。
 仅有归档项时选中已归档。新建后显示进行中。
 编辑期间记录或时区变化，先载入最新内容再保存。
+倒计时的今天与新建默认日期按统计日计算。
 新建入口传空名称；已命名且失踪的记录禁止复活。
 PlanView 与 CountdownList 不持有 sheet 或窗口身份。
 工作台通过 showGoalEditor、showCountdownEditor 承载编辑。

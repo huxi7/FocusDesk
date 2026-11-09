@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖工作区片段、ReviewSummary 日期与固定统计时区。
- * [OUTPUT]: 提供同期、片段、聚合事项、峰值小时和任意单日时间带。
- * [POS]: 只读派生层；关闭片段保留事实，开放片段截至 now。
+ * [INPUT]: 依赖工作区片段、ReviewSummary 日期与 DayBoundary 的统计日区间。
+ * [OUTPUT]: 提供同期、片段、聚合事项、峰值小时和任意统计日时间带。
+ * [POS]: 只读派生层；关闭片段保留事实，开放片段截至 now。片段按日界拆分，峰值小时仍按真实钟点。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -39,9 +39,9 @@ struct ReviewInsights {
     let peakHourDuration: TimeInterval
 
     init(snapshot: WorkspaceSnapshot, summary: ReviewSummary, filter: ReviewFilter, now: Date) {
-        let zone = TimeZone(identifier: snapshot.timeZoneIdentifier) ?? .current
-        let calendar = TimeMath.calendar(timeZone: zone)
-        let days = summary.days.compactMap { calendar.dateInterval(of: .day, for: $0.date) }
+        let boundary = DayBoundary(snapshot)
+        let calendar = boundary.calendar
+        let days = summary.days.map { boundary.interval(containing: $0.date) }
             .sorted { $0.start < $1.start }
         let dailySpans = Self.spans(snapshot: snapshot, days: days, filter: filter, now: now)
         let lengths = Dictionary(grouping: dailySpans, by: \.id.segment).values.map { spans in
@@ -54,9 +54,10 @@ struct ReviewInsights {
         tasks = Self.taskTotals(spans: dailySpans)
 
         // 关闭片段可晚于回拨后的 now；同期截止随已确认贡献延伸。
-        let start = days.first?.start ?? calendar.startOfDay(for: now)
+        let start = days.first?.start ?? boundary.start(containing: now)
         let end = min(days.last?.end ?? start, max(now, dailySpans.map(\.end).max() ?? start))
-        let previousStart = calendar.date(byAdding: .day, value: -7, to: start) ?? start
+        let previousStart = boundary.start(of: boundary.day(containing: start).adding(days: -7))
+        // 截止时刻按当地钟点回退七天，与本期对齐到同一时刻。
         let previousEnd = calendar.date(byAdding: .day, value: -7, to: end) ?? end
         previousTotal = snapshot.sessions.filter { filter.includes($0.categoryID) }.reduce(0) { total, session in
             total + session.segments.reduce(0) { subtotal, segment in
@@ -78,9 +79,7 @@ struct ReviewInsights {
     }
 
     static func spans(snapshot: WorkspaceSnapshot, on date: Date, filter: ReviewFilter, now: Date) -> [ReviewFocusSpan] {
-        let zone = TimeZone(identifier: snapshot.timeZoneIdentifier) ?? .current
-        guard let day = TimeMath.calendar(timeZone: zone).dateInterval(of: .day, for: date) else { return [] }
-        return spans(snapshot: snapshot, days: [day], filter: filter, now: now)
+        spans(snapshot: snapshot, days: [DayBoundary(snapshot).interval(containing: date)], filter: filter, now: now)
     }
 
     // MARK: - 日期交集

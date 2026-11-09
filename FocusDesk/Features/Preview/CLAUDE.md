@@ -2,7 +2,7 @@
 > L2 | 父级: ../CLAUDE.md
 
 InterfacePreview.swift: 复用补记的两列表单与每日时间轴；外观、宽度和内容状态可切换。
-PreviewWorkspace.swift: 用内存 SQLite 和固定时钟生成示例；保存不进入业务工作区。
+PreviewWorkspace.swift: 用内存 SQLite 和固定时钟按统计日生成示例；保存不进入业务工作区。
 
 预览只通过开发身份进入，不创建独立普通窗口。
 计划页、记录详情和编辑弹层复用产品组件。

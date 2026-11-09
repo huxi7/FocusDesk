@@ -150,17 +150,17 @@ struct ReviewPerformanceTests {
         var periods: [Double] = []
         var resizing: [Double] = []
         for index in 0..<24 {
-            formatting.append(measure {
+            formatting.append(measureMilliseconds {
                 for offset in 0..<100 {
                     _ = FocusPresentation.dayLabel(now.addingTimeInterval(Double(offset) * 60), timeZone: zone, format: "M/d HH:mm")
                 }
             })
-            statistics.append(measure {
+            statistics.append(measureMilliseconds {
                 let summary = ReviewSummary(snapshot: snapshot, period: .recent, filter: .all, now: now)
                 let insights = ReviewInsights(snapshot: snapshot, summary: summary, filter: .all, now: now)
                 #expect(insights.segmentCount > 0)
             })
-            periods.append(measure {
+            periods.append(measureMilliseconds {
                 navigation.period = ReviewPeriod.allCases[index % ReviewPeriod.allCases.count]
                 hosting.view.layoutSubtreeIfNeeded()
                 window.displayIfNeeded()
@@ -169,17 +169,17 @@ struct ReviewPerformanceTests {
         }
         let split = try #require(splitView(in: hosting.view))
         for index in 0..<48 {
-            resizing.append(measure {
+            resizing.append(measureMilliseconds {
                 split.setPosition(CGFloat(140 + index % 24 * 3), ofDividerAt: 0)
                 hosting.view.layoutSubtreeIfNeeded()
                 window.displayIfNeeded()
             })
             try await Task.sleep(for: .milliseconds(20))
         }
-        report("format-100", samples: formatting)
-        report("statistics-2000", samples: statistics)
-        report("period-layout", samples: periods)
-        report("sidebar-layout", samples: resizing)
+        reportPerformance("format-100", samples: formatting)
+        reportPerformance("statistics-2000", samples: statistics)
+        reportPerformance("period-layout", samples: periods)
+        reportPerformance("sidebar-layout", samples: resizing)
 
         let splitController = try #require(split.delegate as? NSSplitViewController)
         let sidebar = try #require(splitController.splitViewItems.first)
@@ -193,18 +193,6 @@ struct ReviewPerformanceTests {
             #expect(navigation.period == period)
             #expect(controller.snapshot == snapshot)
         }
-    }
-
-    private func measure(_ work: () -> Void) -> Double {
-        let start = ContinuousClock.now
-        work()
-        let elapsed = start.duration(to: .now).components
-        return Double(elapsed.seconds) * 1_000 + Double(elapsed.attoseconds) / 1e15
-    }
-
-    private func report(_ name: String, samples: [Double]) {
-        let sorted = samples.sorted()
-        print("PERF \(name) median=\(sorted[sorted.count / 2])ms p95=\(sorted[Int(Double(sorted.count - 1) * 0.95)])ms max=\(sorted.last!)ms")
     }
 
     private func splitView(in view: NSView) -> NSSplitView? {

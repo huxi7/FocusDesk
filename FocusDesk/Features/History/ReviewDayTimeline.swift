@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖单日裁切片段、记录快照、工作区时区与记录动作。
+ * [INPUT]: 依赖统计日裁切片段、记录快照、DayBoundary 与记录动作。
  * [OUTPUT]: 提供按时间排列的两列片段行和原记录选择入口；行内不使用分类色条。
  * [POS]: 记录详情的时间索引；内容边距与滚动条边距独立，滚动条沿分栏外缘。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -19,13 +19,14 @@ struct ReviewDayTimeline: View {
     @ViewState private var locallySelectedSessionID: UUID?
 
     private var zone: TimeZone { FocusPresentation.timeZone(for: snapshot) }
-    private var calendar: Calendar { TimeMath.calendar(timeZone: zone) }
+    private var boundary: DayBoundary { DayBoundary(snapshot) }
     private var spans: [ReviewFocusSpan] {
         ReviewInsights.spans(snapshot: snapshot, on: date, filter: filter, now: now)
     }
     private var unsegmented: [SessionRecord] {
-        snapshot.sessions.filter {
-            $0.segments.isEmpty && filter.includes($0.categoryID) && calendar.isDate($0.createdAt, inSameDayAs: date)
+        let day = boundary.interval(containing: date)
+        return snapshot.sessions.filter {
+            $0.segments.isEmpty && filter.includes($0.categoryID) && day.start <= $0.createdAt && $0.createdAt < day.end
         }.sorted { $0.createdAt < $1.createdAt }
     }
 
@@ -142,10 +143,9 @@ struct ReviewDayTimeline: View {
             .disabled(isRecovering || session.status == .running)
     }
 
+    /// 起止按真实钟点显示；只有截止于午夜日界的片段显示 24:00。
     private func time(_ value: Date) -> String {
-        if value > calendar.startOfDay(for: date), calendar.isDate(value, inSameDayAs: calendar.date(byAdding: .day, value: 1, to: date) ?? date) {
-            return "24:00"
-        }
+        if boundary.startHour == 0, value == boundary.interval(containing: date).end { return "24:00" }
         return FocusPresentation.dayLabel(value, timeZone: zone, format: "HH:mm")
     }
 

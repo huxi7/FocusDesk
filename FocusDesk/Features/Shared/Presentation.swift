@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 SwiftUI、Domain 值类型与 SessionController。
- * [OUTPUT]: 提供日期和时长格式、分类选择按钮与错误提示；主线程按时区和格式复用日历格式器。
- * [POS]: Features 的显示边界；时间事实仍由 Domain 计算。
+ * [OUTPUT]: 提供日期和时长格式、补记默认时段、分类选择按钮与错误提示；主线程按时区和格式复用日历格式器。
+ * [POS]: Features 的显示边界；时间事实仍由 Domain 计算。统计日经由 DayBoundary，片段起止按真实钟点显示。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -50,13 +50,14 @@ enum FocusPresentation {
         }
     }
 
-    static func initialRange(on date: Date, now: Date, timeZone: TimeZone) -> TimeRange {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
-        if calendar.isDate(date, inSameDayAs: now) {
-            return TimeRange(start: max(calendar.startOfDay(for: now), now.addingTimeInterval(-1_500)), end: now)
+    /// 补记默认时段：当天取 now 前 25 分钟且不早于日界；其他统计日取当日 09:00 起 25 分钟。
+    static func initialRange(on date: Date, now: Date, boundary: DayBoundary) -> TimeRange {
+        let day = boundary.day(containing: date)
+        if day == boundary.day(containing: now) {
+            return TimeRange(start: max(boundary.start(of: day), now.addingTimeInterval(-1_500)), end: now)
         }
-        let start = calendar.date(bySettingHour: 9, minute: 0, second: 0, of: date) ?? date
+        let dayStart = boundary.start(of: day)
+        let start = boundary.calendar.date(bySettingHour: 9, minute: 0, second: 0, of: dayStart) ?? dayStart
         return TimeRange(start: start, end: start.addingTimeInterval(1_500))
     }
 }

@@ -11,6 +11,7 @@ WorkbenchView 独占普通窗口与外层 NavigationSplitView。
 预览独占内存 SQLite 和固定时钟，复用真实组件，不接入业务备份。
 目标与日期编辑使用同一窗口的附属弹层。
 LifecycleBridge 只向控制器发送退出与检查点事件。
+LoginItemSetting 每次从系统读取登录项状态，应用不另存开关。
 TimeMath 只读取值类型，不依赖界面或数据库。
 MenuBarTicker 独立刷新标签，避免标签内动态容器触发布局重入。
 
@@ -42,9 +43,9 @@ SQLite 连接只由 MainActor 内的存储实现持有。
 持久化层差量更新各表。
 BEGIN IMMEDIATE 与 COMMIT 覆盖全部变更，失败则 ROLLBACK。
 
-V2 schema 包含 categories、sessions、segments、workspace、recovery、countdowns。
-workspace.daily_goal 保存可选目标；分类引用由快照校验。
-V1 迁移在一个事务内新增字段、表并更新两个版本号。
+V3 schema 包含 categories、sessions、segments、workspace、recovery、countdowns。
+workspace.daily_goal 保存可选目标；workspace.day_start_hour 保存日界。分类引用由快照校验。
+V1、V2 迁移在一个事务内新增字段、表并更新两个版本号。
 迁移失败同时回滚 DDL 和版本号。
 迁移前后检查完整性与外键；不改写旧记录及片段。
 主键、外键和部分唯一索引约束记录归属与运行数量。
@@ -58,7 +59,9 @@ WAL 支持一致读取；synchronous=FULL 保证提交同步策略。
 持续时间由片段起止时间计算。
 没有按秒累加的缓存总数。
 菜单栏累计本条记录的全部片段；今日统计只计算日期交集。
-Calendar 在固定统计时区内求日边界，支持夏令时。
+DayBoundary 在固定统计时区内求统计日，支持夏令时。
+统计日 D 覆盖 D 的 H:00 至 D+1 的 H:00；H 默认 4，可设 0 至 6。
+全产品只有这一种“天”；钟点类事实仍按真实钟点。
 片段采用左闭右开区间，相接不算重叠。
 导入的未来时间校验容忍一毫秒序列化误差。
 编辑表单仍严格拒绝用户填写的未来片段。
@@ -97,10 +100,10 @@ ReviewSummary 复用 TimeMath 的每日片段交集。
 ReviewInsights 派生同期对比、日片段、聚合事项和峰值小时。
 同名事项按分类与精确标题聚合，保留原记录身份用于展开定位。
 小时指标按真实时间交集累计，不按开始时刻归桶。
-同期范围回退七个日历日，截止时刻按统计时区对齐。
+同期范围回退七个统计日，截止时刻按统计时区对齐。
 跨日片段统计一次，逐日绘图再按日边界拆分。
 概览通过 ReviewRhythm 和 ReviewDistribution 展示派生值。
-默认近七天；本周和上周以固定时区的周一为边界。
+默认近七天；本周和上周以周一的日界为边界。
 统计不保存另一份累计时长。
 每日总时长使用 Swift Charts；分类汇总单独显示。
 图表点击区用原生 Button 支持键盘和辅助功能。
@@ -135,7 +138,9 @@ Platform/ViewState 仅为系统 State 别名，避开 SDK 27 同名宏。
 
 业务库和 JSON 备份职责分开。
 主库使用 Workspace.sqlite。
-JSON 备份使用 Unix 毫秒日期和 schemaVersion=2；解码继续接受 V1。
+JSON 备份使用 Unix 毫秒日期和 schemaVersion=3；解码继续接受 V1、V2。
+WorkspaceState 只在非检查点提交后刷新当日备份；比较使用进程内记录，不解码其他备份。
+新建当日文件后才按日 7、周 4、月 12 轮换；损坏文件保留为证据。
 导出冻结的是副本。恢复不会自动开始计时。
 新 JSON 写入同目录临时文件，解码验证后原子替换。
 备份轮换仅在新快照成功后执行。

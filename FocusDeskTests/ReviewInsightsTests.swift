@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖隔离快照、固定时间与只读回顾洞察。
+ * [INPUT]: 依赖隔离快照、固定时间、午夜日界（H = 0）与只读回顾洞察。
  * [OUTPUT]: 验证事项聚合、单日筛选、小时交集、夏令时及回拨一致。
- * [POS]: 统计派生验收；与 TimeMath、ReviewSummary 交叉核对。
+ * [POS]: 统计派生验收；与 TimeMath、ReviewSummary 交叉核对。锁定 H = 0 与旧午夜行为一致。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -70,7 +70,7 @@ struct ReviewInsightsTests {
     func daylightSaving() {
         let now = testDate("2026-11-02T20:00:00Z")
         let session = endedSession(start: testDate("2026-11-01T07:30:00Z"), end: testDate("2026-11-01T10:30:00Z"))
-        let snapshot = WorkspaceSnapshot(exportedAt: now, timeZoneIdentifier: "America/Los_Angeles", sessions: [session])
+        let snapshot = WorkspaceSnapshot(exportedAt: now, timeZoneIdentifier: "America/Los_Angeles", dayStartHour: 0, sessions: [session])
         let summary = ReviewSummary(snapshot: snapshot, period: .lastWeek, filter: .all, now: now)
         let result = ReviewInsights(snapshot: snapshot, summary: summary, filter: .all, now: now)
         #expect(summary.total == 10800)
@@ -196,7 +196,7 @@ struct ReviewInsightsTests {
         let other = endedSession(start: testDate("2026-10-25T03:00:00Z"),
                                  end: testDate("2026-10-25T04:00:00Z"), categoryID: UUID())
         let uncategorized = endedSession(start: testDate("2026-10-25T05:00:00Z"), end: testDate("2026-10-25T06:00:00Z"))
-        let snapshot = WorkspaceSnapshot(exportedAt: now, timeZoneIdentifier: "UTC", sessions: [later, other, uncategorized, paused])
+        let snapshot = WorkspaceSnapshot(exportedAt: now, timeZoneIdentifier: "UTC", dayStartHour: 0, sessions: [later, other, uncategorized, paused])
         let spans = ReviewInsights.spans(snapshot: snapshot, on: date, filter: .category(category), now: now)
         #expect(spans.map(\.start) == [testDate("2026-10-25T00:00:00Z"), testDate("2026-10-25T00:40:00Z"),
                                       testDate("2026-10-25T08:00:00Z")])
@@ -217,7 +217,7 @@ struct ReviewInsightsTests {
         let now = testDate("2026-11-03T12:00:00Z")
         let date = testDate("2026-11-03T01:00:00Z")
         let session = endedSession(start: testDate("2026-11-02T15:50:00Z"), end: testDate("2026-11-02T16:10:00Z"))
-        let snapshot = WorkspaceSnapshot(exportedAt: now, timeZoneIdentifier: "Asia/Shanghai", sessions: [session])
+        let snapshot = WorkspaceSnapshot(exportedAt: now, timeZoneIdentifier: "Asia/Shanghai", dayStartHour: 0, sessions: [session])
         let summary = ReviewSummary(snapshot: snapshot, period: .thisWeek, filter: .all, now: now)
         let result = ReviewInsights(snapshot: snapshot, summary: summary, filter: .all, now: now)
         let spans = ReviewInsights.spans(snapshot: snapshot, on: date, filter: .all, now: now)
@@ -286,7 +286,7 @@ struct ReviewInsightsTests {
     func springPeakSkipsMissingHour() {
         let now = testDate("2026-03-09T20:00:00Z")
         let session = endedSession(start: testDate("2026-03-08T09:30:00Z"), end: testDate("2026-03-08T11:15:00Z"))
-        let snapshot = WorkspaceSnapshot(exportedAt: now, timeZoneIdentifier: "America/Los_Angeles", sessions: [session])
+        let snapshot = WorkspaceSnapshot(exportedAt: now, timeZoneIdentifier: "America/Los_Angeles", dayStartHour: 0, sessions: [session])
         let summary = ReviewSummary(snapshot: snapshot, period: .lastWeek, filter: .all, now: now)
         let result = ReviewInsights(snapshot: snapshot, summary: summary, filter: .all, now: now)
         #expect(summary.total == 6300)
@@ -299,7 +299,7 @@ struct ReviewInsightsTests {
     func halfHourSpringTransition() {
         let now = testDate("2026-10-05T12:00:00Z")
         let session = endedSession(start: testDate("2026-10-03T15:20:00Z"), end: testDate("2026-10-03T16:30:00Z"))
-        let snapshot = WorkspaceSnapshot(exportedAt: now, timeZoneIdentifier: "Australia/Lord_Howe", sessions: [session])
+        let snapshot = WorkspaceSnapshot(exportedAt: now, timeZoneIdentifier: "Australia/Lord_Howe", dayStartHour: 0, sessions: [session])
         let summary = ReviewSummary(snapshot: snapshot, period: .lastWeek, filter: .all, now: now)
         let result = ReviewInsights(snapshot: snapshot, summary: summary, filter: .all, now: now)
         #expect(result.tasks.first?.duration == 4200)
@@ -311,7 +311,7 @@ struct ReviewInsightsTests {
     func halfHourAutumnTransition() {
         let now = testDate("2026-04-06T12:00:00Z")
         let session = endedSession(start: testDate("2026-04-04T14:15:00Z"), end: testDate("2026-04-04T15:45:00Z"))
-        let snapshot = WorkspaceSnapshot(exportedAt: now, timeZoneIdentifier: "Australia/Lord_Howe", sessions: [session])
+        let snapshot = WorkspaceSnapshot(exportedAt: now, timeZoneIdentifier: "Australia/Lord_Howe", dayStartHour: 0, sessions: [session])
         let summary = ReviewSummary(snapshot: snapshot, period: .lastWeek, filter: .all, now: now)
         let result = ReviewInsights(snapshot: snapshot, summary: summary, filter: .all, now: now)
         #expect(result.tasks.first?.duration == 5400)
@@ -340,7 +340,7 @@ struct ReviewInsightsTests {
         #expect(result.spans.first { $0.sessionID == running.id }?.end == now)
         #expect(result.peakHour == 10)
         #expect(result.peakHourDuration == 3600)
-        let snapshot = WorkspaceSnapshot(exportedAt: now, timeZoneIdentifier: "UTC", sessions: sessions)
+        let snapshot = WorkspaceSnapshot(exportedAt: now, timeZoneIdentifier: "UTC", dayStartHour: 0, sessions: sessions)
         let daySpans = ReviewInsights.spans(snapshot: snapshot, on: now, filter: .all, now: now)
         #expect(daySpans.map(\.id) == result.spans.map(\.id))
         #expect(daySpans.reduce(0) { $0 + $1.end.timeIntervalSince($1.start) } == total)
@@ -359,7 +359,7 @@ struct ReviewInsightsTests {
         #expect(result.tasks.isEmpty)
         #expect(result.spans.isEmpty)
         #expect(result.peakHour == nil)
-        let snapshot = WorkspaceSnapshot(exportedAt: now, timeZoneIdentifier: "UTC", sessions: [running])
+        let snapshot = WorkspaceSnapshot(exportedAt: now, timeZoneIdentifier: "UTC", dayStartHour: 0, sessions: [running])
         #expect(ReviewInsights.spans(snapshot: snapshot, on: running.createdAt, filter: .all, now: now).isEmpty)
     }
 
@@ -368,7 +368,7 @@ struct ReviewInsightsTests {
         let now = testDate("2026-11-02T23:00:00Z")
         let confirmed = endedSession(start: testDate("2026-11-03T00:00:00Z"), end: testDate("2026-11-03T01:00:00Z"))
         let previous = endedSession(start: testDate("2026-10-26T23:30:00Z"), end: testDate("2026-10-27T01:30:00Z"))
-        let snapshot = WorkspaceSnapshot(exportedAt: now, timeZoneIdentifier: "UTC", sessions: [confirmed, previous])
+        let snapshot = WorkspaceSnapshot(exportedAt: now, timeZoneIdentifier: "UTC", dayStartHour: 0, sessions: [confirmed, previous])
         let summary = ReviewSummary(snapshot: snapshot, period: .thisWeek, filter: .all, now: now)
         let result = ReviewInsights(snapshot: snapshot, summary: summary, filter: .all, now: now)
         #expect(summary.total == 3600)
@@ -396,7 +396,7 @@ struct ReviewInsightsTests {
     }
 
     private func insights(_ sessions: [SessionRecord], now: Date, filter: ReviewFilter = .all) -> ReviewInsights {
-        let snapshot = WorkspaceSnapshot(exportedAt: now, timeZoneIdentifier: "UTC", sessions: sessions)
+        let snapshot = WorkspaceSnapshot(exportedAt: now, timeZoneIdentifier: "UTC", dayStartHour: 0, sessions: sessions)
         let summary = ReviewSummary(snapshot: snapshot, period: .thisWeek, filter: filter, now: now)
         let result = ReviewInsights(snapshot: snapshot, summary: summary, filter: filter, now: now)
         #expect(result.tasks.reduce(0) { $0 + $1.duration } == summary.total)

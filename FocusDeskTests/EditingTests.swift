@@ -14,7 +14,7 @@ struct EditingTests {
     @Test("多段补记保留空白间隔，修改后所有日期与分类同步变化")
     func editingUpdatesEveryAffectedDayAndCategory() throws {
         let now = testDate("2026-10-29T12:00:00Z")
-        let rig = try TestRig(now: now)
+        let rig = try TestRig(now: now, dayStartHour: 0)
         try rig.controller.saveCategory(id: nil, name: "数学")
         try rig.controller.saveCategory(id: nil, name: "英语")
         let mathID = try #require(rig.controller.snapshot.categories.first { $0.name == "数学" }?.id)

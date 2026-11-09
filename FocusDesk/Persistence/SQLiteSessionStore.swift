@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 SQLite 六表结构、计划存储与快照校验。
+ * [INPUT]: 依赖 SQLite V3 六表结构、计划存储与快照校验。
  * [OUTPUT]: 提供 SessionStore 的一致读取、差量保存与事务回滚。
  * [POS]: 唯一业务存储；主线程在 COMMIT 成功后才更新已保存快照。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -78,7 +78,7 @@ final class SQLiteSessionStore: SessionStore {
     // MARK: - 一致性值快照
 
     private func readSnapshot() throws -> WorkspaceSnapshot? {
-        let workspace = try connection.query("SELECT id, schema_version, exported_at, time_zone_identifier, daily_goal FROM workspace")
+        let workspace = try connection.query("SELECT id, schema_version, exported_at, time_zone_identifier, daily_goal, day_start_hour FROM workspace")
         let categories = try connection.query("SELECT id, name, created_at, updated_at, is_archived FROM categories ORDER BY position")
         let sessions = try connection.query("SELECT id, title, category_id, note, status, created_at, ended_at, updated_at, source, is_edited FROM sessions ORDER BY position")
         let segments = try connection.query("SELECT id, session_id, started_at, ended_at, source, is_edited FROM segments ORDER BY position")
@@ -129,7 +129,8 @@ final class SQLiteSessionStore: SessionStore {
                                   reason: try row.optionalText(8))
         }
         let snapshot = WorkspaceSnapshot(schemaVersion: Int(try metadata.integer(1)), exportedAt: try metadata.date(2),
-                                         timeZoneIdentifier: try metadata.text(3), categories: categoryRecords,
+                                         timeZoneIdentifier: try metadata.text(3), dayStartHour: Int(try metadata.integer(5)),
+                                         categories: categoryRecords,
                                          sessions: sessionRecords, recovery: checkpoint,
                                          dailyGoal: try SQLitePlanStorage.decodeGoal(metadata.optionalText(4)), countdowns: countdowns)
         let evidence = SnapshotValidator.evidenceDate(snapshot, now: max(Date(), snapshot.exportedAt))
@@ -159,7 +160,7 @@ final class SQLiteSessionStore: SessionStore {
 
         try SQLitePlanStorage.writeChanges(from: old, to: new, connection: connection)
         if old?.schemaVersion != new.schemaVersion || old?.exportedAt != new.exportedAt ||
-            old?.timeZoneIdentifier != new.timeZoneIdentifier { try writeWorkspace(new) }
+            old?.timeZoneIdentifier != new.timeZoneIdentifier || old?.dayStartHour != new.dayStartHour { try writeWorkspace(new) }
         if old?.recovery != new.recovery {
             if let recovery = new.recovery { try writeRecovery(recovery) }
             else { try connection.execute("DELETE FROM recovery WHERE id = 1") }
@@ -211,10 +212,12 @@ final class SQLiteSessionStore: SessionStore {
 
     private func writeWorkspace(_ snapshot: WorkspaceSnapshot) throws {
         try connection.execute("""
-            INSERT INTO workspace (id, schema_version, exported_at, time_zone_identifier) VALUES (1, ?, ?, ?)
+            INSERT INTO workspace (id, schema_version, exported_at, time_zone_identifier, day_start_hour) VALUES (1, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET schema_version = excluded.schema_version,
-                exported_at = excluded.exported_at, time_zone_identifier = excluded.time_zone_identifier
-            """, [.integer(Int64(snapshot.schemaVersion)), .date(snapshot.exportedAt), .text(snapshot.timeZoneIdentifier)])
+                exported_at = excluded.exported_at, time_zone_identifier = excluded.time_zone_identifier,
+                day_start_hour = excluded.day_start_hour
+            """, [.integer(Int64(snapshot.schemaVersion)), .date(snapshot.exportedAt), .text(snapshot.timeZoneIdentifier),
+                    .integer(Int64(snapshot.dayStartHour))])
     }
 
     private func writeRecovery(_ record: RecoveryRecord) throws {

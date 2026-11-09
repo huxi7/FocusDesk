@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖业务快照、FocusPlanValidation 及校验时刻。
- * [OUTPUT]: 拒绝非法引用、状态、时间顺序和跨记录重叠。
+ * [OUTPUT]: 拒绝非法引用、状态、日界、时间顺序和跨记录重叠。
  * [POS]: 写入与导入的共同防线；从不修剪用户原始数据。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -12,6 +12,7 @@ enum SnapshotValidator {
         let latestAllowed = now.addingTimeInterval(TimingPolicy.serializationTolerance)
         guard snapshot.schemaVersion == WorkspaceSnapshot.currentVersion else { throw invalid("备份版本不受支持。") }
         guard TimeZone(identifier: snapshot.timeZoneIdentifier) != nil else { throw invalid("统计时区无效。") }
+        guard DayBoundary.startHours.contains(snapshot.dayStartHour) else { throw invalid("一天开始时间应在 00:00 到 06:00 之间。") }
         guard snapshot.exportedAt.timeIntervalSince1970.isFinite else { throw invalid("备份日期无效。") }
         try unique(snapshot.categories.map(\.id), "分类")
         try unique(snapshot.sessions.map(\.id), "记录")
@@ -93,10 +94,12 @@ enum SnapshotValidator {
 
     /// 系统时钟回拨时，旧数据仍以原始时间保存；新输入另行严格校验。
     static func evidenceDate(_ snapshot: WorkspaceSnapshot, now: Date) -> Date {
-        let dates = snapshot.sessions.flatMap { session in
-            session.segments.flatMap { [$0.startedAt, $0.endedAt ?? $0.startedAt] }
+        // 每次提交都会调用：单遍扫描，不为全部片段分配临时数组。
+        var latest = now
+        for session in snapshot.sessions {
+            for segment in session.segments { latest = max(latest, segment.startedAt, segment.endedAt ?? segment.startedAt) }
         }
-        return max(now, dates.max() ?? now)
+        return latest
     }
 
     private static func unique(_ ids: [UUID], _ label: String) throws {

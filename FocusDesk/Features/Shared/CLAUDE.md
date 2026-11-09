@@ -6,7 +6,7 @@ ReviewCategoryPicker.swift: 系统 Menu 拥有唯一按钮轮廓；内嵌 Picker
 WorkbenchNavigation.swift: 保存页面与编辑目标；限制开发入口，拦截导航时保留草稿并提供反馈。
 
 任何编辑弹层存在时，侧栏和外部入口不切走当前页面。
-Presentation.swift: 格式化日期、时长和状态；原生分类选择器显示当前值与系统按钮底色。
+Presentation.swift: 格式化日期、时长和状态；补记默认时段按统计日；原生分类选择器显示当前值与系统按钮底色。
 日历格式器按时区和格式在主线程复用。几何刷新只格式化日期值。
 EditorSheet.swift: 固定标题与动作；常规宽 420 点，补记宽 500 点；短长表单左右同为 24 点，滚动条位于外缘。
 NoteInput.swift: 抵消原生文本容器行内距，使文字对齐卡片内容边缘；支持多行和内部滚动。

@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖共享导航、工作区时区与 SessionTimeView 显示时钟。
- * [OUTPUT]: 提供居中的日期入口与翻日组；编辑期间禁用日期切换。
- * [POS]: 日期入口随窗口密度重新测量；翻日项保持身份，侧栏收放不触发变化。
+ * [INPUT]: 依赖共享导航、DayBoundary 的统计日与 SessionTimeView 显示时钟。
+ * [OUTPUT]: 提供居中的日期入口与翻日组；编辑期间禁用日期切换。月历按所点公历日期换算统计日。
+ * [POS]: 日期入口随窗口密度重新测量；翻日项保持身份，侧栏收放不触发变化。日界前的时刻显示前一统计日。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -12,12 +12,12 @@ struct ReviewDateNavigator: ToolbarContent {
     var compact = false
     var disabled = false
 
-    private var timeZone: TimeZone { FocusPresentation.timeZone(for: controller.snapshot) }
+    private var boundary: DayBoundary { DayBoundary(controller.snapshot) }
 
     var body: some ToolbarContent {
         ToolbarItem(id: compact ? "history.date.compact" : "history.date.full", placement: .principal) {
             SessionTimeView(controller: controller, refreshIdleDate: true) { now in
-                ReviewDateButton(date: navigation.selectedDate, now: now, timeZone: timeZone, compact: compact) {
+                ReviewDateButton(date: navigation.selectedDate, now: now, boundary: boundary, compact: compact) {
                     navigation.showDay($0)
                 }
             }.disabled(disabled)
@@ -25,7 +25,7 @@ struct ReviewDateNavigator: ToolbarContent {
         ToolbarSpacer(.fixed, placement: .principal)
         ToolbarItem(id: "history.dayNavigation", placement: .principal) {
             SessionTimeView(controller: controller, refreshIdleDate: true) { now in
-                ReviewDayControls(date: navigation.selectedDate, now: now, timeZone: timeZone) {
+                ReviewDayControls(date: navigation.selectedDate, now: now, boundary: boundary) {
                     navigation.showDay($0)
                 }
             }.disabled(disabled)
@@ -36,11 +36,10 @@ struct ReviewDateNavigator: ToolbarContent {
 struct ReviewDayControls: View {
     let date: Date
     let now: Date
-    let timeZone: TimeZone
+    let boundary: DayBoundary
     let select: (Date) -> Void
 
-    private var calendar: Calendar { TimeMath.calendar(timeZone: timeZone) }
-    private var isToday: Bool { calendar.isDate(date, inSameDayAs: now) }
+    private var isToday: Bool { boundary.day(containing: date) == boundary.day(containing: now) }
 
     var body: some View {
         ControlGroup {
@@ -59,33 +58,35 @@ struct ReviewDayControls: View {
     }
 
     private func shift(_ days: Int) {
-        if let value = calendar.date(byAdding: .day, value: days, to: date) {
-            select(min(value, now))
-        }
+        let target = boundary.start(of: boundary.day(containing: date).adding(days: days))
+        select(min(target, now))
     }
 }
 
 struct ReviewDateButton: View {
     let date: Date
     let now: Date
-    let timeZone: TimeZone
+    let boundary: DayBoundary
     var compact = false
     let select: (Date) -> Void
     @ViewState private var showingCalendar = false
 
+    /// 统计日起点落在该统计日的公历日期上，按公历格式化即得显示日期。
+    private var dayStart: Date { boundary.start(containing: date) }
+
     var body: some View {
         Button { showingCalendar.toggle() } label: {
             HStack(spacing: 4) {
-                Text(FocusPresentation.dayLabel(date, timeZone: timeZone, format: compact ? "M/d" : "yyyy/M/d"))
+                Text(FocusPresentation.dayLabel(dayStart, timeZone: boundary.timeZone, format: compact ? "M/d" : "yyyy/M/d"))
                     .monospacedDigit().lineLimit(1).fixedSize(horizontal: true, vertical: false)
                 Image(systemName: "chevron.down").imageScale(.small)
             }
         }
-        .help(FocusPresentation.dayLabel(date, timeZone: timeZone)).accessibilityIdentifier("history.date")
+        .help(FocusPresentation.dayLabel(dayStart, timeZone: boundary.timeZone)).accessibilityIdentifier("history.date")
         .accessibilityLabel("选择日期")
-        .accessibilityValue(FocusPresentation.dayLabel(date, timeZone: timeZone))
+        .accessibilityValue(FocusPresentation.dayLabel(dayStart, timeZone: boundary.timeZone))
         .popover(isPresented: $showingCalendar, arrowEdge: .bottom) {
-            ReviewCalendar(date: date, now: now, timeZone: timeZone, select: select)
+            ReviewCalendar(date: date, now: now, boundary: boundary, select: select)
         }
     }
 }
@@ -93,36 +94,43 @@ struct ReviewDateButton: View {
 struct ReviewCalendar: View {
     let date: Date
     let now: Date
-    let timeZone: TimeZone
+    let boundary: DayBoundary
     let select: (Date) -> Void
     @ViewState private var draft: Date
 
-    init(date: Date, now: Date, timeZone: TimeZone, select: @escaping (Date) -> Void) {
+    init(date: Date, now: Date, boundary: DayBoundary, select: @escaping (Date) -> Void) {
         self.date = date
         self.now = now
-        self.timeZone = timeZone
+        self.boundary = boundary
         self.select = select
-        _draft = State(initialValue: date)
+        _draft = State(initialValue: boundary.start(containing: date))
+    }
+
+    /// 月历可能返回所点日期的午夜；按公历日期换算为统计日起点。与当前统计日相同时不导航。
+    static func selection(_ picked: Date, current: Date, boundary: DayBoundary) -> Date? {
+        let day = boundary.day(ofCalendarDate: picked)
+        return day == boundary.day(containing: current) ? nil : boundary.start(of: day)
     }
 
     var body: some View {
         VStack(spacing: 12) {
-            DatePicker("日期", selection: $draft, in: ...now, displayedComponents: .date)
+            DatePicker("日期", selection: $draft, in: ...boundary.start(containing: now), displayedComponents: .date)
                 .datePickerStyle(.graphical).labelsHidden()
                 .accessibilityIdentifier("history.calendar")
             Button("今天") {
-                draft = now
+                draft = boundary.start(containing: now)
                 select(now)
             }.frame(maxWidth: .infinity, alignment: .trailing)
         }
         .padding(16).fixedSize()
         .onChange(of: draft) { _, selected in
-            if !TimeMath.calendar(timeZone: timeZone).isDate(date, inSameDayAs: selected) { select(selected) }
+            if let target = Self.selection(selected, current: date, boundary: boundary) { select(target) }
         }
         .onChange(of: date) { _, selected in
-            if !TimeMath.calendar(timeZone: timeZone).isDate(draft, inSameDayAs: selected) { draft = selected }
+            let start = boundary.start(containing: selected)
+            if boundary.day(ofCalendarDate: draft) != boundary.day(containing: start) { draft = start }
         }
-        .environment(\.timeZone, timeZone)
-        .environment(\.calendar, TimeMath.calendar(timeZone: timeZone))
+        .environment(\.timeZone, boundary.timeZone)
+        .environment(\.calendar, boundary.calendar)
     }
 }

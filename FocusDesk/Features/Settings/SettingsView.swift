@@ -1,8 +1,8 @@
 /**
- * [INPUT]: 依赖共享卡片、EditorSheet、备份与工作台导航。
+ * [INPUT]: 依赖共享卡片、EditorSheet、备份、工作台导航与 Platform 的 LoginItemSetting。
  *          ViewState 复用系统 State，避开 SDK 27 同名宏。
- * [OUTPUT]: 提供 12 点内边距与系统细线分隔的设置卡片；备份采用 24 小时制。
- * [POS]: 编辑时锁定工作台页面；导入校验后才暂停，保护成功后才确认替换。
+ * [OUTPUT]: 提供 12 点内边距与系统细线分隔的设置卡片；通用卡片含登录时打开与一天开始于；备份采用 24 小时制。
+ * [POS]: 编辑时锁定工作台页面；导入校验后才暂停，保护成功后才确认替换。登录项状态每次从系统回读；日界经控制器提交。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
@@ -13,6 +13,7 @@ struct SettingsView: View {
     @Bindable var controller: SessionController
     @Bindable var backup: BackupService
     @Bindable var navigation: WorkbenchNavigation
+    var loginItem = LoginItemSetting.shared
     @ViewState private var categoryTarget: CategoryEditorTarget?
     @ViewState private var preparedImport: PreparedImport?
     @ViewState private var showArchived = false
@@ -30,6 +31,7 @@ struct SettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: FocusDesign.Space.section) {
+                generalSection
                 categoriesSection
                 backupSection
                 if controller.errorMessage != nil { ControllerErrorNotice(controller: controller) }
@@ -46,6 +48,11 @@ struct SettingsView: View {
             .frame(maxWidth: .infinity)
         }
         .groupBoxStyle(FocusGroupBoxStyle())
+        // 用户可能在系统设置中改过登录项：出现和重新激活时回读。
+        .onAppear { loginItem.refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            loginItem.refresh()
+        }
         .onChange(of: categoryTarget != nil || preparedImport != nil, initial: true) { _, presented in
             navigation.isPagePresenting = presented
         }
@@ -57,6 +64,42 @@ struct SettingsView: View {
                 transferMessage = "恢复完成。"
             }
         }
+    }
+
+    private var generalSection: some View {
+        GroupBox {
+            VStack(alignment: .leading, spacing: FocusDesign.Space.control) {
+                EditorToggle(title: "登录时打开", isOn: Binding(get: { loginItem.isOn }, set: { enabled in
+                    _ = controller.perform { try loginItem.setEnabled(enabled) }
+                }), identifier: "settings.loginItem")
+                switch loginItem.status {
+                case .requiresApproval:
+                    HStack(spacing: FocusDesign.Space.row) {
+                        Text("系统设置中尚未允许").font(.caption).foregroundStyle(.secondary)
+                        Spacer(minLength: 0)
+                        Button("打开登录项设置") { loginItem.openSystemSettings() }
+                            .buttonStyle(.borderless).font(.callout)
+                            .accessibilityIdentifier("settings.loginItemApproval")
+                    }
+                case .notFound:
+                    Text("系统未找到本应用的登录项").font(.caption).foregroundStyle(.secondary)
+                case .enabled, .disabled:
+                    EmptyView()
+                }
+                Divider()
+                EditorRow("一天开始于") {
+                    Picker("一天开始于", selection: Binding(get: { controller.snapshot.dayStartHour }, set: { hour in
+                        _ = controller.perform { try controller.saveDayStartHour(hour) }
+                    })) {
+                        ForEach(DayBoundary.startHours, id: \.self) { hour in
+                            Text(String(format: "%02d:00", hour)).monospacedDigit().tag(hour)
+                        }
+                    }
+                    .pickerStyle(.menu).labelsHidden().fixedSize()
+                    .accessibilityIdentifier("settings.dayStartHour")
+                }
+            }
+        } label: { Text("通用") }
     }
 
     private var categoriesSection: some View {
@@ -111,7 +154,7 @@ struct SettingsView: View {
                         .accessibilityIdentifier("settings.import")
                     Spacer(minLength: 0)
                 }.buttonStyle(.bordered)
-                Text("保留最近 7 份每日备份。恢复前自动保存当前数据。")
+                Text("每日备份按日保留 7 份、按周 4 份、按月 12 份。恢复前自动保存当前数据。")
                     .font(.caption).foregroundStyle(.secondary)
                 if let transferMessage {
                     Text(transferMessage)
