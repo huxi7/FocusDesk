@@ -9,7 +9,7 @@ RecoveryTests.swift: 检查点恢复、多段确认、反复重开与时钟跳�
 TimeMathTests.swift: 午夜交集、夏令时日、秒精度、空记录边界与最早片段排序；显式设日界 0。
 DayBoundaryTests.swift: H = 0 与午夜一致；H = 4 的跨日界、夏令时、月历、周起点、倒计时、设置与往返。
 EditingTests.swift: 补记、跨日修正、分类归属与非法草稿拒绝。
-CategoryPaletteTests.swift: 验证颜色令牌分配、回绕、合法性、按创建顺序补色与 V4 备份导入。
+CategoryPaletteTests.swift: 验证颜色令牌分配、相近色错开、回绕、合法性、按创建顺序补色与 V4 备份导入。
 CategoryTotalsTests.swift: 验证分类累计投入的统计日裁切与窗口过滤，以及有记录或被每日目标统计的分类禁止删除。
 CategoryColorRenderingTests.swift: 验证令牌映射、按分类 ID 取令牌，以及时间轴、今日目标卡、分类选择、计划页与分配区的色点数量；从离屏位图识别圆形色块。
 SnapshotCodecTests.swift: JSON 往返、运行副本冻结与替换事务失败。

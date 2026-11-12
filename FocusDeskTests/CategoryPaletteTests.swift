@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 Domain 的颜色令牌、快照编解码与旧版 JSON。
- * [OUTPUT]: 验证自动分配、回绕、合法性判断、顺序无关补色与 V4 备份导入。
+ * [OUTPUT]: 验证自动分配、相近色错开、回绕、合法性判断、顺序无关补色与 V4 备份导入。
  * [POS]: 纯 Domain 用例；除备份解码外不创建数据库。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -16,6 +16,21 @@ struct CategoryPaletteTests {
         #expect(CategoryPalette.nextToken(existing: ["blue"]) == "purple")
         #expect(CategoryPalette.nextToken(existing: ["purple"]) == "blue")
         #expect(CategoryPalette.nextToken(existing: ["blue", nil, "pink"]) == "purple")
+    }
+
+    @Test("前五个自动分配的颜色两两不相近；粉色排在红色之后")
+    func leadingTokensAreDistinct() {
+        let leading = Set(CategoryPalette.tokens.prefix(5))
+        #expect(leading == ["blue", "purple", "orange", "green", "red"])
+        for (first, second) in CategoryPalette.similarPairs {
+            #expect(CategoryPalette.tokens.contains(first) && CategoryPalette.tokens.contains(second))
+            #expect(!(leading.contains(first) && leading.contains(second)), "\(first) 与 \(second) 相近")
+        }
+        #expect(Set(CategoryPalette.tokens).count == 10, "十个令牌全部保留")
+        // 五个分类依次领色，不出现粉红相邻。
+        var assigned: [String?] = []
+        for _ in 0..<5 { assigned.append(CategoryPalette.nextToken(existing: assigned)) }
+        #expect(assigned == ["blue", "purple", "orange", "green", "red"])
     }
 
     @Test("令牌全部占用后按已用数量回绕")

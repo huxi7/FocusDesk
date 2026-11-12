@@ -180,7 +180,7 @@ struct PlanPersistenceTests {
         try makeV4(expected, at: url)
 
         let migrated = try SQLiteSessionStore(url: url).load()
-        #expect(migrated.categories.map(\.colorToken) == ["blue", "purple", "pink"])
+        #expect(migrated.categories.map(\.colorToken) == ["blue", "purple", "orange"])
         #expect(migrated.categories.map(\.name) == ["英语", "数学", "开发"])
         #expect(migrated.sessions == expected.sessions)
         #expect(migrated.exportedAt == expected.exportedAt)
@@ -192,7 +192,7 @@ struct PlanPersistenceTests {
         #expect(try SQLiteTestAccess.strings("PRAGMA foreign_key_check", at: url).isEmpty)
         // 补齐后的令牌写回数据库，重开不再变化。
         try SQLiteSessionStore(url: url).save(migrated)
-        #expect(try SQLiteSessionStore(url: url).load().categories.map(\.colorToken) == ["blue", "purple", "pink"])
+        #expect(try SQLiteSessionStore(url: url).load().categories.map(\.colorToken) == ["blue", "purple", "orange"])
     }
 
     @Test("V3 迁移失败回滚新增列、目标 JSON 与双版本")

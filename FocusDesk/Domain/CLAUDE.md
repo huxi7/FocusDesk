@@ -2,7 +2,7 @@
 > L2 | 父级: ../CLAUDE.md
 
 Records.swift: 定义 V5 业务快照。读取 V1–V4 时补齐分类颜色、仪式账本与提醒默认值。
-CategoryPalette.swift: 定义分类颜色的固定令牌与自动分配。界面映射为系统语义色，Domain 不引用 SwiftUI。
+CategoryPalette.swift: 定义分类颜色的固定令牌与自动分配。令牌顺序错开相近色相，前五个两两不相近。界面映射为系统语义色，Domain 不引用 SwiftUI。
 CategoryTotals.swift: 按统计日裁切片段，派生每个分类的累计投入。只读片段，不存重复累计。
 WorkspaceState.swift: 持有唯一快照；统一提交、错误与备份。成功替换更新标识，检查点不刷新备份。
 DayBoundary.swift: 定义公历日期 CalendarDay 与统计日界 DayBoundary；统计日的唯一实现。
