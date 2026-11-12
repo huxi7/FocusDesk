@@ -29,7 +29,7 @@ struct ReminderLedgerTests {
         let rig = try TestRig(now: now)
         try rig.controller.replace(with: snapshot)
         #expect(rig.controller.snapshot.reminderLedger == snapshot.reminderLedger)
-        #expect(try SQLiteTestAccess.strings("PRAGMA user_version", at: url) == ["4"])
+        #expect(try SQLiteTestAccess.strings("PRAGMA user_version", at: url) == ["5"])
     }
 
     @Test("V1–V4 缺失 JSON 账本按空数组解码", arguments: [1, 2, 3, 4])
@@ -53,7 +53,7 @@ struct ReminderLedgerTests {
         try SQLiteTestAccess.execute("ALTER TABLE workspace DROP COLUMN reminder_ledger; UPDATE workspace SET time_zone_identifier = 'Unknown/NoCity'", at: url)
         #expect(throws: FocusDeskError.self) { _ = try SQLiteSessionStore(url: url) }
         #expect(try SQLiteTestAccess.strings("SELECT count(*) FROM pragma_table_info('workspace') WHERE name = 'reminder_ledger'", at: url) == ["0"])
-        #expect(try SQLiteTestAccess.strings("PRAGMA user_version", at: url) == ["4"])
+        #expect(try SQLiteTestAccess.strings("PRAGMA user_version", at: url) == ["5"])
         try SQLiteTestAccess.execute("UPDATE workspace SET time_zone_identifier = 'Asia/Shanghai'", at: url)
         #expect(try SQLiteSessionStore(url: url).load() == before)
         #expect(try SQLiteTestAccess.strings("SELECT reminder_ledger FROM workspace", at: url) == ["[]"])

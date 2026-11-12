@@ -39,12 +39,15 @@ final class PreviewWorkspace: Identifiable {
         guard scenario != .empty else { return snapshot }
         let boundary = DayBoundary(snapshot)
         let today = boundary.day(containing: now)
-        let math = CategoryRecord(name: "数学", createdAt: now, updatedAt: now)
-        let english = CategoryRecord(name: "英语", createdAt: now, updatedAt: now)
-        snapshot.categories = [math, english, CategoryRecord(name: "开发", createdAt: now, updatedAt: now)]
+        let math = CategoryRecord(name: "数学", createdAt: now, updatedAt: now, colorToken: "blue")
+        let english = CategoryRecord(name: "英语", createdAt: now, updatedAt: now, colorToken: "purple")
+        snapshot.categories = [math, english, CategoryRecord(name: "开发", createdAt: now, updatedAt: now, colorToken: "green")]
         if scenario == .longContent {
             snapshot.categories[0].name = "课程学习与每周专题复习"
-            snapshot.categories += (1...12).map { CategoryRecord(name: "专题分类 \($0)", createdAt: now, updatedAt: now) }
+            snapshot.categories += (1...12).map {
+                CategoryRecord(name: "专题分类 \($0)", createdAt: now, updatedAt: now,
+                               colorToken: CategoryPalette.tokens[$0 % CategoryPalette.tokens.count])
+            }
         }
         for offset in (0...6).reversed() {
             let dayStart = boundary.start(of: today.adding(days: -offset))

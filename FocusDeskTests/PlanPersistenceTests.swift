@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖真实 SQLite、独立故障注入连接和 V1–V3 结构样本。
- * [OUTPUT]: 验证 V1–V3 到 V4 的增量迁移、迁移失败回滚、跨模块事务回滚与完整计划备份。
+ * [INPUT]: 依赖真实 SQLite、独立故障注入连接和 V1–V4 结构样本。
+ * [OUTPUT]: 验证 V1–V4 到 V5 的增量迁移与分类补色、迁移失败回滚、跨模块事务回滚与完整计划备份。
  * [POS]: 每项仅使用临时数据库；不触及开发或日常数据。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -21,7 +21,7 @@ struct PlanPersistenceTests {
         let migrated = try SQLiteSessionStore(url: url).load()
         #expect(migrated == expected)
         #expect(migrated.dayStartHour == DayBoundary.defaultStartHour)
-        #expect(try SQLiteTestAccess.strings("PRAGMA user_version", at: url) == ["4"])
+        #expect(try SQLiteTestAccess.strings("PRAGMA user_version", at: url) == ["5"])
         #expect(try SQLiteTestAccess.strings("PRAGMA quick_check", at: url) == ["ok"])
     }
 
@@ -40,8 +40,8 @@ struct PlanPersistenceTests {
         #expect(migrated == expected)
         #expect(migrated.dayStartHour == 4)
         #expect(try SQLiteTestAccess.strings("SELECT id || started_at || ended_at FROM segments ORDER BY position", at: url) == rows)
-        #expect(try SQLiteTestAccess.strings("PRAGMA user_version", at: url) == ["4"])
-        #expect(try SQLiteTestAccess.strings("SELECT schema_version || '/' || day_start_hour FROM workspace", at: url) == ["4/4"])
+        #expect(try SQLiteTestAccess.strings("PRAGMA user_version", at: url) == ["5"])
+        #expect(try SQLiteTestAccess.strings("SELECT schema_version || '/' || day_start_hour FROM workspace", at: url) == ["5/4"])
         #expect(try SQLiteTestAccess.strings("PRAGMA quick_check", at: url) == ["ok"])
         #expect(try SQLiteTestAccess.strings("PRAGMA foreign_key_check", at: url).isEmpty)
         // 越界日界由列约束拒绝。
@@ -160,9 +160,39 @@ struct PlanPersistenceTests {
         #expect(result == expected)
         #expect(result.dailyGoal?.floorSeconds == 1800)
         #expect(try SQLiteTestAccess.strings("SELECT id || started_at || ended_at FROM segments ORDER BY position", at: url) == rows)
-        #expect(try SQLiteTestAccess.strings("PRAGMA user_version", at: url) == ["4"])
-        #expect(try SQLiteTestAccess.strings("SELECT schema_version FROM workspace", at: url) == ["4"])
+        #expect(try SQLiteTestAccess.strings("PRAGMA user_version", at: url) == ["5"])
+        #expect(try SQLiteTestAccess.strings("SELECT schema_version FROM workspace", at: url) == ["5"])
         #expect(try SQLiteTestAccess.strings("SELECT json_extract(daily_goal, '$.floorSeconds') || '/' || json_extract(daily_goal, '$.endOfDayMinutes') FROM workspace", at: url) == ["1800/1410"])
+    }
+
+    @Test("V4 迁移到 V5 按创建顺序补齐分类颜色，其余字段不变")
+    func v4DatabaseMigrates() throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("Workspace.sqlite")
+        let now = testDate("2026-11-02T12:00:00Z").addingTimeInterval(0.123456)
+        var expected = validSnapshot(now: now)
+        // V4 库没有 color_token 列，三个分类都要补色；数组顺序与创建顺序一致。
+        let math = expected.categories[0]
+        let early = CategoryRecord(name: "英语", createdAt: now.addingTimeInterval(-9_000), updatedAt: now.addingTimeInterval(-9_000))
+        let late = CategoryRecord(name: "开发", createdAt: now.addingTimeInterval(-1_000), updatedAt: now.addingTimeInterval(-1_000))
+        expected.categories = [early, math, late]
+        try makeV4(expected, at: url)
+
+        let migrated = try SQLiteSessionStore(url: url).load()
+        #expect(migrated.categories.map(\.colorToken) == ["blue", "purple", "pink"])
+        #expect(migrated.categories.map(\.name) == ["英语", "数学", "开发"])
+        #expect(migrated.sessions == expected.sessions)
+        #expect(migrated.exportedAt == expected.exportedAt)
+        #expect(migrated.dayStartHour == expected.dayStartHour)
+        #expect(migrated.ritualState == RitualState())
+        #expect(try SQLiteTestAccess.strings("PRAGMA user_version", at: url) == ["5"])
+        #expect(try SQLiteTestAccess.strings("SELECT schema_version FROM workspace", at: url) == ["5"])
+        #expect(try SQLiteTestAccess.strings("PRAGMA quick_check", at: url) == ["ok"])
+        #expect(try SQLiteTestAccess.strings("PRAGMA foreign_key_check", at: url).isEmpty)
+        // 补齐后的令牌写回数据库，重开不再变化。
+        try SQLiteSessionStore(url: url).save(migrated)
+        #expect(try SQLiteSessionStore(url: url).load().categories.map(\.colorToken) == ["blue", "purple", "pink"])
     }
 
     @Test("V3 迁移失败回滚新增列、目标 JSON 与双版本")
@@ -265,12 +295,24 @@ struct PlanPersistenceTests {
     private func makeV3(_ snapshot: WorkspaceSnapshot, at url: URL) throws {
         try write(snapshot, at: url)
         try SQLiteTestAccess.execute("""
+            ALTER TABLE categories DROP COLUMN color_token;
             ALTER TABLE workspace DROP COLUMN reminder_preferences;
             ALTER TABLE workspace DROP COLUMN next_first_task;
             ALTER TABLE workspace DROP COLUMN arrivals;
             ALTER TABLE workspace DROP COLUMN reminder_ledger;
+            ALTER TABLE workspace DROP COLUMN ritual_state;
             UPDATE workspace SET daily_goal = json_remove(daily_goal, '$.floorSeconds', '$.endOfDayMinutes'), schema_version = 3;
             PRAGMA user_version = 3;
+            """, at: url)
+    }
+
+    private func makeV4(_ snapshot: WorkspaceSnapshot, at url: URL) throws {
+        try write(snapshot, at: url)
+        try SQLiteTestAccess.execute("""
+            ALTER TABLE categories DROP COLUMN color_token;
+            ALTER TABLE workspace DROP COLUMN ritual_state;
+            UPDATE workspace SET schema_version = 4;
+            PRAGMA user_version = 4;
             """, at: url)
     }
 

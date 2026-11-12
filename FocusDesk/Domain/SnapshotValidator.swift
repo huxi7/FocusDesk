@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖业务快照、计划校验、ReminderLedgerValidation 和校验时刻。
- * [OUTPUT]: 校验引用、状态、日界、提醒范围、到达和提醒账本。
+ * [OUTPUT]: 校验引用、状态、日界、分类颜色、提醒范围、到达和提醒账本。
  * [POS]: 写入与导入的共同防线；到达时刻必须落在所标统计日的左闭右开区间。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -27,6 +27,7 @@ enum SnapshotValidator {
             guard !name.isEmpty, name == category.name, names.insert(normalizedName(name)).inserted else {
                 throw invalid("分类名称为空或重复。")
             }
+            guard CategoryPalette.isValid(category.colorToken) else { throw invalid("分类颜色无效。") }
             try validDate(category.createdAt)
             try validDate(category.updatedAt)
         }

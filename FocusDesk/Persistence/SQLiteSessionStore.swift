@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖 SQLite V4 六表结构、计划与提醒账本 JSON 存储和快照校验。
- * [OUTPUT]: 提供完整 V4 快照的一致读取、差量保存与事务回滚。
+ * [INPUT]: 依赖 SQLite V5 六表结构、计划与提醒账本 JSON 存储和快照校验。
+ * [OUTPUT]: 提供完整 V5 快照的一致读取、差量保存与事务回滚。
  * [POS]: 唯一业务存储；主线程在 COMMIT 成功后才更新已保存快照。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -78,8 +78,8 @@ final class SQLiteSessionStore: SessionStore {
     // MARK: - 一致性值快照
 
     private func readSnapshot() throws -> WorkspaceSnapshot? {
-        let workspace = try connection.query("SELECT id, schema_version, exported_at, time_zone_identifier, daily_goal, day_start_hour, reminder_preferences, next_first_task, arrivals, reminder_ledger FROM workspace")
-        let categories = try connection.query("SELECT id, name, created_at, updated_at, is_archived FROM categories ORDER BY position")
+        let workspace = try connection.query("SELECT id, schema_version, exported_at, time_zone_identifier, daily_goal, day_start_hour, reminder_preferences, next_first_task, arrivals, reminder_ledger, ritual_state FROM workspace")
+        let categories = try connection.query("SELECT id, name, color_token, created_at, updated_at, is_archived FROM categories ORDER BY position")
         let sessions = try connection.query("SELECT id, title, category_id, note, status, created_at, ended_at, updated_at, source, is_edited FROM sessions ORDER BY position")
         let segments = try connection.query("SELECT id, session_id, started_at, ended_at, source, is_edited FROM segments ORDER BY position")
         let countdowns = try SQLitePlanStorage.readCountdowns(connection)
@@ -95,8 +95,9 @@ final class SQLiteSessionStore: SessionStore {
         }
         guard try metadata.integer(0) == 1 else { throw FocusDeskError.persistence("工作区标识无效。") }
         let categoryRecords = try categories.map { row in
-            CategoryRecord(id: try row.uuid(0), name: try row.text(1), createdAt: try row.date(2),
-                           updatedAt: try row.date(3), isArchived: try row.bool(4))
+            CategoryRecord(id: try row.uuid(0), name: try row.text(1), createdAt: try row.date(3),
+                           updatedAt: try row.date(4), isArchived: try row.bool(5),
+                           colorToken: try row.optionalText(2))
         }
         let segmentRecords = try segments.map { row in
             guard let source = RecordSource(rawValue: try row.text(4)) else {
@@ -136,7 +137,8 @@ final class SQLiteSessionStore: SessionStore {
                                          reminderPreferences: try SQLitePlanStorage.decode(ReminderPreferences.self, from: metadata.text(6)),
                                          nextFirstTask: try metadata.optionalText(7).map { try SQLitePlanStorage.decode(NextFirstTask.self, from: $0) },
                                          arrivals: try SQLitePlanStorage.decode([ArrivalRecord].self, from: metadata.text(8)),
-                                         reminderLedger: try SQLitePlanStorage.decode([ReminderDayLedger].self, from: metadata.text(9)))
+                                         reminderLedger: try SQLitePlanStorage.decode([ReminderDayLedger].self, from: metadata.text(9)),
+                                         ritualState: try SQLitePlanStorage.decode(RitualState.self, from: metadata.text(10)))
         let evidence = SnapshotValidator.evidenceDate(snapshot, now: max(Date(), snapshot.exportedAt))
         try SnapshotValidator.validate(snapshot, now: evidence)
         return snapshot
@@ -186,11 +188,12 @@ final class SQLiteSessionStore: SessionStore {
 
     private func writeCategory(_ record: CategoryRecord, position: Int) throws {
         try connection.execute("""
-            INSERT INTO categories (id, name, created_at, updated_at, is_archived, position) VALUES (?, ?, ?, ?, ?, ?)
-            ON CONFLICT(id) DO UPDATE SET name = excluded.name, created_at = excluded.created_at,
-                updated_at = excluded.updated_at, is_archived = excluded.is_archived, position = excluded.position
-            """, [.uuid(record.id), .text(record.name), .date(record.createdAt), .date(record.updatedAt),
-                    .bool(record.isArchived), .integer(Int64(position))])
+            INSERT INTO categories (id, name, color_token, created_at, updated_at, is_archived, position) VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET name = excluded.name, color_token = excluded.color_token,
+                created_at = excluded.created_at, updated_at = excluded.updated_at,
+                is_archived = excluded.is_archived, position = excluded.position
+            """, [.uuid(record.id), .text(record.name), .optionalText(record.colorToken), .date(record.createdAt),
+                    .date(record.updatedAt), .bool(record.isArchived), .integer(Int64(position))])
     }
 
     private func writeSession(_ record: SessionRecord, position: Int) throws {

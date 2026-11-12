@@ -2,7 +2,7 @@
 
 ## 共享状态
 
-WorkspaceSnapshot V4 是唯一业务值类型边界。
+WorkspaceSnapshot V5 是唯一业务值类型边界。
 WorkspaceState 持有 snapshot、errorMessage 和 backupService。
 commit(candidate, at:kind:) 校验、保存，然后发布；kind 为 checkpoint 时不刷新备份。
 kind 为 replacement 时，成功保存后改变 replacementID。
@@ -34,10 +34,10 @@ FocusPlanValidation 约束日期、分类引用与两项置顶上限。
 ## 存储与备份
 
 SQLiteSessionStore 是 SessionStore 的唯一正式实现。
-SQLiteSchema 原子升级 V1–V3 至 V4，并拒绝未知身份和版本。
+SQLiteSchema 原子升级 V1–V4 至 V5，按创建顺序补齐分类颜色，并拒绝未知身份和版本。
 SQLitePlanStorage 复用调用方连接和事务，不单独提交。
 业务日期保持原 Double 精度；倒计时使用公历日期字符串。
-SnapshotCodec 解码 V1–V4，导出 V4。
+SnapshotCodec 解码 V1–V5，导出 V5。
 BackupService 按日 7、周 4、月 12 保留每日备份，保护快照独立保留。
 BackupService.schedule 只排队；BackupArchive actor 执行编码与全部文件操作。
 protect、export、read 是 async；await 之后必须核对用户快照基线。

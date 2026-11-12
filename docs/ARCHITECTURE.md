@@ -49,10 +49,11 @@ SQLite 连接只由 MainActor 内的存储实现持有。
 持久化层差量更新各表。
 BEGIN IMMEDIATE 与 COMMIT 覆盖全部变更，失败则 ROLLBACK。
 
-V4 schema 保留 categories、sessions、segments、workspace、recovery、countdowns 六表。
+V5 schema 保留 categories、sessions、segments、workspace、recovery、countdowns 六表。
 workspace.daily_goal 保存目标、保底与收工；day_start_hour 保存日界。
-workspace 的 JSON 列保存提醒偏好、到达、首件事项与每日账本。
-V1–V3 迁移在一个事务内补字段并更新两个版本号。
+workspace 的 JSON 列保存提醒偏好、到达、首件事项、每日账本与仪式状态。
+categories.color_token 保存分类颜色令牌；V5 迁移按创建顺序补齐。
+V1–V4 迁移在一个事务内补字段并更新两个版本号。
 迁移失败同时回滚 DDL 和版本号。
 迁移前后检查完整性与外键；不改写旧记录及片段。
 主键、外键和部分唯一索引约束记录归属与运行数量。
@@ -151,7 +152,7 @@ Platform/ViewState 仅为系统 State 别名，避开 SDK 27 同名宏。
 
 业务库和 JSON 备份职责分开。
 主库使用 Workspace.sqlite。
-JSON 使用 Unix 毫秒日期和 schemaVersion=4；解码继续接受 V1–V3。
+JSON 使用 Unix 毫秒日期和 schemaVersion=5；解码继续接受 V1–V4。
 WorkspaceState 只在非检查点提交后排队备份。
 BackupService 留在主线程，BackupArchive actor 串行执行文件操作。
 编码、校验与轮换在后台执行；同日排队只保留最新快照。

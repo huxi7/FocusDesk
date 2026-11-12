@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖 Foundation、计划值类型、日界默认值、提醒偏好和 ReminderLedger 的恢复账本。
- * [OUTPUT]: 提供 V4 工作区快照；读取 V1–V3 时补齐提醒、计划与到达默认值。
+ * [INPUT]: 依赖 Foundation、计划值类型、分类颜色令牌、日界默认值、提醒偏好和 ReminderLedger 的恢复账本。
+ * [OUTPUT]: 提供 V5 工作区快照；读取 V1–V4 时补齐分类颜色、仪式账本、提醒、计划与到达默认值。
  * [POS]: Domain 的数据契约；存储模型不得越过此边界。统计时区与日界共同决定统计日。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -15,6 +15,8 @@ struct CategoryRecord: Identifiable, Codable, Equatable, Sendable {
     var createdAt: Date
     var updatedAt: Date
     var isArchived: Bool = false
+    /// 分类颜色令牌；nil 表示尚未分配，界面按系统灰呈现。
+    var colorToken: String? = nil
 }
 
 struct SegmentRecord: Identifiable, Codable, Equatable, Sendable {
@@ -52,8 +54,16 @@ struct RecoveryRecord: Codable, Equatable, Sendable {
     var isPending: Bool { pendingStart != nil && pendingEnd != nil }
 }
 
+/// 日结束仪式的账本。只记录已经发生的事实，不派生任何统计。
+struct RitualState: Codable, Equatable, Sendable {
+    /// 最近一次完成收束的统计日。
+    var lastRitualDay: CalendarDay?
+    /// 最近一次达成庆祝的统计日。
+    var lastCelebratedDay: CalendarDay?
+}
+
 struct WorkspaceSnapshot: Codable, Equatable, Sendable {
-    static let currentVersion = 4
+    static let currentVersion = 5
     var schemaVersion: Int = Self.currentVersion
     var exportedAt: Date
     var timeZoneIdentifier: String
@@ -70,6 +80,8 @@ struct WorkspaceSnapshot: Codable, Equatable, Sendable {
     var arrivals: [ArrivalRecord] = []
     /// 实际统计日的额度历史；切换日界不重归日账本。
     var reminderLedger: [ReminderDayLedger] = []
+    /// V5 引入。第二阶段读取；本阶段只迁移与往返。
+    var ritualState = RitualState()
 
     /// 收工钟点；没有目标配置时取默认值。目标停用时仍然有效。
     var endOfDayMinutes: Int { dailyGoal?.endOfDayMinutes ?? DailyGoal.defaultEndOfDayMinutes }
@@ -110,7 +122,7 @@ struct DailySummary {
 extension WorkspaceSnapshot {
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, exportedAt, timeZoneIdentifier, dayStartHour, categories, sessions, recovery, dailyGoal, countdowns
-        case reminderPreferences, nextFirstTask, arrivals, reminderLedger
+        case reminderPreferences, nextFirstTask, arrivals, reminderLedger, ritualState
     }
 
     init(from decoder: Decoder) throws {
@@ -123,7 +135,10 @@ extension WorkspaceSnapshot {
         exportedAt = try values.decode(Date.self, forKey: .exportedAt)
         timeZoneIdentifier = try values.decode(String.self, forKey: .timeZoneIdentifier)
         dayStartHour = version < 3 ? DayBoundary.defaultStartHour : try values.decode(Int.self, forKey: .dayStartHour)
-        categories = try values.decode([CategoryRecord].self, forKey: .categories)
+        var decodedCategories = try values.decode([CategoryRecord].self, forKey: .categories)
+        // V5 之前没有颜色令牌，按创建顺序补齐，与 SQLite 迁移同一条规则。
+        if version < 5 { CategoryPalette.assignMissing(&decodedCategories) }
+        categories = decodedCategories
         sessions = try values.decode([SessionRecord].self, forKey: .sessions)
         recovery = try values.decodeIfPresent(RecoveryRecord.self, forKey: .recovery)
         dailyGoal = try values.decodeIfPresent(DailyGoal.self, forKey: .dailyGoal)
@@ -133,5 +148,6 @@ extension WorkspaceSnapshot {
         nextFirstTask = try values.decodeIfPresent(NextFirstTask.self, forKey: .nextFirstTask)
         arrivals = try values.decodeIfPresent([ArrivalRecord].self, forKey: .arrivals) ?? []
         reminderLedger = try values.decodeIfPresent([ReminderDayLedger].self, forKey: .reminderLedger) ?? []
+        ritualState = try values.decodeIfPresent(RitualState.self, forKey: .ritualState) ?? RitualState()
     }
 }

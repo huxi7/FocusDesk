@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖同一 SQLite 连接、V4 快照与 Codable 值类型。
- * [OUTPUT]: 读写目标、倒计时、提醒和账本 JSON；迁移时补齐旧目标字段。
+ * [OUTPUT]: 读写目标、倒计时、提醒、账本和仪式状态 JSON；迁移时补齐旧目标字段。
  * [POS]: 参与调用方事务；JSON 日期保留 Foundation Double 精度，不打开连接或单独提交。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -57,6 +57,9 @@ enum SQLitePlanStorage {
         }
         if old?.reminderLedger != new.reminderLedger {
             try connection.execute("UPDATE workspace SET reminder_ledger = ? WHERE id = 1", [.text(try encode(new.reminderLedger))])
+        }
+        if old?.ritualState != new.ritualState {
+            try connection.execute("UPDATE workspace SET ritual_state = ? WHERE id = 1", [.text(try encode(new.ritualState))])
         }
         let retained = Set(new.countdowns.map(\.id))
         for record in old?.countdowns ?? [] where !retained.contains(record.id) {

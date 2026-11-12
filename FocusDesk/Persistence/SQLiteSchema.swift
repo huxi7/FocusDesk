@@ -1,13 +1,14 @@
 /**
  * [INPUT]: 依赖 SQLiteConnection 的事务、PRAGMA 查询与存储提供的完整快照校验。
- * [OUTPUT]: 提供 V4 六表结构；V1–V3 原子升级，旧 V4 原子补账本列。
+ * [OUTPUT]: 提供 V5 六表结构；V1–V4 原子升级，旧 V5 原子补账本列。
  * [POS]: SQLite 唯一结构定义；完整快照校验先于迁移提交，失败回滚 DDL、目标 JSON 与版本。
+ *        V5 迁移按创建顺序为分类补齐颜色令牌。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
 
 enum SQLiteSchema {
-    static let version: Int64 = 4
+    static let version: Int64 = 5
     static let applicationID: Int64 = 0x4644534B
     private static let tableNames: Set<String> = ["categories", "sessions", "segments", "workspace", "recovery", "countdowns"]
 
@@ -57,6 +58,7 @@ enum SQLiteSchema {
                     try connection.execute("ALTER TABLE workspace ADD COLUMN reminder_ledger TEXT NOT NULL DEFAULT '[]'")
                 }
                 if existingVersion < version {
+                    try assignCategoryColors(connection)
                     try SQLitePlanStorage.upgradeGoals(connection)
                     try connection.execute("UPDATE workspace SET schema_version = \(version)")
                     try connection.execute("PRAGMA user_version = \(version)")
@@ -70,6 +72,19 @@ enum SQLiteSchema {
             throw FocusDeskError.persistence("数据库结构与版本不一致。原有数据已保留。")
         }
         try verifyIntegrity(connection)
+    }
+
+    /// V5 迁移：按创建顺序为缺少颜色的分类分配令牌。已有令牌保持不动。
+    /// 与 CategoryPalette.assignMissing 同一条规则，顺序由 created_at 与 rowid 决定。
+    private static func assignCategoryColors(_ connection: SQLiteConnection) throws {
+        let rows = try connection.query("SELECT id, color_token FROM categories ORDER BY created_at, rowid")
+        var assigned = try rows.compactMap { try $0.optionalText(1) }
+        for row in rows {
+            guard try row.optionalText(1) == nil else { continue }
+            let token = CategoryPalette.nextToken(existing: assigned)
+            try connection.execute("UPDATE categories SET color_token = ? WHERE id = ?", [.text(token), .uuid(try row.uuid(0))])
+            assigned.append(token)
+        }
     }
 
     private static func verifyIntegrity(_ connection: SQLiteConnection) throws {
@@ -93,8 +108,14 @@ enum SQLiteSchema {
 
     /// 从指定版本升到当前版本所需的语句；新建库从 V1 结构起步，与旧库走同一条路径。
     private static func upgradeStatements(from existing: Int64) -> [String] {
-        (existing < 2 ? v2Statements : []) + (existing < 3 ? v3Statements : []) + (existing < 4 ? v4Statements : [])
+        (existing < 2 ? v2Statements : []) + (existing < 3 ? v3Statements : [])
+            + (existing < 4 ? v4Statements : []) + (existing < 5 ? v5Statements : [])
     }
+
+    private static let v5Statements = [
+        "ALTER TABLE categories ADD COLUMN color_token TEXT",
+        "ALTER TABLE workspace ADD COLUMN ritual_state TEXT NOT NULL DEFAULT '{}'"
+    ]
 
     private static let v4Statements = [
         "ALTER TABLE workspace ADD COLUMN reminder_preferences TEXT NOT NULL DEFAULT '{}'",

@@ -9,6 +9,7 @@ RecoveryTests.swift: 检查点恢复、多段确认、反复重开与时钟跳�
 TimeMathTests.swift: 午夜交集、夏令时日、秒精度、空记录边界与最早片段排序；显式设日界 0。
 DayBoundaryTests.swift: H = 0 与午夜一致；H = 4 的跨日界、夏令时、月历、周起点、倒计时、设置与往返。
 EditingTests.swift: 补记、跨日修正、分类归属与非法草稿拒绝。
+CategoryPaletteTests.swift: 验证颜色令牌分配、回绕、合法性、按创建顺序补色与 V4 备份导入。
 SnapshotCodecTests.swift: JSON 往返、运行副本冻结与替换事务失败。
 SerializationPrecisionTests.swift: 小数 Date 往返、即时文件恢复与未来时间拒绝。
 SQLiteTestAccess.swift: 独立 SQLite3 连接注入 trigger 故障并读取落盘证据。
@@ -19,7 +20,7 @@ ReviewPerformanceTests.swift: 验证格式器隔离、原生侧栏按钮位置�
 WorkbenchRenderingTests.swift: 检查工作台与旧版设置卡片；覆盖提醒展开区的浅深色和窄窗。
 InterfacePreviewTests.swift: 验证正式身份拒绝入口、内存示例隔离与编辑保护反馈。
 WorkbenchNavigationTests.swift: 验证计划直达、设置原地编辑、已有草稿保护和取消不写快照。
-PlanPersistenceTests.swift: 验证 V1–V3 到 V4 的原子迁移、DDL 与完整快照校验回滚、计划和账本往返。
+PlanPersistenceTests.swift: 验证 V1–V4 到 V5 的原子迁移与分类补色、DDL 与完整快照校验回滚、计划和账本往返。
 BackupTests.swift: 分级轮换、轮换时机、等价不重写、检查点不触发、写盘故障和手动导出；显式启用一年规模基准。
 BackupRetentionTests.swift: 验证按日、周、月保留的并集、跨年 ISO 周与空缺月份。
 LoginItemTests.swift: 注入假登录项，验证状态映射、失败回读、需要批准与错误转换。

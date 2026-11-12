@@ -83,7 +83,8 @@ func endedSession(
 
 func validSnapshot(now: Date = testDate("2026-10-28T12:00:00Z")) -> WorkspaceSnapshot {
     let start = now.addingTimeInterval(-3_600)
-    let category = CategoryRecord(name: "数学", createdAt: start, updatedAt: start)
+    // 单分类样本：V5 迁移按创建顺序分配第一个令牌，与此处保持一致。
+    let category = CategoryRecord(name: "数学", createdAt: start, updatedAt: start, colorToken: CategoryPalette.tokens[0])
     let session = endedSession(start: start, end: now.addingTimeInterval(-1_800), categoryID: category.id)
     return WorkspaceSnapshot(
         exportedAt: now, timeZoneIdentifier: "Asia/Shanghai",

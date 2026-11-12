@@ -28,7 +28,7 @@ struct ReminderDataTests {
         object["dailyGoal"] = goal
         let decoded = try SnapshotCodec.decode(JSONSerialization.data(withJSONObject: object), now: snapshot.exportedAt)
         #expect(decoded == snapshot)
-        #expect(decoded.schemaVersion == 4)
+        #expect(decoded.schemaVersion == WorkspaceSnapshot.currentVersion)
         #expect(decoded.dailyGoal?.floorSeconds == min(7200, target))
         #expect(decoded.endOfDayMinutes == 1410)
         #expect(decoded.reminderPreferences == ReminderPreferences())

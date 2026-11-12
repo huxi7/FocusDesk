@@ -1,7 +1,8 @@
 # Domain/
 > L2 | 父级: ../CLAUDE.md
 
-Records.swift: 定义 V4 业务快照。读取 V1–V3 时补齐提醒默认值。
+Records.swift: 定义 V5 业务快照。读取 V1–V4 时补齐分类颜色、仪式账本与提醒默认值。
+CategoryPalette.swift: 定义分类颜色的固定令牌与自动分配。界面映射为系统语义色，Domain 不引用 SwiftUI。
 WorkspaceState.swift: 持有唯一快照；统一提交、错误与备份。成功替换更新标识，检查点不刷新备份。
 DayBoundary.swift: 定义公历日期 CalendarDay 与统计日界 DayBoundary；统计日的唯一实现。
 FocusPlan.swift: 定义每日目标与公历倒计时；计算日期流逝进度。倒计时的今天由调用方按统计日传入。
@@ -19,10 +20,10 @@ ReviewSummary.swift: 按统计日计算七日汇总，周从周一的日界开�
 SessionStore.swift: 定义存储、备份能力边界和统一错误。
 FocusClock.swift: 注入墙上时间与包含睡眠的持续时间。
 TimeMath.swift: 按统计日区间做单次片段交集，供记录筛选与分类累计复用；calendar 只做钟点计算。
-SnapshotValidator.swift: 校验状态、引用与重叠，未来校验容忍 1 毫秒序列化误差。
+SnapshotValidator.swift: 校验状态、引用、颜色令牌与重叠，未来校验容忍 1 毫秒序列化误差。
 SnapshotCodec.swift: 编解码版本化 JSON；冻结导出副本。
 SessionController.swift: 维护计时状态机与开始草稿；提交交回 WorkspaceState。
-SessionEditing.swift: 统一提交补记、修正、日界与提醒事实；恢复核对完整保护基线并发布替换标识。
+SessionEditing.swift: 统一提交补记、修正、日界、分类颜色与提醒事实；恢复核对完整保护基线并发布替换标识。
 
 时钟跳变时保留检查点前的事实，暂停等待核对。
 导入拒绝未来片段；时钟回拨保留已有历史证据。
