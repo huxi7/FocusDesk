@@ -59,6 +59,21 @@ struct CategoryTotalsTests {
         #expect(rig.controller.snapshot.categories.map(\.name) == ["英语"])
     }
 
+    @Test("改色保留其他字段，未知颜色被拒绝")
+    func recolorCategory() throws {
+        let rig = try TestRig(now: testDate("2026-11-05T12:00:00Z"))
+        try rig.controller.saveCategory(id: nil, name: "数学")
+        let category = try #require(rig.controller.snapshot.categories.first)
+        try rig.controller.saveCategory(id: category.id, name: "高等数学", colorToken: "teal")
+        let updated = try #require(rig.controller.snapshot.categories.first)
+        #expect(updated.name == "高等数学")
+        #expect(updated.colorToken == "teal")
+        #expect(updated.id == category.id)
+        #expect(throws: (any Error).self) {
+            try rig.controller.saveCategory(id: category.id, name: "高等数学", colorToken: "magenta")
+        }
+    }
+
     @Test("已被记录引用的分类禁止删除")
     func deleteCategoryWithSessionsIsRejected() throws {
         let rig = try TestRig(now: testDate("2026-11-05T12:00:00Z"))

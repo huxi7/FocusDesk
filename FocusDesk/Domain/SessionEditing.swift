@@ -61,21 +61,30 @@ extension SessionController {
     }
 
     func saveCategory(id: UUID?, name: String) throws {
+        try saveCategory(id: id, name: name, colorToken: nil)
+    }
+
+    /// 编辑分类名称与颜色。colorToken 为 nil 时保留原值；新建时 nil 表示自动分配。
+    func saveCategory(id: UUID?, name: String, colorToken: String?) throws {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { throw FocusDeskError.invalid("请输入分类名称。") }
         let normalized = SnapshotValidator.normalizedName(name)
         guard !snapshot.categories.contains(where: { $0.id != id && SnapshotValidator.normalizedName($0.name) == normalized }) else {
             throw FocusDeskError.invalid("已有同名分类。")
         }
+        if let colorToken, !CategoryPalette.isValid(colorToken) {
+            throw FocusDeskError.invalid("分类颜色无效。")
+        }
         let reading = try checkedReading()
         var next = snapshot
         if let id {
             guard let index = next.categories.firstIndex(where: { $0.id == id }) else { throw FocusDeskError.invalid("分类已不存在。") }
             next.categories[index].name = name
+            if let colorToken { next.categories[index].colorToken = colorToken }
             next.categories[index].updatedAt = reading.wall
         } else {
             // 新分类领取第一个未被使用的颜色；颜色只用于加速识别。
-            let token = CategoryPalette.nextToken(existing: next.categories.map(\.colorToken))
+            let token = colorToken ?? CategoryPalette.nextToken(existing: next.categories.map(\.colorToken))
             next.categories.append(CategoryRecord(name: name, createdAt: reading.wall, updatedAt: reading.wall,
                                                   colorToken: token))
         }
