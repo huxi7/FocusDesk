@@ -1,7 +1,8 @@
 /**
- * [INPUT]: 依赖统计日裁切片段、记录快照、DayBoundary 与记录动作。
- * [OUTPUT]: 展示所选统计日的到达事实、累计、片段行与原记录选择入口。
+ * [INPUT]: 依赖统计日裁切片段、记录快照、DayBoundary、记录动作与 CategoryLabel 的分类色点。
+ * [OUTPUT]: 展示所选统计日的到达事实、累计、片段行与原记录选择入口；每行的分类名前带分类色点。
  * [POS]: 记录详情的时间索引；内容边距与滚动条边距独立，滚动条沿分栏外缘。
+ *        色点沿正文左缘排成一列，分类名紧随其后。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -65,8 +66,12 @@ struct ReviewDayTimeline: View {
                                     .padding(.top, FocusDesign.Space.row).padding(.horizontal, FocusDesign.Space.row)
                                 ForEach(unsegmented) { session in
                                     Button { locallySelectedSessionID = session.id; select(session.id) } label: {
-                                        HStack {
-                                            Text(session.title).lineLimit(2)
+                                        HStack(alignment: .firstTextBaseline) {
+                                            VStack(alignment: .leading, spacing: FocusDesign.Space.tight) {
+                                                Text(session.title).lineLimit(2)
+                                                CategoryLabel(categoryID: session.categoryID, in: snapshot)
+                                                    .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                                            }
                                             Spacer()
                                             Text(FocusPresentation.status(session.status)).foregroundStyle(.secondary)
                                         }.padding(FocusDesign.Space.row).contentShape(Rectangle())
@@ -117,7 +122,7 @@ struct ReviewDayTimeline: View {
                     Text(span.title).font(.body.weight(.medium)).lineLimit(2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     HStack(alignment: .firstTextBaseline, spacing: FocusDesign.Space.control) {
-                        Text(FocusPresentation.categoryName(span.categoryID, in: snapshot))
+                        CategoryLabel(categoryID: span.categoryID, in: snapshot)
                             .lineLimit(2).help(FocusPresentation.categoryName(span.categoryID, in: snapshot))
                         Spacer(minLength: 4)
                         Text(TimeMath.formatDuration(span.end.timeIntervalSince(span.start)))

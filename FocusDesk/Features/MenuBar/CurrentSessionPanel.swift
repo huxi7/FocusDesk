@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖浮窗间距、计时状态、显示时钟与动作成功回调。
- * [OUTPUT]: 提供原计时按钮与 MenuSessionActions；成功提交后才回报提醒动作。
+ * [INPUT]: 依赖浮窗间距、计时状态、显示时钟、动作成功回调与 CategoryLabel 的分类色点。
+ * [OUTPUT]: 提供原计时按钮与 MenuSessionActions；成功提交后才回报提醒动作。当前事项的分类名前带色点。
  * [POS]: 暂停与继续共用 Command-Shift-P；动作回报不要求集成方再次提交。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -19,7 +19,7 @@ struct CurrentSessionPanel: View {
                         .font(.system(size: 16, weight: .semibold)).lineLimit(3)
                         .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
                     HStack {
-                        Text(FocusPresentation.categoryName(session.categoryID, in: controller.snapshot))
+                        CategoryLabel(categoryID: session.categoryID, in: controller.snapshot)
                         Spacer()
                         Text(FocusPresentation.status(session.status))
                     }.font(.caption).foregroundStyle(.secondary)

@@ -1,14 +1,14 @@
 /**
- * [INPUT]: 依赖目标草稿、设置绑定与独立内存控制器。
- * [OUTPUT]: 验证保底冲突保留草稿、停用时保存收工、失败保留字段和偏好绑定回滚。
- * [POS]: 设置与编辑语义验收；原生控件布局另由 WorkbenchRenderingTests 验证。
+ * [INPUT]: 依赖目标草稿、SettingsForm 的偏好绑定、MenuBarPreview 的固定示例、设置源码目录与独立内存控制器。
+ * [OUTPUT]: 验证目标草稿保留、偏好绑定回读、保存失败只标记所属字段、日界失败回读、菜单栏预览随偏好变化、设置模块不含分类与目标编辑。
+ * [POS]: 设置与编辑语义验收；原生控件与工具栏布局另由 WorkbenchRenderingTests 验证。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
 import Testing
 @testable import FocusDesk
 
-@Suite("V4 设置与目标草稿")
+@Suite("设置与目标草稿")
 @MainActor
 struct ReminderSettingsTests {
     @Test("缩小目标保留保底和收工，明确修正后才可保存")
@@ -78,9 +78,9 @@ struct ReminderSettingsTests {
     @Test("设置绑定从当前偏好回读并保留其他字段")
     func settingsBindingsReadCurrentSnapshot() throws {
         let rig = try TestRig()
-        let settings = ReminderSettings(controller: rig.controller)
-        let title = settings.preference(\.showsTitle)
-        let idle = settings.preference(\.idleDisplay)
+        let form = SettingsForm(controller: rig.controller)
+        let title = form.preference(\.showsTitle, field: .showsTitle)
+        let idle = form.preference(\.idleDisplay, field: .idleDisplay)
         title.wrappedValue = false
         idle.wrappedValue = .todayTotal
         #expect(!title.wrappedValue)
@@ -98,21 +98,102 @@ struct ReminderSettingsTests {
     @Test("设置绑定保存失败回读真实值，重试保留其他字段")
     func failedBindingSaveReadsPersistedValue() throws {
         let rig = try TestRig()
-        let settings = ReminderSettings(controller: rig.controller)
-        let title = settings.preference(\.showsTitle)
-        let pause = settings.preference(\.pauseReminderMinutes)
+        let form = SettingsForm(controller: rig.controller)
+        let title = form.preference(\.showsTitle, field: .showsTitle)
+        let pause = form.preference(\.pauseReminderMinutes, field: .pauseReminder)
         let before = rig.controller.snapshot
         rig.store.failSaves = true
         title.wrappedValue = false
         pause.wrappedValue = 25
         #expect(title.wrappedValue && pause.wrappedValue == 10)
         #expect(rig.controller.snapshot == before && rig.store.snapshot == before)
-        #expect(rig.controller.errorMessage != nil)
+        #expect(form.failure(.showsTitle) != nil && form.failure(.pauseReminder) != nil)
         rig.store.failSaves = false
         title.wrappedValue = false
         pause.wrappedValue = 25
         #expect(!title.wrappedValue && pause.wrappedValue == 25)
+        #expect(form.failure(.showsTitle) == nil && form.failure(.pauseReminder) == nil)
         #expect(rig.controller.errorMessage == nil)
         #expect(rig.controller.snapshot == rig.store.snapshot)
+    }
+
+    // MARK: - 设置分区与行内失败
+
+    @Test("设置页只有显示、提醒、时间、数据四个分区")
+    func sectionsAreFixed() {
+        #expect(SettingsSection.allCases.map(\.rawValue) == ["显示", "提醒", "时间", "数据"])
+    }
+
+    @Test("保存失败只标记所属字段；重复失败产生新失败值；重试成功后清除")
+    func failureStaysOnItsField() throws {
+        let rig = try TestRig()
+        let form = SettingsForm(controller: rig.controller)
+        let pause = form.preference(\.pauseReminderMinutes, field: .pauseReminder)
+        rig.store.failSaves = true
+        pause.wrappedValue = 25
+        let first = try #require(form.failures[.pauseReminder])
+        #expect(first.message.contains("保存失败"))
+        #expect(form.failures.count == 1, "其他字段不标红")
+        #expect(rig.controller.errorMessage == nil, "文案归属字段行，页面底部不重复显示")
+        pause.wrappedValue = 25
+        #expect(form.failures[.pauseReminder] != first, "连续失败同样驱动控件回读")
+        rig.store.failSaves = false
+        form.preference(\.showsTitle, field: .showsTitle).wrappedValue = false
+        #expect(form.failure(.pauseReminder) != nil, "其他字段保存成功不掩盖未保存的字段")
+        pause.wrappedValue = 25
+        #expect(form.failures.isEmpty)
+        #expect(rig.controller.snapshot.reminderPreferences.pauseReminderMinutes == 25)
+        #expect(!rig.controller.snapshot.reminderPreferences.showsTitle)
+        rig.store.failSaves = true
+        pause.wrappedValue = 30
+        form.clearFailures()
+        #expect(form.failures.isEmpty, "切换分区丢弃旧分区的失败提示")
+    }
+
+    @Test("日界保存失败回读当前值并标记所属行，重试成功后清除")
+    func failedDayStartReadsCurrentValue() throws {
+        let rig = try TestRig()
+        let form = SettingsForm(controller: rig.controller)
+        let hour = form.dayStartHour
+        rig.store.failSaves = true
+        hour.wrappedValue = 2
+        #expect(hour.wrappedValue == DayBoundary.defaultStartHour)
+        #expect(form.failure(.dayStart) != nil && form.failures.count == 1)
+        rig.store.failSaves = false
+        hour.wrappedValue = 2
+        #expect(hour.wrappedValue == 2 && rig.store.snapshot.dayStartHour == 2)
+        #expect(form.failures.isEmpty)
+    }
+
+    @Test("菜单栏预览使用固定示例，文案与样式随显示偏好变化")
+    func menuBarPreviewFollowsPreferences() {
+        var preferences = ReminderPreferences()
+        let initial = MenuBarPreview.presentation(preferences)
+        #expect(initial.text == "英语阅读 暂停 12:07")
+        #expect(initial.severity == .attention && initial.style == .coloredText)
+        #expect(MenuBarPreview.presentation(preferences) == initial, "示例不随真实时间变化")
+        preferences.showsTitle = false
+        preferences.pausedDisplay = .sessionTotal
+        preferences.alertStyle = .dot
+        let changed = MenuBarPreview.presentation(preferences)
+        #expect(changed.text == "暂停 25:00")
+        #expect(changed.severity == .attention && changed.style == .dot)
+    }
+
+    @Test("设置模块不含分类编辑与原地目标编辑")
+    func settingsSourcesExcludeCategoryAndGoalEditing() throws {
+        let directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("FocusDesk/Features/Settings", isDirectory: true)
+        let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "swift" }
+        #expect(files.contains { $0.lastPathComponent == "SettingsView.swift" })
+        let removed = ["CategoryEditor", "saveCategory", "archiveCategory", "deleteCategory",
+                       "DailyGoalEditor", "showGoalEditor(on:", "settings.addCategory", "settings.setupGoal"]
+        for file in files {
+            let source = try String(contentsOf: file, encoding: .utf8)
+            for token in removed {
+                #expect(!source.contains(token), "\(file.lastPathComponent) 不应再出现 \(token)")
+            }
+        }
     }
 }

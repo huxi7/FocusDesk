@@ -1,6 +1,7 @@
 /**
- * [INPUT]: 依赖 SwiftUI、Domain 值类型与 SessionController。
+ * [INPUT]: 依赖 SwiftUI、Domain 值类型、SessionController 与 CategoryMenuLabel 的色点选项。
  * [OUTPUT]: 提供日期和时长格式、补记默认时段、分类选择按钮与错误提示；主线程按时区和格式复用日历格式器。
+ *           分类选择按钮的当前值与每个选项都带分类色点。
  * [POS]: Features 的显示边界；时间事实仍由 Domain 计算。统计日经由 DayBoundary，片段起止按真实钟点显示。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -78,9 +79,9 @@ struct CategoryPicker: View {
 
     var body: some View {
         Picker("分类", selection: $selection) {
-            Text("未分类").tag(Optional<UUID>.none)
+            CategoryMenuLabel("未分类", token: nil).tag(Optional<UUID>.none)
             ForEach(choices) { category in
-                Text(category.name + (category.isArchived ? "（已归档）" : ""))
+                CategoryMenuLabel(category.name + (category.isArchived ? "（已归档）" : ""), token: category.colorToken)
                     .tag(Optional(category.id))
             }
         }

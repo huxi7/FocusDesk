@@ -1,7 +1,8 @@
 /**
- * [INPUT]: 依赖记录片段、统计日交集、NoteInput 与备注基线校验动作。
+ * [INPUT]: 依赖记录片段、统计日交集、NoteInput、备注基线校验动作与 CategoryLabel 的分类色点。
  * [OUTPUT]: 提供左右摘要与固定的“编辑”“删除”入口；片段和备注在下方滚动。
- * [POS]: 片段图按实际时间比例绘制；删除复用记录页确认动作。
+ *           摘要的分类名前带分类色点。
+ * [POS]: 片段图按实际时间比例绘制，保留系统强调色；删除复用记录页确认动作。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -93,7 +94,8 @@ struct SessionDetail: View {
                     VStack(alignment: .leading, spacing: FocusDesign.Space.control) {
                         Text(session.title).font(FocusDesign.title).textSelection(.enabled)
                             .lineLimit(3).help(session.title)
-                        Text(metaLine).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                        CategoryLabel(metaLine, token: CategoryColor.token(for: session.categoryID, in: controller.snapshot))
+                            .font(.callout).foregroundStyle(.secondary).lineLimit(2)
                     }.frame(maxWidth: .infinity, alignment: .leading)
                     VStack(alignment: .trailing, spacing: FocusDesign.Space.tight) {
                         Text("当天投入").font(.caption).foregroundStyle(.secondary)
@@ -122,6 +124,7 @@ struct SessionDetail: View {
         .accessibilityIdentifier("history.summary")
     }
 
+    /// 分类名排在首位，色点紧贴其前。
     private var metaLine: String {
         var parts = [FocusPresentation.categoryName(session.categoryID, in: controller.snapshot)]
         if session.status != .ended { parts.append(FocusPresentation.status(session.status)) }

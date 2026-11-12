@@ -1,6 +1,7 @@
 /**
- * [INPUT]: 依赖计时控制器、工作区替换标识、结束草稿与提醒外壳回调。
+ * [INPUT]: 依赖计时控制器、工作区替换标识、结束草稿、提醒外壳回调与 CategoryMenuLabel 的色点选项。
  * [OUTPUT]: 提供即时计时、提醒事实、明日草稿与备注；普通浮窗只显示计时和今日摘要。
+ *           分类选择与最近事项的菜单选项带分类色点。
  * [POS]: 原按钮成功后回报动作；替换工作区后清除旧草稿，窗口模式交回外壳。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -134,10 +135,13 @@ struct MenuPanel: View {
     private var recentMenu: some View {
         Menu("最近事项") {
             ForEach(recentSessions) { session in
-                Button("\(session.title) · \(FocusPresentation.categoryName(session.categoryID, in: controller.snapshot))") {
+                Button {
                     controller.draftTitle = session.title
                     controller.draftCategoryID = controller.snapshot.categories.first { $0.id == session.categoryID && !$0.isArchived }?.id
                     titleFocused = true
+                } label: {
+                    CategoryMenuLabel("\(session.title) · \(FocusPresentation.categoryName(session.categoryID, in: controller.snapshot))",
+                                      token: CategoryColor.token(for: session.categoryID, in: controller.snapshot))
                 }
             }
         }

@@ -2,6 +2,7 @@
  * [INPUT]: 依赖共享导航、控制器、功能页面与 WindowAttachment。
  * [OUTPUT]: 提供业务导航与编辑弹层；保留原生侧栏按钮，按窗口宽度选择密度。
  * [POS]: 唯一普通窗口；系统负责侧栏按钮位置与收放，页面共享编辑保护。
+ *        侧栏主导航依次为概览、记录、计划、分类；分类页自己持有编辑弹层，并登记页面保护。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -69,6 +70,8 @@ struct WorkbenchView: View {
             HistoryView(controller: controller, navigation: navigation, compactToolbar: compactToolbar)
         case .plan:
             PlanView(controller: controller, plan: plan, navigation: navigation)
+        case .categories:
+            CategoryView(controller: controller, navigation: navigation)
         case .settings:
             SettingsView(controller: controller, backup: backup, navigation: navigation)
         case .preview:
@@ -86,6 +89,8 @@ struct WorkbenchView: View {
                 .tag(WorkbenchPage.records).accessibilityIdentifier("review.records")
             Label("计划", systemImage: "calendar")
                 .tag(WorkbenchPage.plan).accessibilityIdentifier("workbench.plan")
+            Label("分类", systemImage: "tag")
+                .tag(WorkbenchPage.categories).accessibilityIdentifier("workbench.categories")
         }
         .listStyle(.sidebar)
         .safeAreaInset(edge: .bottom, spacing: 0) {

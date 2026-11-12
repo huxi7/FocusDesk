@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖 PreviewWorkspace、SessionIdentityFields、真实计划页、时间轴、编辑弹层与 DayBoundary。
- * [OUTPUT]: 提供开发版界面预览；切换内容、宽度、外观并打开真实表单。
+ * [INPUT]: 依赖 PreviewWorkspace、SessionIdentityFields、真实计划页、时间轴、编辑弹层、DayBoundary 与 CategoryLabel。
+ * [OUTPUT]: 提供开发版界面预览；切换内容、宽度、外观并打开真实表单。分类颜色区列出示例分类与未分类的色点。
  * [POS]: 工作台内的组件验收页；所有操作只提交到隔离示例工作区。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -139,6 +139,19 @@ private struct PreviewGallery: View {
                                   edit: { editor = .session($0) }, delete: { _ in })
                     .frame(height: 280)
                     .overlay { RoundedRectangle(cornerRadius: FocusDesign.cornerRadius).strokeBorder(.separator) }
+            }
+            section("分类颜色") {
+                FocusSurface {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), alignment: .leading)], alignment: .leading,
+                              spacing: FocusDesign.Space.row) {
+                        ForEach(workspace.controller.snapshot.categories) { category in
+                            CategoryLabel(category.name, token: category.colorToken).lineLimit(1)
+                        }
+                        CategoryLabel(categoryID: nil, in: workspace.controller.snapshot)
+                    }
+                    .font(FocusDesign.detail)
+                }
+                .accessibilityIdentifier("preview.categoryColors")
             }
             section("字段与输入") {
                 FocusSurface {

@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖 DailyGoalDraft、计划控制器、分类快照与共享编辑外壳。
- * [OUTPUT]: 编辑目标、保底、收工钟点与统计分类；停用目标仍可保存收工时间。
+ * [INPUT]: 依赖 DailyGoalDraft、计划控制器、分类快照、共享编辑外壳与 CategoryLabel 的分类色点。
+ * [OUTPUT]: 编辑目标、保底、收工钟点与统计分类；停用目标仍可保存收工时间。分类勾选项的名称前带色点。
  * [POS]: 工作台弹层冻结目标草稿；失败保留输入，冲突须重新载入。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -91,13 +91,16 @@ struct DailyGoalEditor: View {
                         } else {
                             VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
                                 ForEach(categories) { category in
-                                    Toggle(category.name + (category.isArchived ? "（已归档）" : ""), isOn: Binding(
+                                    Toggle(isOn: Binding(
                                         get: { draft.selectedIDs.contains(category.id) },
                                         set: { selected in
                                             if selected { draft.selectedIDs.insert(category.id) }
                                             else { draft.selectedIDs.remove(category.id) }
                                         }
-                                    ))
+                                    )) {
+                                        CategoryLabel(category.name + (category.isArchived ? "（已归档）" : ""),
+                                                      token: category.colorToken)
+                                    }
                                     .toggleStyle(.checkbox)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                 }

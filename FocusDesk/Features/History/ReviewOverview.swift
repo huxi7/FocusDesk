@@ -2,6 +2,7 @@
  * [INPUT]: 依赖 FocusDesign、七日汇总、片段洞察、DayBoundary、Swift Charts 与回顾导航。
  * [OUTPUT]: 累计与日均并列，日投入与节奏各占整行；七个固定图表槽位显示所选日期。
  * [POS]: 区块按可见区域创建；分配区独立响应宽度，日期和事项点击进入记录页。
+ *        每日投入柱形与节奏时间带旁没有分类名，保留系统强调色；只有分配区按分类着色。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Charts

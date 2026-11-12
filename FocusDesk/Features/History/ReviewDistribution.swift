@@ -1,7 +1,9 @@
 /**
- * [INPUT]: 依赖分类汇总、聚合事项、片段成员关系、DayBoundary 与日期定位回调。
+ * [INPUT]: 依赖分类汇总、聚合事项、片段成员关系、DayBoundary、日期定位回调与 CategoryColor 的分类色。
  * [OUTPUT]: 提供分类占比与事项展开明细；首尾不叠加卡片边距。
+ *           分类行带色点，占比条使用分类色；事项行以所属分类的色点开头。
  * [POS]: 局部观察宽度，避免重算概览统计；汇总行展开来源，日期进入原记录。
+ *        事项色点的分类名由同页分类分配给出，悬停显示分类名。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -25,13 +27,15 @@ struct ReviewDistribution: View {
                     ForEach(summary.categories) { category in
                         VStack(spacing: FocusDesign.Space.control) {
                             HStack(alignment: .firstTextBaseline) {
-                                Text(category.name).lineLimit(2).help(category.name)
+                                CategoryLabel(category.name, token: token(category.categoryID))
+                                    .lineLimit(2).help(category.name)
                                 Spacer(minLength: 8)
                                 Text(FocusPresentation.shortDuration(category.duration)).monospacedDigit().fixedSize()
                                 Text(proportion(category.duration)).foregroundStyle(.secondary).monospacedDigit().fixedSize()
                             }.font(.callout)
                             ProgressView(value: summary.total > 0 ? category.duration / summary.total : 0)
-                                .tint(Color.accentColor).controlSize(.small).accessibilityHidden(true)
+                                .tint(CategoryColor.color(for: token(category.categoryID)))
+                                .controlSize(.small).accessibilityHidden(true)
                         }.accessibilityElement(children: .combine)
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
@@ -67,8 +71,13 @@ struct ReviewDistribution: View {
                     Image(systemName: expanded ? "chevron.down" : "chevron.right")
                         .font(.caption2).foregroundStyle(.secondary).frame(width: 10)
                         .accessibilityHidden(true)
-                    Text(task.title).font(.callout.weight(.medium)).lineLimit(2)
-                        .help(task.title)
+                    // 色点的分类名写在同区的分类分配里；标题重复的事项另在标题后写出分类名。
+                    HStack(alignment: .firstTextBaseline, spacing: FocusDesign.Space.tight) {
+                        CategoryDot(token: token(task.categoryID))
+                            .help(FocusPresentation.categoryName(task.categoryID, in: snapshot))
+                        Text(task.title).font(.callout.weight(.medium)).lineLimit(2)
+                            .help(task.title)
+                    }
                     if needsCategory {
                         Text(FocusPresentation.categoryName(task.categoryID, in: snapshot))
                             .font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -125,6 +134,11 @@ struct ReviewDistribution: View {
             }
         }
         .padding(.leading, FocusDesign.Space.group)
+    }
+
+    /// 分类条、色点与事项色点共用同一令牌；同一分类在本区只有一种颜色。
+    private func token(_ categoryID: UUID?) -> String? {
+        CategoryColor.token(for: categoryID, in: snapshot)
     }
 
     private var empty: some View {

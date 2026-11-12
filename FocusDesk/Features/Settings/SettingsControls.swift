@@ -1,26 +1,69 @@
 /**
- * [INPUT]: 依赖共享 EditorRow 和 SwiftUI 原生数值控件。
- * [OUTPUT]: 提供单行设置字段和可输入数值的步进控件。
- * [POS]: 设置沿用旧版字段高度与对齐；数值确认后提交。
+ * [INPUT]: 依赖共享 EditorRow、FocusDesign 间距与 SwiftUI 原生开关、数值控件。
+ * [OUTPUT]: 提供分区滚动页 SettingsPage、唯一字段行 SettingsRow、开关 SettingsSwitch、数值步进 SettingsNumber 与参数停用修饰 settingsParameter。
+ * [POS]: 设置四个分区共用的控件层。保存失败显示在所属行下方；参数停用时保留控件并降低不透明度。
+ *        数值在回车或失焦后提交，并回读实际值。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
 
-struct SettingsRow<Content: View>: View {
-    let title: String
+// MARK: - 分区滚动页
+
+/// 页面边距、区块间距与最大宽度同计划页。每个分区各用一个实例，滚动位置互不影响。
+struct SettingsPage<Content: View>: View {
     @ViewBuilder var content: Content
 
-    init(_ title: String, @ViewBuilder content: () -> Content) {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: FocusDesign.Space.section) { content }
+                .frame(maxWidth: FocusDesign.pageWidth)
+                .padding(FocusDesign.Space.page)
+                .frame(maxWidth: .infinity)
+        }
+    }
+}
+
+// MARK: - 字段行
+
+/// 左标签、右控件。failure 非空时在本行下方标红，其他行不受影响。
+struct SettingsRow<Content: View>: View {
+    let title: String
+    let failure: String?
+    @ViewBuilder var content: Content
+
+    init(_ title: String, failure: String? = nil, @ViewBuilder content: () -> Content) {
         self.title = title
+        self.failure = failure
         self.content = content()
     }
 
     var body: some View {
-        EditorRow(title) {
-            content.fixedSize()
+        VStack(alignment: .leading, spacing: FocusDesign.Space.tight) {
+            EditorRow(title) {
+                content.fixedSize()
+            }
+            if let failure {
+                Label(failure, systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption).foregroundStyle(.red)
+                    .textSelection(.enabled)
+                    .accessibilityIdentifier("settings.rowError")
+            }
         }
     }
 }
+
+struct SettingsSwitch: View {
+    let title: String
+    @Binding var isOn: Bool
+    let identifier: String
+
+    var body: some View {
+        Toggle(title, isOn: $isOn).labelsHidden().toggleStyle(.switch)
+            .accessibilityIdentifier(identifier)
+    }
+}
+
+// MARK: - 数值
 
 struct SettingsNumber: View {
     let title: String
@@ -53,5 +96,14 @@ struct SettingsNumber: View {
             if next != value { value = next }
         }
         draft = String(value)
+    }
+}
+
+// MARK: - 参数停用
+
+extension View {
+    /// 所属开关关闭时，参数保留原位与原值，只禁用并变淡。布局不移动。
+    func settingsParameter(active: Bool) -> some View {
+        disabled(!active).opacity(active ? 1 : 0.4)
     }
 }

@@ -2,10 +2,10 @@
 > L2 | 父级: ../CLAUDE.md
 
 MenuBarLabel.swift: 系统菜单栏读取提醒呈现值，显示等宽时长与等级；开发版带 Dev 前缀。
-MenuPanel.swift: 普通模式只显示计时与今日摘要；提醒模式增加事实与动作。工作区替换后清除草稿。
-CurrentSessionPanel.swift: 暂停与继续共用 Command-Shift-P；计时动作不占用 Return。
+MenuPanel.swift: 普通模式只显示计时与今日摘要；提醒模式增加事实与动作。工作区替换后清除草稿。分类选择与最近事项的菜单选项带色点。
+CurrentSessionPanel.swift: 暂停与继续共用 Command-Shift-P；计时动作不占用 Return。当前事项的分类名前带色点。
 SessionCompletion.swift: 分离备注草稿与载入基线；冲突拒绝覆盖，明确重新载入才替换草稿。
-PlanPreview.swift: 今日总量独立于分类目标；目标动作靠近进度，置顶倒计时突出天数。
+PlanPreview.swift: 今日总量独立于分类目标；目标动作靠近进度，置顶倒计时突出天数。目标的分类范围以顿号连接并各带色点，同属一段文字，在 360 点浮窗内换行。
 MenuReminderHeader.swift: 显示提醒起点与次数。只提供关闭、稍后与明日输入。
 
 结束提示八秒后收起；编辑、冲突和写盘失败保留草稿。

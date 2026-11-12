@@ -10,7 +10,8 @@ TimeMathTests.swift: 午夜交集、夏令时日、秒精度、空记录边界�
 DayBoundaryTests.swift: H = 0 与午夜一致；H = 4 的跨日界、夏令时、月历、周起点、倒计时、设置与往返。
 EditingTests.swift: 补记、跨日修正、分类归属与非法草稿拒绝。
 CategoryPaletteTests.swift: 验证颜色令牌分配、回绕、合法性、按创建顺序补色与 V4 备份导入。
-CategoryTotalsTests.swift: 验证分类累计投入的统计日裁切与窗口过滤，以及有记录的分类禁止删除。
+CategoryTotalsTests.swift: 验证分类累计投入的统计日裁切与窗口过滤，以及有记录或被每日目标统计的分类禁止删除。
+CategoryColorRenderingTests.swift: 验证令牌映射、按分类 ID 取令牌，以及时间轴、今日目标卡、分类选择、计划页与分配区的色点数量；从离屏位图识别圆形色块。
 SnapshotCodecTests.swift: JSON 往返、运行副本冻结与替换事务失败。
 SerializationPrecisionTests.swift: 小数 Date 往返、即时文件恢复与未来时间拒绝。
 SQLiteTestAccess.swift: 独立 SQLite3 连接注入 trigger 故障并读取落盘证据。
@@ -18,9 +19,10 @@ PersistenceTests.swift: SQLite 回滚、差量写入、回拨证据、精确重�
 FocusPlanTests.swift: 验证计划交错提交、日期边界和分类摘要范围。
 ReviewInsightsTests.swift: 验证事项聚合、日时间轴、小时交集、回拨一致与夏令时边界；显式设日界 0。
 ReviewPerformanceTests.swift: 验证格式器隔离、原生侧栏按钮位置与过渡可见；显式启用交互基准。
-WorkbenchRenderingTests.swift: 检查工作台与旧版设置卡片；覆盖提醒展开区的浅深色和窄窗。
+WorkbenchRenderingTests.swift: 检查工作台与设置四个分区；覆盖分段切换、行内失败不重建控件、关闭后参数占位，以及浅深色和窄窗。
 InterfacePreviewTests.swift: 验证正式身份拒绝入口、内存示例隔离与编辑保护反馈。
-WorkbenchNavigationTests.swift: 验证计划直达、设置原地编辑、已有草稿保护和取消不写快照。
+WorkbenchNavigationTests.swift: 验证浮窗与设置直达计划页编辑、已有草稿保护和取消不写快照。
+CategoryViewTests.swift: 验证分类新建配色、归档与恢复、空分类删除、有记录拒绝删除且错误可见、改色、累计窗口边界与刷新凭据。
 PlanPersistenceTests.swift: 验证 V1–V4 到 V5 的原子迁移与分类补色、DDL 与完整快照校验回滚、计划和账本往返。
 BackupTests.swift: 分级轮换、轮换时机、等价不重写、检查点不触发、写盘故障和手动导出；显式启用一年规模基准。
 BackupRetentionTests.swift: 验证按日、周、月保留的并集、跨年 ISO 周与空缺月份。
@@ -30,7 +32,7 @@ ReminderNotificationsTests.swift: 用假通知中心验证延迟授权、并发�
 StatusItemTests.swift: 验证模式切换、草稿重置、菜单栏样式与低频截止时刻。
 StatusItemNativeTests.swift: 验证提醒外壳不创建或改写系统状态项；隔离验证主动提醒的玻璃、尺寸与焦点。
 ReminderDataTests.swift: 验证提醒字段默认值、完整往返、非法输入与提交回滚。
-ReminderSettingsTests.swift: 验证设置回读、目标草稿、到达摘要与导入预览。
+ReminderSettingsTests.swift: 验证设置回读、按字段记录失败、目标草稿、到达摘要与导入预览；确认设置模块不含分类与目标编辑。
 ReminderCoordinatorTests.swift: 验证无点击逐秒刷新、离场延期、动作去重和工作区替换后的账本恢复。
 ReminderEngineTests.swift: 用可控时间验证开工、暂停、收工的三级提醒与在场计时。
 ReminderEngineBoundaryTests.swift: 验证收工、日界、设置改变与异常时间下的提醒边界。

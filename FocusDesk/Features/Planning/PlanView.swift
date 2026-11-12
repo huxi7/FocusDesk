@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖 FocusDesign、计划快照、倒计时列表与统一导航。
- * [OUTPUT]: 展示目标、保底和收工摘要，提供编辑入口与倒计时列表。
+ * [INPUT]: 依赖 FocusDesign、计划快照、倒计时列表、统一导航与 CategoryScopeText。
+ * [OUTPUT]: 展示目标、保底和收工摘要，提供编辑入口与倒计时列表；指定分类的范围各带色点。
  * [POS]: 工作台计划页只组合摘要；目标内容留在卡内，编辑入口悬在标题行；列表预览注入不提交业务数据。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -45,13 +45,13 @@ struct PlanView: View {
                         if let goal = controller.snapshot.dailyGoal, goal.isEnabled {
                             Text(FocusPresentation.shortDuration(goal.targetSeconds))
                                 .font(.system(size: 24, weight: .semibold)).monospacedDigit()
-                            Text(scope(goal)).font(FocusDesign.detail).foregroundStyle(.secondary)
+                            scope(goal).font(FocusDesign.detail).foregroundStyle(.secondary)
                                 .lineLimit(2)
                         } else {
                             Text(controller.snapshot.dailyGoal == nil ? "未设置" : "已停用")
                                 .font(.body.weight(.medium))
                             if let goal = controller.snapshot.dailyGoal {
-                                Text("已设目标 \(FocusPresentation.shortDuration(goal.targetSeconds)) · \(scope(goal))")
+                                scope(goal, leading: "已设目标 \(FocusPresentation.shortDuration(goal.targetSeconds)) · ")
                                     .font(FocusDesign.detail).foregroundStyle(.secondary).lineLimit(2)
                             }
                         }
@@ -79,8 +79,13 @@ struct PlanView: View {
         }
     }
 
-    private func scope(_ goal: DailyGoal) -> String {
-        guard let ids = goal.categoryIDs else { return "全部分类" }
-        return controller.snapshot.categories.filter { ids.contains($0.id) }.map(\.name).joined(separator: "、")
+    /// “全部分类”不是分类，不带色点；指定分类时各带色点。
+    @ViewBuilder private func scope(_ goal: DailyGoal, leading: String = "") -> some View {
+        if let ids = goal.categoryIDs {
+            CategoryScopeText(categories: controller.snapshot.categories.filter { ids.contains($0.id) }, leading: leading)
+                .accessibilityIdentifier("plan.goalScope")
+        } else {
+            Text(leading + "全部分类")
+        }
     }
 }

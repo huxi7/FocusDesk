@@ -101,14 +101,20 @@ extension SessionController {
     }
 
     /// 只有没有任何记录引用的分类才能删除。有记录时只能归档，避免历史记录变成孤儿。
+    /// 每日目标统计的分类同样拒绝删除，不静默改写目标范围。
     func deleteCategory(id: UUID) throws {
         var next = snapshot
         guard let index = next.categories.firstIndex(where: { $0.id == id }) else { return }
         guard !next.sessions.contains(where: { $0.categoryID == id }) else {
             throw FocusDeskError.invalid("该分类已有记录，只能归档。")
         }
+        guard next.dailyGoal?.categoryIDs?.contains(id) != true else {
+            throw FocusDeskError.invalid("每日目标正在统计该分类。请先在计划页调整目标范围。")
+        }
         next.categories.remove(at: index)
         try commit(next, at: try checkedReading())
+        // 浮窗草稿不保留已删除的分类。
+        if draftCategoryID == id { draftCategoryID = nil }
     }
 
     func saveDayStartHour(_ hour: Int) throws {

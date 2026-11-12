@@ -1,14 +1,16 @@
 /**
  * [INPUT]: 依赖记录标识、DayBoundary 的统计日和 Observation。
- * [OUTPUT]: 提供页面定位、指定页面内的目标编辑、开发预览权限与编辑拦截反馈。
+ * [OUTPUT]: 提供页面定位、计划页内的目标与倒计时编辑、开发预览权限与编辑拦截反馈。
  * [POS]: 编辑期间锁定页面；浮窗只唤起现有草稿，导航不提交业务快照。
+ *        WorkbenchPage 的声明顺序即侧栏顺序：分类排在计划之后，预览与设置固定在侧栏底部。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
 import Observation
 
 enum WorkbenchPage: String, CaseIterable, Identifiable {
-    case overview = "概览", records = "记录", plan = "计划", preview = "界面预览", settings = "设置"
+    case overview = "概览", records = "记录", plan = "计划", categories = "分类"
+    case preview = "界面预览", settings = "设置"
     var id: Self { self }
 }
 
@@ -70,9 +72,9 @@ final class WorkbenchNavigation {
         return true
     }
 
-    func showGoalEditor(on page: WorkbenchPage = .plan) {
+    func showGoalEditor() {
         guard allowNavigation() else { return }
-        self.page = page
+        page = .plan
         planEditor = .dailyGoal
     }
 

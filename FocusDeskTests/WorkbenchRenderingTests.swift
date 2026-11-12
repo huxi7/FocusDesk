@@ -1,7 +1,9 @@
 /**
  * [INPUT]: 依赖真实 SwiftUI 视图、AppKit 离屏渲染和隔离测试快照。
- * [OUTPUT]: 检查工作台、旧版设置卡片及提醒展开布局；截图只取测试视图。
+ * [OUTPUT]: 检查工作台、设置四个分区与工具栏分段控件；截图只取测试视图。
+ *           设置验收默认运行：分区切换、窄窗工具栏、失败行内反馈不重建控件、关闭提醒保留参数占位。
  * [POS]: 隔离快照覆盖窄窗、开发预览、长字段与固定详情操作区与收敛后的计划动作；动画需实机验证。
+ *        截图用例需要 FOCUSDESK_RENDER_DIR；设置验收只读取原生控件的身份、状态与位置，不比较像素。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
@@ -12,22 +14,167 @@ import Testing
 @Suite("原生布局快照", .serialized)
 @MainActor
 struct WorkbenchRenderingTests {
-    @Test("旧版设置卡片与提醒展开区的浅深色窄窗布局", .enabled(if: ProcessInfo.processInfo.environment["FOCUSDESK_RENDER_DIR"] != nil))
-    func renderSingleSettings() async throws {
+    @Test("设置四个分区的浅深色窄窗布局", .enabled(if: ProcessInfo.processInfo.environment["FOCUSDESK_RENDER_DIR"] != nil))
+    func renderSettingsSections() async throws {
         let output = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["FOCUSDESK_RENDER_DIR"]))
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         let now = testDate("2026-11-02T07:25:00Z")
         let controller = try SessionController(store: MemorySessionStore(snapshot: sample(now: now)), clock: TestClock(now: now))
         let backup = try BackupService(directory: output.appendingPathComponent("Backups"))
+        let names: [SettingsSection: String] = [.display: "display", .reminders: "reminders", .time: "time", .data: "data"]
         for scheme in [ColorScheme.light, .dark] {
-            let page = SettingsView(controller: controller, backup: backup, navigation: WorkbenchNavigation())
-            let name = "settings-single-\(scheme == .light ? "light" : "dark").png"
-            try await render(page, size: NSSize(width: 560, height: 720), scheme: scheme, at: output.appendingPathComponent(name))
-            let expanded = SettingsView(controller: controller, backup: backup, navigation: WorkbenchNavigation(),
-                                        showsReminderSettings: true)
-            try await render(expanded, size: NSSize(width: 460, height: 1350), scheme: scheme,
-                             at: output.appendingPathComponent("settings-expanded-\(scheme == .light ? "light" : "dark").png"))
+            for section in SettingsSection.allCases {
+                let page = SettingsView(controller: controller, backup: backup, navigation: WorkbenchNavigation(), section: section)
+                let name = "settings-\(try #require(names[section]))-\(scheme == .light ? "light" : "dark").png"
+                try await render(page, size: NSSize(width: 560, height: 620), scheme: scheme, at: output.appendingPathComponent(name))
+            }
         }
+        // 关闭的提醒保留参数占位；保存失败只在所属行标红。
+        let store = MemorySessionStore(snapshot: sample(now: now))
+        let form = SettingsForm(controller: try SessionController(store: store, clock: TestClock(now: now)))
+        form.preference(\.pauseReminderEnabled, field: .pauseReminder).wrappedValue = false
+        store.failSaves = true
+        form.preference(\.wrapUpLeadMinutes, field: .wrapUp).wrappedValue = 45
+        try await render(ReminderSettings(form: form).groupBoxStyle(FocusGroupBoxStyle()),
+                         size: NSSize(width: 460, height: 420), scheme: .light,
+                         at: output.appendingPathComponent("settings-reminders-disabled-error.png"))
+    }
+
+    // MARK: - 设置验收（默认运行）
+
+    @Test("设置工具栏提供四个分区；窄窗不溢出不重叠；收工时间跳到计划页")
+    func settingsSectionsSwitchInNarrowWindow() async throws {
+        _ = NSApplication.shared
+        let rig = try TestRig()
+        let navigation = WorkbenchNavigation()
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let workbench = WorkbenchView(controller: rig.controller,
+                                      plan: FocusPlanController(workspace: rig.controller.workspace, now: { rig.controller.now }),
+                                      backup: try BackupService(directory: directory), navigation: navigation)
+        let (window, root) = host(workbench, size: NSSize(width: 780, height: 600), windowChrome: true)
+        defer { window.contentViewController = nil; window.close() }
+        try await settle(root)
+        navigation.showSettings()
+        try await settle(root)
+
+        let toolbar = try #require(window.toolbar)
+        let chrome = try #require(window.contentView?.superview)
+        let item = try #require(toolbar.items.first { $0.itemIdentifier.rawValue == "settings.section" })
+        let sidebar = try #require(toolbar.items.first { $0.itemIdentifier.rawValue.contains("toggleSidebar") })
+        let itemView = try #require(item.view)
+        let sidebarView = try #require(sidebar.view)
+        let control = try #require(nativeViews(NSSegmentedControl.self, in: itemView).first)
+        #expect((0..<control.segmentCount).map { control.label(forSegment: $0) } == ["显示", "提醒", "时间", "数据"])
+        #expect(toolbar.centeredItemIdentifiers.contains(item.itemIdentifier), "分段控件由系统居中")
+        let frame = itemView.convert(itemView.bounds, to: chrome)
+        #expect(frame.minX >= chrome.bounds.minX && frame.maxX <= chrome.bounds.maxX, "窄窗下不溢出窗口")
+        #expect(frame.width >= itemView.intrinsicContentSize.width - 0.5, "窄窗下不截断分区名称")
+        #expect(!frame.intersects(sidebarView.convert(sidebarView.bounds, to: chrome)), "不与侧栏按钮重叠")
+
+        // 各分区的原生控件组成互不相同；回到首个分区后恢复原组成。
+        func signature() -> [Int] {
+            [nativeViews(NSSwitch.self, in: root).count, nativeViews(NSStepper.self, in: root).count,
+             nativeViews(NSButton.self, in: root).count]
+        }
+        var signatures: [[Int]] = []
+        for index in [0, 1, 2, 3, 0] {
+            control.selectedSegment = index
+            control.sendAction(control.action, to: control.target)
+            try await settle(root)
+            signatures.append(signature())
+        }
+        #expect(Set(signatures.prefix(4)).count == 4, "四个分区各有独立内容：\(signatures)")
+        #expect(signatures[4] == signatures[0])
+
+        // 提醒分区只有一个动作按钮：前往计划页修改收工时间，不在设置页原地编辑目标。
+        control.selectedSegment = 1
+        control.sendAction(control.action, to: control.target)
+        try await settle(root)
+        let actions = nativeViews(NSButton.self, in: root)
+        try #require(actions.count == 1)
+        actions[0].performClick(nil)
+        #expect(navigation.page == .plan)
+        #expect(navigation.planEditor?.id == "daily-goal")
+        navigation.planEditor = nil
+    }
+
+    @Test("保存失败只在所属行显示错误，控件不重建；重试成功后错误消失")
+    func failedSaveMarksRowWithoutRebuilding() async throws {
+        _ = NSApplication.shared
+        let rig = try TestRig()
+        let form = SettingsForm(controller: rig.controller)
+        let (window, root) = host(ReminderSettings(form: form).groupBoxStyle(FocusGroupBoxStyle()),
+                                  size: NSSize(width: 560, height: 600))
+        defer { window.contentViewController = nil; window.close() }
+        try await settle(root)
+        let switches = rows(NSSwitch.self, in: root)
+        let steppers = rows(NSStepper.self, in: root)
+        try #require(switches.count == 3 && steppers.count == 4)
+        let document = try #require(nativeScrollViews(in: root).first?.documentView)
+        let height = document.frame.height
+        let before = rig.controller.snapshot
+
+        rig.store.failSaves = true
+        switches[0].performClick(nil)
+        try await settle(root)
+        #expect(form.failure(.startReminder) != nil && form.failures.count == 1, "只有开工提醒一行标红")
+        #expect(document.frame.height > height, "错误文案占据所属行下方的可见位置")
+        #expect(rows(NSSwitch.self, in: root).elementsEqual(switches, by: ===), "失败不重建开关")
+        #expect(rows(NSStepper.self, in: root).elementsEqual(steppers, by: ===), "失败不重建数值控件")
+        #expect(switches.allSatisfy { $0.state == .on }, "开关回读已保存的值")
+        #expect(rig.controller.snapshot == before && rig.store.snapshot == before)
+        let failedHeight = document.frame.height
+        switches[0].performClick(nil)
+        try await settle(root)
+        #expect(switches[0].state == .on, "连续失败同样回读")
+        #expect(abs(document.frame.height - failedHeight) < 0.5, "同一行只显示一条错误")
+
+        rig.store.failSaves = false
+        switches[0].performClick(nil)
+        try await settle(root)
+        #expect(form.failures.isEmpty)
+        #expect(switches[0].state == .off)
+        #expect(abs(document.frame.height - height) < 0.5, "错误行随成功保存消失")
+        #expect(!rig.controller.snapshot.reminderPreferences.startReminderEnabled)
+    }
+
+    @Test("关闭提醒后分钟数保留原位与原值，只禁用并变淡")
+    func disabledReminderKeepsParameterInPlace() async throws {
+        _ = NSApplication.shared
+        let rig = try TestRig()
+        let form = SettingsForm(controller: rig.controller)
+        let (window, root) = host(ReminderSettings(form: form).groupBoxStyle(FocusGroupBoxStyle()),
+                                  size: NSSize(width: 560, height: 600))
+        defer { window.contentViewController = nil; window.close() }
+        try await settle(root)
+        let switches = rows(NSSwitch.self, in: root)
+        let steppers = rows(NSStepper.self, in: root)
+        let fields = rows(NSTextField.self, in: root)
+        try #require(switches.count == 3 && steppers.count == 4 && fields.count == 4)
+        func frames() -> [NSRect] { (switches + steppers + fields).map { $0.convert($0.bounds, to: root) } }
+        func opacity(_ view: NSView) -> CGFloat { sequence(first: view, next: \.superview).map(\.alphaValue).min() ?? 1 }
+        let placed = frames()
+        let minutes = rig.controller.snapshot.reminderPreferences.pauseReminderMinutes
+
+        switches[1].performClick(nil)
+        try await settle(root)
+        #expect(!rig.controller.snapshot.reminderPreferences.pauseReminderEnabled)
+        #expect(rows(NSStepper.self, in: root).elementsEqual(steppers, by: ===), "参数控件仍在")
+        #expect(rows(NSTextField.self, in: root).elementsEqual(fields, by: ===))
+        #expect(frames() == placed, "关闭开关不移动任何控件")
+        #expect(!steppers[1].isEnabled && !fields[1].isEnabled)
+        #expect(opacity(steppers[1]) < 1 && opacity(fields[1]) < 1, "停用的参数变淡")
+        #expect(fields[1].stringValue == String(minutes), "分钟数保留原值")
+        #expect(rig.controller.snapshot.reminderPreferences.pauseReminderMinutes == minutes)
+        for index in [0, 2, 3] {
+            #expect(steppers[index].isEnabled && opacity(steppers[index]) == 1, "其他行不受影响")
+        }
+
+        switches[1].performClick(nil)
+        try await settle(root)
+        #expect(steppers[1].isEnabled && fields[1].isEnabled && opacity(steppers[1]) == 1)
+        #expect(frames() == placed)
     }
 
     @Test("V4 提醒设置、停用目标与到达摘要", .enabled(if: ProcessInfo.processInfo.environment["FOCUSDESK_RENDER_DIR"] != nil))
@@ -47,11 +194,10 @@ struct WorkbenchRenderingTests {
             var preferences = controller.snapshot.reminderPreferences
             preferences.paceMode = manual ? .manual : .automatic
             try controller.savePreferences(preferences)
-            let content = VStack(spacing: FocusDesign.Space.section) {
-                ReminderSettings(controller: controller, showsPaceDetails: true)
-            }.groupBoxStyle(FocusGroupBoxStyle()).padding(FocusDesign.Space.page)
-            try await render(content, size: NSSize(width: 460, height: 950), scheme: .light,
-                             at: output.appendingPathComponent(manual ? "reminders-manual.png" : "reminders-automatic.png"))
+            let content = DisplaySettings(form: SettingsForm(controller: controller), loginItem: .shared,
+                                          showsPaceDetails: true).groupBoxStyle(FocusGroupBoxStyle())
+            try await render(content, size: NSSize(width: 460, height: 640), scheme: .light,
+                             at: output.appendingPathComponent(manual ? "pace-manual.png" : "pace-automatic.png"))
         }
         try await render(DailyGoalEditor(controller: controller, plan: plan),
                          size: NSSize(width: FocusDesign.editorWidth, height: 540), scheme: .light,
@@ -488,7 +634,9 @@ struct WorkbenchRenderingTests {
                 try verifyReviewToolbar(frames, toolbar: toolbar)
             }
             if url.lastPathComponent.hasPrefix("settings") {
-                #expect(frames.keys.allSatisfy { $0.contains("toggleSidebar") }, "设置页不保留回顾工具栏或重复局部导航")
+                #expect(frames["settings.section"] != nil, "设置页在工具栏提供分区分段控件")
+                #expect(frames.keys.allSatisfy { $0.contains("toggleSidebar") || $0 == "settings.section" },
+                        "设置页不保留回顾工具栏")
             }
         }
         if windowChrome && url.lastPathComponent.hasPrefix("records") {
@@ -509,12 +657,39 @@ struct WorkbenchRenderingTests {
         window.close()
     }
 
-    private func nativeScrollViews(in view: NSView) -> [NSScrollView] {
-        ((view as? NSScrollView).map { [$0] } ?? []) + view.subviews.flatMap { nativeScrollViews(in: $0) }
+    private func nativeViews<T: NSView>(_ type: T.Type, in view: NSView) -> [T] {
+        ((view as? T).map { [$0] } ?? []) + view.subviews.flatMap { nativeViews(type, in: $0) }
     }
 
-    private func nativeTextViews(in view: NSView) -> [NSTextView] {
-        ((view as? NSTextView).map { [$0] } ?? []) + view.subviews.flatMap { nativeTextViews(in: $0) }
+    private func nativeScrollViews(in view: NSView) -> [NSScrollView] { nativeViews(NSScrollView.self, in: view) }
+
+    private func nativeTextViews(in view: NSView) -> [NSTextView] { nativeViews(NSTextView.self, in: view) }
+
+    /// 按从上到下的行顺序返回原生控件。
+    private func rows<T: NSView>(_ type: T.Type, in root: NSView) -> [T] {
+        nativeViews(type, in: root).sorted {
+            let first = $0.convert($0.bounds, to: root), second = $1.convert($1.bounds, to: root)
+            return root.isFlipped ? first.minY < second.minY : first.minY > second.minY
+        }
+    }
+
+    /// 离屏承载：窗口不显示、不成为 key，只供读取原生控件。
+    private func host<Content: View>(_ content: Content, size: NSSize, windowChrome: Bool = false) -> (NSWindow, NSView) {
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
+                              styleMask: windowChrome ? [.titled, .closable, .resizable, .fullSizeContentView] : [.borderless],
+                              backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        if windowChrome { window.toolbarStyle = .unified }
+        let controller = NSHostingController(rootView: content.environment(\.locale, Locale(identifier: "zh_CN")))
+        window.contentViewController = controller
+        window.setContentSize(size)
+        return (window, controller.view)
+    }
+
+    private func settle(_ view: NSView) async throws {
+        view.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(120))
+        view.layoutSubtreeIfNeeded()
     }
 
     private func verifyReviewToolbar(_ frames: [String: NSRect], toolbar: NSToolbar) throws {

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 CategoryTotals 的统计日派生与 SessionEditing 的分类删除规则。
- * [OUTPUT]: 验证分类累计投入按统计日裁切、窗口过滤，以及有记录的分类禁止删除。
+ * [OUTPUT]: 验证分类累计投入按统计日裁切、窗口过滤，以及有记录或被每日目标统计的分类禁止删除。
  * [POS]: 分类页的数据行为；纯派生与内存存储，不创建数据库。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -84,5 +84,25 @@ struct CategoryTotalsTests {
         try rig.controller.end()
         #expect(throws: (any Error).self) { try rig.controller.deleteCategory(id: category.id) }
         #expect(rig.controller.snapshot.categories.count == 1)
+    }
+
+    @Test("每日目标统计的空分类拒绝删除并说明原因；调整范围后可以删除，浮窗草稿随之清除")
+    func deleteCategoryInGoalScopeIsRejected() throws {
+        let rig = try TestRig(now: testDate("2026-11-05T12:00:00Z"))
+        let plan = FocusPlanController(workspace: rig.controller.workspace, now: { rig.controller.now })
+        try rig.controller.saveCategory(id: nil, name: "数学")
+        let category = try #require(rig.controller.snapshot.categories.first)
+        try plan.saveGoal(DailyGoal(categoryIDs: [category.id]))
+        rig.controller.draftCategoryID = category.id
+
+        #expect(!rig.controller.perform { try rig.controller.deleteCategory(id: category.id) })
+        #expect(rig.controller.errorMessage == "每日目标正在统计该分类。请先在计划页调整目标范围。")
+        #expect(rig.controller.snapshot.categories.count == 1)
+        #expect(rig.controller.draftCategoryID == category.id)
+
+        try plan.saveGoal(DailyGoal())
+        try rig.controller.deleteCategory(id: category.id)
+        #expect(rig.controller.snapshot.categories.isEmpty)
+        #expect(rig.controller.draftCategoryID == nil)
     }
 }

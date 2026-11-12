@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖 FocusDesign、共享快照、每日目标、DayBoundary 的统计日与窗口导航。
- * [OUTPUT]: 提供今日总投入、分类目标进度与静态倒计时行。
+ * [INPUT]: 依赖 FocusDesign、共享快照、每日目标、DayBoundary 的统计日、窗口导航与 CategoryScopeText。
+ * [OUTPUT]: 提供今日总投入、分类目标进度与静态倒计时行；目标的分类范围各带色点，同属一段可换行文字。
  * [POS]: 浮窗展示当前事实；目标与日期编辑统一进入工作台计划页。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -33,9 +33,11 @@ struct TodayGoalPanel: View {
                         VStack(alignment: .leading, spacing: 3) {
                             Text("目标 \(TimeMath.formatDuration(goal.targetSeconds))" + (goalTotal >= goal.targetSeconds ? " · 已达成" : ""))
                             if goal.categoryIDs != nil {
-                                Text("\(scope(goal)) · \(TimeMath.formatDuration(goalTotal))")
+                                CategoryScopeText(categories: scopeCategories(goal),
+                                                  trailing: " · \(TimeMath.formatDuration(goalTotal))")
                                     .lineLimit(2)
                                     .help(scope(goal))
+                                    .accessibilityIdentifier("goal.scope")
                             }
                         }
                         Spacer(minLength: 8)
@@ -51,8 +53,14 @@ struct TodayGoalPanel: View {
     }
 
     private func scope(_ goal: DailyGoal) -> String {
-        guard let ids = goal.categoryIDs else { return "全部专注" }
-        return controller.snapshot.categories.filter { ids.contains($0.id) }.map(\.name).joined(separator: "、")
+        guard goal.categoryIDs != nil else { return "全部专注" }
+        return scopeCategories(goal).map(\.name).joined(separator: "、")
+    }
+
+    /// 目标范围内的分类，沿用快照顺序；全部分类时为空。
+    private func scopeCategories(_ goal: DailyGoal) -> [CategoryRecord] {
+        guard let ids = goal.categoryIDs else { return [] }
+        return controller.snapshot.categories.filter { ids.contains($0.id) }
     }
 }
 

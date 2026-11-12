@@ -24,7 +24,7 @@ TimeMath.swift: 按统计日区间做单次片段交集，供记录筛选与分�
 SnapshotValidator.swift: 校验状态、引用、颜色令牌与重叠，未来校验容忍 1 毫秒序列化误差。
 SnapshotCodec.swift: 编解码版本化 JSON；冻结导出副本。
 SessionController.swift: 维护计时状态机与开始草稿；提交交回 WorkspaceState。
-SessionEditing.swift: 统一提交补记、修正、日界、分类颜色与提醒事实；分类删除要求无记录引用；恢复核对完整保护基线并发布替换标识。
+SessionEditing.swift: 统一提交补记、修正、日界、分类颜色与提醒事实；分类删除要求无记录引用且不在每日目标范围内；恢复核对完整保护基线并发布替换标识。
 
 时钟跳变时保留检查点前的事实，暂停等待核对。
 导入拒绝未来片段；时钟回拨保留已有历史证据。
