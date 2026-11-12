@@ -2,6 +2,7 @@
 > L2 | 父级: ../CLAUDE.md
 
 DesignSystem.swift: 卡片内边距 12 点，工作台外边距 24 点；浮窗四边共用 16 点外边距，字段保持固有高度。主动提醒独立使用 20 点圆角，日常浮窗外缘由系统绘制。
+CategoryColor.swift: 分类令牌到系统语义色的唯一映射，附分类色点组件。颜色只加速识别，分类名始终与色点同屏。
 ReviewCategoryPicker.swift: 系统 Menu 拥有唯一按钮轮廓；内嵌 Picker 保留分类选择态。
 WorkbenchNavigation.swift: 保存页面与编辑目标。设置原地编辑目标；其他入口默认进入计划页。拦截导航时保留草稿。
 

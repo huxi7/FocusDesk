@@ -10,6 +10,7 @@ TimeMathTests.swift: 午夜交集、夏令时日、秒精度、空记录边界�
 DayBoundaryTests.swift: H = 0 与午夜一致；H = 4 的跨日界、夏令时、月历、周起点、倒计时、设置与往返。
 EditingTests.swift: 补记、跨日修正、分类归属与非法草稿拒绝。
 CategoryPaletteTests.swift: 验证颜色令牌分配、回绕、合法性、按创建顺序补色与 V4 备份导入。
+CategoryTotalsTests.swift: 验证分类累计投入的统计日裁切与窗口过滤，以及有记录的分类禁止删除。
 SnapshotCodecTests.swift: JSON 往返、运行副本冻结与替换事务失败。
 SerializationPrecisionTests.swift: 小数 Date 往返、即时文件恢复与未来时间拒绝。
 SQLiteTestAccess.swift: 独立 SQLite3 连接注入 trigger 故障并读取落盘证据。

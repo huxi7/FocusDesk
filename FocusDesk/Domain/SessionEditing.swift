@@ -91,6 +91,17 @@ extension SessionController {
         try commit(next, at: reading)
     }
 
+    /// 只有没有任何记录引用的分类才能删除。有记录时只能归档，避免历史记录变成孤儿。
+    func deleteCategory(id: UUID) throws {
+        var next = snapshot
+        guard let index = next.categories.firstIndex(where: { $0.id == id }) else { return }
+        guard !next.sessions.contains(where: { $0.categoryID == id }) else {
+            throw FocusDeskError.invalid("该分类已有记录，只能归档。")
+        }
+        next.categories.remove(at: index)
+        try commit(next, at: try checkedReading())
+    }
+
     func saveDayStartHour(_ hour: Int) throws {
         guard DayBoundary.startHours.contains(hour) else { throw FocusDeskError.invalid("一天开始时间应在 00:00 到 06:00 之间。") }
         guard hour != snapshot.dayStartHour else { return }
