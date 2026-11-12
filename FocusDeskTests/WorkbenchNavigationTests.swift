@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖统一工作台导航、计划快照与固定时间。
- * [OUTPUT]: 验证浮窗直达编辑、跨页草稿保护及取消不改变业务快照。
+ * [OUTPUT]: 验证浮窗直达编辑、设置原地编辑、跨页草稿保护及取消不写快照。
  * [POS]: 覆盖单窗口整合后的入口契约；不打开真实用户窗口或数据库。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -11,6 +11,21 @@ import Testing
 @Suite("工作台导航")
 @MainActor
 struct WorkbenchNavigationTests {
+    @Test("设置调整目标时保留当前页面，取消后继续调整提醒")
+    func settingsGoalEditorKeepsContext() {
+        let navigation = WorkbenchNavigation()
+        navigation.showSettings()
+        navigation.showGoalEditor(on: .settings)
+        #expect(navigation.page == .settings)
+        #expect(navigation.planEditor?.id == "daily-goal")
+        navigation.showGoalEditor()
+        #expect(navigation.page == .settings)
+        navigation.planEditor = nil
+        #expect(navigation.page == .settings)
+        navigation.showGoalEditor()
+        #expect(navigation.page == .plan)
+    }
+
     @Test("记录或分类编辑期间，侧栏和外部入口不能切走草稿")
     func childEditorBlocksNavigation() {
         let navigation = WorkbenchNavigation()

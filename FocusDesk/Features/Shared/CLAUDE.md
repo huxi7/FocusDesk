@@ -1,9 +1,9 @@
 # Shared/
 > L2 | 父级: ../CLAUDE.md
 
-DesignSystem.swift: 卡片内边距 12 点，工作台外边距 24 点；浮窗四边共用 16 点外边距，字段保持固有高度。
+DesignSystem.swift: 卡片内边距 12 点，工作台外边距 24 点；浮窗四边共用 16 点外边距，字段保持固有高度。主动提醒独立使用 20 点圆角，日常浮窗外缘由系统绘制。
 ReviewCategoryPicker.swift: 系统 Menu 拥有唯一按钮轮廓；内嵌 Picker 保留分类选择态。
-WorkbenchNavigation.swift: 保存页面与编辑目标；限制开发入口，拦截导航时保留草稿并提供反馈。
+WorkbenchNavigation.swift: 保存页面与编辑目标。设置原地编辑目标；其他入口默认进入计划页。拦截导航时保留草稿。
 
 任何编辑弹层存在时，侧栏和外部入口不切走当前页面。
 Presentation.swift: 格式化日期、时长和状态；补记默认时段按统计日；原生分类选择器显示当前值与系统按钮底色。

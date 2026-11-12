@@ -107,6 +107,15 @@ func measureMilliseconds(_ work: () throws -> Void) rethrows -> Double {
     return Double(elapsed.seconds) * 1_000 + Double(elapsed.attoseconds) / 1e15
 }
 
+/// 继承调用方的隔离域，闭包不跨越并发边界。
+func measureMillisecondsAsync(isolation: isolated (any Actor)? = #isolation,
+                              _ work: () async throws -> Void) async rethrows -> Double {
+    let start = ContinuousClock.now
+    try await work()
+    let elapsed = start.duration(to: .now).components
+    return Double(elapsed.seconds) * 1_000 + Double(elapsed.attoseconds) / 1e15
+}
+
 func reportPerformance(_ name: String, samples: [Double]) {
     let sorted = samples.sorted()
     print("PERF \(name) median=\(sorted[sorted.count / 2])ms p95=\(sorted[Int(Double(sorted.count - 1) * 0.95)])ms max=\(sorted.last!)ms")

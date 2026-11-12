@@ -52,6 +52,11 @@ final class SessionController {
         workspace.perform(action)
     }
 
+    @discardableResult
+    func performAsync(_ action: () async throws -> Void) async -> Bool {
+        await workspace.performAsync(action)
+    }
+
     func start(title: String, categoryID: UUID?) throws {
         try requireResolved()
         guard currentSession == nil else { throw FocusDeskError.alreadyActive }

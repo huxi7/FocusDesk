@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖记录标识、DayBoundary 的统计日和 Observation。
- * [OUTPUT]: 提供唯一工作台的页面定位、开发预览权限与编辑拦截反馈。
+ * [OUTPUT]: 提供页面定位、指定页面内的目标编辑、开发预览权限与编辑拦截反馈。
  * [POS]: 编辑期间锁定页面；浮窗只唤起现有草稿，导航不提交业务快照。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -70,9 +70,9 @@ final class WorkbenchNavigation {
         return true
     }
 
-    func showGoalEditor() {
+    func showGoalEditor(on page: WorkbenchPage = .plan) {
         guard allowNavigation() else { return }
-        page = .plan
+        self.page = page
         planEditor = .dailyGoal
     }
 

@@ -38,6 +38,10 @@ dates-archived.png: 归档分组展开；行内提供恢复。
 toolbar-controls.png: 工具栏分类与胶囊控件的轮廓与选中态。
 date-navigation.png: 日期在前、翻日在后的间距。
 calendar.png: 系统图形月历的日期范围与选择。
+reminders-automatic.png: 0.4.0 的菜单栏偏好、提醒阈值与自动配速分界。
+reminders-manual.png: 0.4.0 的手动橙线、红线与各级提醒设置。
+goal-disabled-v4.png: 0.4.0 停用目标仍可编辑收工，保留目标时长和统计分类。
+arrival-v4.png: 0.4.0 记录页的当日投入、到达时刻与片段列表。
 
 sheet-countdown-light.png: 浅色倒计时编辑；名称有边界左对齐。
 sheet-countdown-dark.png: 深色倒计时编辑。
@@ -63,9 +67,30 @@ preview-narrow-dark.png: 深色紧凑预览；计划与时间轴同屏。
 preview-long-content.png: 长内容场景；紧凑宽度检查截断与换行。
 preview-full-pins.png: 浮窗已满场景；深色外观与占用项。
 
-所有 PNG 来自真实 SwiftUI 视图的原生离屏渲染。
+settings-general-light.png: 0.4.3 的浅色通用设置与菜单栏预览，560 点内容宽度。
+settings-general-dark.png: 0.4.3 的深色通用设置与菜单栏预览，560 点内容宽度。
+settings-reminders-light.png: 0.4.3 的浅色提醒时机与默认折叠规则，560 点内容宽度。
+settings-reminders-dark.png: 0.4.3 的深色提醒时机与默认折叠规则，560 点内容宽度。
+settings-data-light.png: 0.4.3 的浅色分类和备份入口，560 点内容宽度。
+settings-data-dark.png: 0.4.3 的深色分类和备份入口，560 点内容宽度。
+settings-reminders-expanded.png: 0.4.3 的自定义配速分界与解释，展开状态。
+
+settings-single-light.png: 0.4.4 单页设置，浅色完整滚动内容。
+settings-single-dark.png: 0.4.4 单页设置，深色完整滚动内容。
+settings-single-expanded.png: 0.4.4 菜单栏配速分界展开，提醒名称、时间和开关同排。
+
+glass-panel-light.png: 0.4.4 浅色暂停；WindowServer 完整合成，包含玻璃外 40 点。
+glass-panel-dark.png: 0.4.4 深色暂停；保留系统折射和完整柔影。
+glass-panel-dark-idle-resized.png: 同一宿主结束后缩短，检查底边无旧尺寸残影。
+glass-panel-dark-running-resized.png: 同一宿主长标题重新拉高，检查玻璃外框。
+
+设置 PNG 来自真实 SwiftUI 视图的原生离屏渲染。
+glass-panel 图片使用 ScreenCaptureKit 捕获两个测试窗口的完整合成。
+过滤器只包含测试浮窗与双色背景，不包含其他应用。
 示例数据固定于 2026-11-02，不表示用户实际投入。
-此目录保留 0.2.8（16）的历史截图，共 59 张。
+此目录保留 0.2.8（16）的 59 张历史截图。
+0.4.0 新增四张设置、目标与到达截图。
+0.4.3 新增七张分组设置与展开状态截图。
 0.2.8（24）的视觉验收由用户执行。
 回顾、记录、设置与预览使用带标题栏的窗口捕获。
 工具栏尺寸与重叠通过实际视图边界断言检查。

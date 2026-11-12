@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖业务快照、FocusPlanValidation 及校验时刻。
- * [OUTPUT]: 拒绝非法引用、状态、日界、时间顺序和跨记录重叠。
- * [POS]: 写入与导入的共同防线；从不修剪用户原始数据。
+ * [INPUT]: 依赖业务快照、计划校验、ReminderLedgerValidation 和校验时刻。
+ * [OUTPUT]: 校验引用、状态、日界、提醒范围、到达和提醒账本。
+ * [POS]: 写入与导入的共同防线；到达时刻必须落在所标统计日的左闭右开区间。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -14,6 +14,8 @@ enum SnapshotValidator {
         guard TimeZone(identifier: snapshot.timeZoneIdentifier) != nil else { throw invalid("统计时区无效。") }
         guard DayBoundary.startHours.contains(snapshot.dayStartHour) else { throw invalid("一天开始时间应在 00:00 到 06:00 之间。") }
         guard snapshot.exportedAt.timeIntervalSince1970.isFinite else { throw invalid("备份日期无效。") }
+        try validateReminders(snapshot, now: now)
+        try ReminderLedgerValidation.validate(snapshot.reminderLedger)
         try unique(snapshot.categories.map(\.id), "分类")
         try unique(snapshot.sessions.map(\.id), "记录")
         let segments = snapshot.sessions.flatMap(\.segments)
@@ -92,6 +94,47 @@ enum SnapshotValidator {
         name.trimmingCharacters(in: .whitespacesAndNewlines).folding(options: [.caseInsensitive, .widthInsensitive], locale: Locale(identifier: "en_US_POSIX"))
     }
 
+    static func validateArrival(_ arrival: ArrivalRecord, boundary: DayBoundary, now: Date) throws {
+        guard arrival.day.isValid else { throw invalid("到达日期不存在。") }
+        try validDate(arrival.arrivedAt)
+        guard boundary.day(containing: arrival.arrivedAt) == arrival.day else {
+            throw invalid("到达时刻不属于所标统计日。")
+        }
+        guard arrival.arrivedAt <= now.addingTimeInterval(TimingPolicy.serializationTolerance) else {
+            throw invalid("到达时刻不能位于未来。")
+        }
+    }
+
+    private static func validateReminders(_ snapshot: WorkspaceSnapshot, now: Date) throws {
+        let preferences = snapshot.reminderPreferences
+        guard ReminderPreferences.startReminderRange.contains(preferences.startReminderMinutes),
+              ReminderPreferences.pauseReminderRange.contains(preferences.pauseReminderMinutes),
+              ReminderPreferences.escalationRange.contains(preferences.escalationMinutes),
+              ReminderPreferences.wrapUpLeadRange.contains(preferences.wrapUpLeadMinutes) else {
+            throw invalid("提醒分钟数超出允许范围。")
+        }
+        guard ReminderPreferences.percentRange.contains(preferences.manualAttentionPercent),
+              ReminderPreferences.percentRange.contains(preferences.manualCriticalPercent),
+              preferences.manualAttentionPercent < preferences.manualCriticalPercent else {
+            throw invalid("配速分界应满足 0 < 橙线 < 红线 ≤ 100%。")
+        }
+        if let task = snapshot.nextFirstTask {
+            guard task.day.isValid else { throw invalid("明天第一件事的日期不存在。") }
+            guard !task.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw invalid("明天第一件事不能为空。")
+            }
+        }
+        let boundary = DayBoundary(snapshot)
+        var previousDay: CalendarDay?
+        for arrival in snapshot.arrivals {
+            try validateArrival(arrival, boundary: boundary, now: now)
+            if let previousDay, arrival.day <= previousDay {
+                throw invalid("到达记录须按日期升序，每天最多一条。")
+            }
+            previousDay = arrival.day
+        }
+    }
+
     /// 系统时钟回拨时，旧数据仍以原始时间保存；新输入另行严格校验。
     static func evidenceDate(_ snapshot: WorkspaceSnapshot, now: Date) -> Date {
         // 每次提交都会调用：单遍扫描，不为全部片段分配临时数组。
@@ -99,6 +142,7 @@ enum SnapshotValidator {
         for session in snapshot.sessions {
             for segment in session.segments { latest = max(latest, segment.startedAt, segment.endedAt ?? segment.startedAt) }
         }
+        for arrival in snapshot.arrivals { latest = max(latest, arrival.arrivedAt) }
         return latest
     }
 

@@ -1,8 +1,8 @@
 /**
  * [INPUT]: 依赖 EditorSheet、已校验快照、BackupService 保护入口、DayBoundary 与控制器替换动作。
  *          ViewState 复用系统 State，避开 SDK 27 同名宏。
- * [OUTPUT]: 提供 PreparedImport 与共享卡片、固定动作的替换确认界面。
- * [POS]: 防止预览期间新增数据落在保护范围外；变化后重新请求确认。
+ * [OUTPUT]: 提供 PreparedImport 与 V4 替换摘要；完整保护基线覆盖提醒、首件事项、到达和账本。
+ * [POS]: 防止预览期间新增数据落在保护范围外；变化后在后台重新保护，期间禁用确认，完成后重新请求确认。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
@@ -25,6 +25,7 @@ struct ImportReview: View {
     @ViewState private var protectedSnapshot: WorkspaceSnapshot
     @ViewState private var protectionURL: URL
     @ViewState private var changedMessage: String?
+    @ViewState private var protecting = false
 
     init(controller: SessionController, backup: BackupService, prepared: PreparedImport, onComplete: @escaping () -> Void) {
         self.controller = controller
@@ -46,6 +47,25 @@ struct ImportReview: View {
                         EditorRow("分类") { Text("\(prepared.candidate.categories.count) 个") }
                         EditorRow("倒计时") { Text("\(prepared.candidate.countdowns.count) 个") }
                         EditorRow("每日目标") { Text(prepared.candidate.dailyGoal?.isEnabled == true ? "已设置" : "未启用") }
+                        if let goal = prepared.candidate.dailyGoal {
+                            EditorRow("目标 / 保底") {
+                                Text("\(FocusPresentation.shortDuration(goal.targetSeconds)) / \(FocusPresentation.shortDuration(goal.floorSeconds))")
+                            }
+                        }
+                        EditorRow("收工时间") {
+                            Text(String(format: "%02d:%02d", prepared.candidate.endOfDayMinutes / 60,
+                                        prepared.candidate.endOfDayMinutes % 60)).monospacedDigit()
+                        }
+                        EditorRow("菜单栏与提醒") {
+                            Text(prepared.candidate.reminderPreferences == protectedSnapshot.reminderPreferences ? "与当前一致" : "将替换当前设置")
+                        }
+                        EditorRow("到达记录") { Text("\(prepared.candidate.arrivals.count) 天") }
+                        EditorRow("提醒额度账本") { Text("\(prepared.candidate.reminderLedger.count) 天") }
+                        EditorRow("明天第一件事") {
+                            if let task = prepared.candidate.nextFirstTask {
+                                Text("\(task.day.storageValue) · \(task.title)")
+                            } else { Text("未设置") }
+                        }
                         EditorRow("记录日期") { Text(dateRange(prepared.candidate)) }
                         EditorRow("统计时区") { Text(prepared.candidate.timeZoneIdentifier) }
                         if prepared.candidate.recovery?.isPending == true {
@@ -56,7 +76,7 @@ struct ImportReview: View {
                 } label: { Text("选中的备份") }
                 GroupBox {
                     VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
-                        Text("当前的 \(protectedSnapshot.sessions.count) 条记录和 \(protectedSnapshot.categories.count) 个分类将被备份内容替换。每日目标和倒计时也将一起替换。")
+                        Text("当前的 \(protectedSnapshot.sessions.count) 条记录和 \(protectedSnapshot.categories.count) 个分类将被备份内容替换。每日目标、倒计时、菜单栏与提醒设置、明天第一件事、到达记录和提醒额度账本也将一起替换。")
                         Text("保护快照已保存。未结束记录保持暂停，恢复后不会自动开始计时。")
                             .foregroundStyle(.secondary)
                         Button("在 Finder 中查看保护快照", systemImage: "folder") {
@@ -74,6 +94,7 @@ struct ImportReview: View {
                 .keyboardShortcut(.cancelAction)
             Spacer()
             Button("替换现有数据", role: .destructive, action: replace)
+                .disabled(protecting)
                 .accessibilityIdentifier("settings.confirmImport")
         }
     }
@@ -90,15 +111,22 @@ struct ImportReview: View {
     }
 
     private func replace() {
-        _ = controller.perform {
-            if controller.snapshot != protectedSnapshot {
-                if controller.currentSession?.status == .running { try controller.pause() }
-                protectionURL = try backup.protect(controller.snapshot, now: controller.now)
-                protectedSnapshot = controller.snapshot
-                changedMessage = "预览期间数据有变化。保护快照已更新，请核对后再次确认。"
-                return
+        guard controller.snapshot == protectedSnapshot else {
+            protecting = true
+            Task {
+                _ = await controller.performAsync {
+                    if controller.currentSession?.status == .running { try controller.pause() }
+                    let current = controller.snapshot
+                    protectionURL = try await backup.protect(current, now: controller.now)
+                    protectedSnapshot = current
+                    changedMessage = "预览期间数据有变化。保护快照已更新，请核对后再次确认。"
+                }
+                protecting = false
             }
-            try controller.replace(with: prepared.candidate)
+            return
+        }
+        _ = controller.perform {
+            try controller.replace(with: prepared.candidate, expectedOriginal: protectedSnapshot)
             onComplete()
             dismiss()
         }

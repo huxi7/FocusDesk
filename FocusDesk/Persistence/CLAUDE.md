@@ -2,24 +2,30 @@
 > L2 | 父级: ../CLAUDE.md
 
 SQLiteConnection.swift: 封装系统 SQLite3；参数绑定与严格字段解码，失败回滚。
-SQLiteSchema.swift: 定义 V3 六表结构；V1、V2 单事务原子升级到 V3，保留记录精度。
-SQLitePlanStorage.swift: 在调用方事务内读写目标与倒计时。
-SQLiteSessionStore.swift: 主线程差量写入；事务提交成功后更新已保存快照。
+SQLiteSchema.swift: 定义 V4 六表结构；V1–V3 单事务升级，旧 V4 原子补账本列；完整快照校验先于提交。
+SQLitePlanStorage.swift: 在调用方事务内读写目标、倒计时和提醒 JSON；迁移补齐旧目标字段。
+SQLiteSessionStore.swift: 一致读取完整 V4 快照，主线程差量写入；事务提交成功后更新已保存快照。
 AppPaths.swift: 按 AppIdentity 隔离数据库与备份；日常版沿用原目录。
-BackupService.swift: 实现 SnapshotBackup；验证后原子替换。热路径只比较进程内记录，新建当日文件后才轮换。
+BackupService.swift: 主线程门面；提交后排队，同一统计日只写最新一份；保护、导出、读取以 async 交给后台；发布最近成功与错误。
+BackupArchive.swift: actor 串行执行全部文件操作；验证后原子替换，热路径只比较进程内记录，新建当日文件后才轮换。
 BackupRetention.swift: 按 restic 语义保留每日备份：最近 7 个日、4 个 ISO 周、12 个月各留最新一份。
 
 数据库使用 WAL 与 FULL 同步。外键始终启用。
 FocusDesk 保存日常数据；FocusDesk-Dev 保存开发数据。
 两者位于系统 Application Support；不自动复制记录。
 UUID 主键忽略字母大小写，与值类型解析一致。
-user_version 为 3，application_id 为 0x4644534B。
+user_version 为 4，application_id 为 0x4644534B。
 SQLite REAL 保存 Date.timeIntervalSinceReferenceDate 的 Double。
-JSON V3 使用毫秒时间格式；继续解码 V1、V2，缺失的日界取 4。
+JSON V4 使用毫秒时间格式；继续解码 V1–V3，缺失的日界取 4。
+workspace JSON 列保存提醒偏好、首件事项、到达和日账本。
+列内 JSON 日期使用 Foundation 参考纪元，保留 Double 精度。
 workspace.day_start_hour 保存日界，列约束限定 0 至 6。
-每日备份文件按统计日命名。启动只解码最新的有效文件。
+每日备份文件按统计日命名。启动扫描在后台只解码最新的有效文件。
+编码、写盘、校验与轮换都不占主线程；退出最多等待 5 秒让排队写入完成。
 轮换按有备份的桶计数，长期不用不会清空旧备份。
-V1 数据库在单一事务内添加倒计时表和目标字段。
+V1 数据库升级时添加倒计时表和目标字段。
+V1–V3 升级补齐日界和提醒字段，目标缺失保底取目标与 2 小时的较小值。
+DDL、目标 JSON、双版本与完整快照校验处于同一事务。
 读事务覆盖六表，写事务使用 BEGIN IMMEDIATE。
 外部连接提交后，下一次保存重新读取差量基线。
 未知版本、异库或损坏数据均报错，不自动清空。

@@ -14,7 +14,8 @@ protocol SessionStore: AnyObject {
 
 @MainActor
 protocol SnapshotBackup: AnyObject {
-    func backup(_ snapshot: WorkspaceSnapshot, now: Date, force: Bool) throws -> URL
+    /// 交出已提交的快照后立即返回；实现方在主线程之外写入，失败不影响业务保存。
+    func schedule(_ snapshot: WorkspaceSnapshot, at date: Date)
 }
 
 enum FocusDeskError: LocalizedError, Equatable {

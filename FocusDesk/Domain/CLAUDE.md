@@ -1,11 +1,19 @@
 # Domain/
 > L2 | 父级: ../CLAUDE.md
 
-Records.swift: 定义 V3 业务快照；读取 V1、V2 备份时补齐计划默认值，日界取 04:00。
-WorkspaceState.swift: 持有唯一快照；计时和计划共用提交、错误及备份。提交声明用途，检查点不刷新备份。
+Records.swift: 定义 V4 业务快照。读取 V1–V3 时补齐提醒默认值。
+WorkspaceState.swift: 持有唯一快照；统一提交、错误与备份。成功替换更新标识，检查点不刷新备份。
 DayBoundary.swift: 定义公历日期 CalendarDay 与统计日界 DayBoundary；统计日的唯一实现。
 FocusPlan.swift: 定义每日目标与公历倒计时；计算日期流逝进度。倒计时的今天由调用方按统计日传入。
 FocusPlanController.swift: 从共享快照保存目标、置顶和归档。
+ReminderPreferences.swift: 定义菜单栏与提醒偏好、到达记录、明天第一件事和统计日收工时刻。
+ReminderContract.swift: 定义在场事件、呈现值和提醒动作；隔离规则与系统副作用。
+ReminderPace.swift: 提供配速分界入口；设置与提醒使用同一历史统计口径。
+ReminderEngine.swift: 纯值状态机产生三级提醒与撤回。统一在场计时与每日额度。
+ReminderLedger.swift: 定义每日额度、轮次与自动配速分界的持久值。校验有限额度和已确认秒数。
+ReminderEngineLedger.swift: 恢复与导出提醒账本。凭固定启动资格登记到达，重置失真的在场基线。
+ReminderPresence.swift: 保存已观察在场区间。回溯离场时扣除误计区间。
+ReminderPresentation.swift: 从片段派生当日事实。输出菜单栏文案、提示原因和严重程度。关闭配速同时取消保底文案切换。
 ReviewInsights.swift: 按统计日交集派生单日片段、聚合事项、峰值小时与上一同期总量。
 ReviewSummary.swift: 按统计日计算七日汇总，周从周一的日界开始；摘要沿用日期和分类范围。
 SessionStore.swift: 定义存储、备份能力边界和统一错误。
@@ -14,7 +22,7 @@ TimeMath.swift: 按统计日区间做单次片段交集，供记录筛选与分�
 SnapshotValidator.swift: 校验状态、引用与重叠，未来校验容忍 1 毫秒序列化误差。
 SnapshotCodec.swift: 编解码版本化 JSON；冻结导出副本。
 SessionController.swift: 维护计时状态机与开始草稿；提交交回 WorkspaceState。
-SessionEditing.swift: 通过同一保存路径补记、修正、保存日界及替换数据。
+SessionEditing.swift: 统一提交补记、修正、日界与提醒事实；恢复核对完整保护基线并发布替换标识。
 
 时钟跳变时保留检查点前的事实，暂停等待核对。
 导入拒绝未来片段；时钟回拨保留已有历史证据。

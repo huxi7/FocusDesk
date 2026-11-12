@@ -22,6 +22,7 @@ enum FocusDesign {
         static let row: CGFloat = 12
         static let group: CGFloat = 16
         static let edge: CGFloat = 16
+        static let cornerRadius: CGFloat = 20
     }
 
     static let cornerRadius: CGFloat = 12

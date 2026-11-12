@@ -1,14 +1,35 @@
 /**
- * [INPUT]: 依赖同一 SQLite 连接、日期值类型与计划快照。
- * [OUTPUT]: 提供每日目标和倒计时的读取与差量写入。
- * [POS]: 参与调用方事务；不打开连接，不单独提交。
+ * [INPUT]: 依赖同一 SQLite 连接、V4 快照与 Codable 值类型。
+ * [OUTPUT]: 读写目标、倒计时、提醒和账本 JSON；迁移时补齐旧目标字段。
+ * [POS]: 参与调用方事务；JSON 日期保留 Foundation Double 精度，不打开连接或单独提交。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
 
 enum SQLitePlanStorage {
     static func decodeGoal(_ value: String?) throws -> DailyGoal? {
-        try value.map { try JSONDecoder().decode(DailyGoal.self, from: Data($0.utf8)) }
+        try value.map { try decode(DailyGoal.self, from: $0) }
+    }
+
+    static func decode<Value: Decodable>(_ type: Value.Type, from value: String) throws -> Value {
+        try JSONDecoder().decode(type, from: Data(value.utf8))
+    }
+
+    private static func encode<Value: Encodable>(_ value: Value) throws -> String {
+        String(decoding: try JSONEncoder().encode(value), as: UTF8.self)
+    }
+
+    static func upgradeGoals(_ connection: SQLiteConnection) throws {
+        for row in try connection.query("SELECT daily_goal, day_start_hour FROM workspace") {
+            guard let goal = try decodeGoal(row.optionalText(0)) else { continue }
+            // 保留分类引用；完整快照在存储读取边界验证。这里验证迁移新增的约束。
+            var validation = WorkspaceSnapshot.empty()
+            validation.dayStartHour = Int(try row.integer(1))
+            validation.dailyGoal = goal
+            validation.dailyGoal?.categoryIDs = nil
+            try FocusPlanValidation.validate(validation)
+            try connection.execute("UPDATE workspace SET daily_goal = ? WHERE id = 1", [.text(try encode(goal))])
+        }
     }
 
     static func readCountdowns(_ connection: SQLiteConnection) throws -> [CountdownRecord] {
@@ -22,8 +43,20 @@ enum SQLitePlanStorage {
 
     static func writeChanges(from old: WorkspaceSnapshot?, to new: WorkspaceSnapshot, connection: SQLiteConnection) throws {
         if old?.dailyGoal != new.dailyGoal {
-            let encoded = try new.dailyGoal.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }
+            let encoded = try new.dailyGoal.map { try encode($0) }
             try connection.execute("UPDATE workspace SET daily_goal = ? WHERE id = 1", [.optionalText(encoded)])
+        }
+        if old?.reminderPreferences != new.reminderPreferences {
+            try connection.execute("UPDATE workspace SET reminder_preferences = ? WHERE id = 1", [.text(try encode(new.reminderPreferences))])
+        }
+        if old?.nextFirstTask != new.nextFirstTask {
+            try connection.execute("UPDATE workspace SET next_first_task = ? WHERE id = 1", [.optionalText(try new.nextFirstTask.map { try encode($0) })])
+        }
+        if old?.arrivals != new.arrivals {
+            try connection.execute("UPDATE workspace SET arrivals = ? WHERE id = 1", [.text(try encode(new.arrivals))])
+        }
+        if old?.reminderLedger != new.reminderLedger {
+            try connection.execute("UPDATE workspace SET reminder_ledger = ? WHERE id = 1", [.text(try encode(new.reminderLedger))])
         }
         let retained = Set(new.countdowns.map(\.id))
         for record in old?.countdowns ?? [] where !retained.contains(record.id) {

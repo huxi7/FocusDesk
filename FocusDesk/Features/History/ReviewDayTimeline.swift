@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖统计日裁切片段、记录快照、DayBoundary 与记录动作。
- * [OUTPUT]: 提供按时间排列的两列片段行和原记录选择入口；行内不使用分类色条。
+ * [OUTPUT]: 展示所选统计日的到达事实、累计、片段行与原记录选择入口。
  * [POS]: 记录详情的时间索引；内容边距与滚动条边距独立，滚动条沿分栏外缘。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -41,6 +41,12 @@ struct ReviewDayTimeline: View {
                 Text(TimeMath.formatDuration(total)).font(.headline).monospacedDigit()
             }
             .padding(.horizontal, FocusDesign.Space.page).padding(.vertical, FocusDesign.Space.row)
+            if let arrival = snapshot.arrivals.first(where: { $0.day == boundary.day(containing: date) }) {
+                Text("到达 \(FocusPresentation.dayLabel(arrival.arrivedAt, timeZone: zone, format: "HH:mm"))")
+                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                    .padding(.horizontal, FocusDesign.Space.page).padding(.bottom, FocusDesign.Space.row)
+                    .accessibilityIdentifier("history.arrival")
+            }
             Divider()
             ScrollViewReader { proxy in
                 ScrollView {

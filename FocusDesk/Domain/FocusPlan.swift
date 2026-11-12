@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 DayBoundary 的 CalendarDay、分类标识和片段统计。
- * [OUTPUT]: 提供日期倒计时、每日目标及其纯计算规则。
- * [POS]: 计划独立于计时状态；日期进度只表示时间流逝。倒计时的“今天”由调用方按统计日传入。
+ * [OUTPUT]: 提供日期倒计时、每日目标（含保底与收工钟点）及其纯计算规则。
+ * [POS]: 计划独立于计时状态；缺失保底取目标与 2 小时的较小值。停用目标不停止校验收工钟点。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -30,10 +30,29 @@ struct CountdownRecord: Identifiable, Codable, Equatable, Sendable {
 }
 
 struct DailyGoal: Codable, Equatable, Sendable {
+    static let durationRange: ClosedRange<TimeInterval> = 900...86400
+    static let durationStep: TimeInterval = 900
+    static let defaultFloorSeconds: TimeInterval = 2 * 3600
+    static let defaultEndOfDayMinutes = 23 * 60 + 30
+
     var targetSeconds: TimeInterval = 6 * 3600
     /// nil 表示全部分类；空数组不构成有效目标。
     var categoryIDs: [UUID]?
     var isEnabled = true
+    /// 保底时长，统计分类与目标相同。目标不可达时，菜单栏改为提示保底。
+    var floorSeconds: TimeInterval = Self.defaultFloorSeconds
+    /// 收工钟点，自午夜起的分钟数，按统计日解释（见 DayBoundary.endOfDay）。
+    /// 它决定提醒时段，目标停用时仍然有效。
+    var endOfDayMinutes = Self.defaultEndOfDayMinutes
+
+    init(targetSeconds: TimeInterval = 6 * 3600, categoryIDs: [UUID]? = nil, isEnabled: Bool = true,
+         floorSeconds: TimeInterval? = nil, endOfDayMinutes: Int = Self.defaultEndOfDayMinutes) {
+        self.targetSeconds = targetSeconds
+        self.categoryIDs = categoryIDs
+        self.isEnabled = isEnabled
+        self.floorSeconds = floorSeconds ?? min(Self.defaultFloorSeconds, targetSeconds)
+        self.endOfDayMinutes = endOfDayMinutes
+    }
 
     func duration(snapshot: WorkspaceSnapshot, on date: Date, now: Date) -> TimeInterval {
         let summary = TimeMath.summary(snapshot: snapshot, on: date, now: now)
@@ -47,11 +66,31 @@ struct DailyGoal: Codable, Equatable, Sendable {
     }
 }
 
+extension DailyGoal {
+    private enum CodingKeys: String, CodingKey {
+        case targetSeconds, categoryIDs, isEnabled, floorSeconds, endOfDayMinutes
+    }
+
+    /// 缺失保底兼容小目标；显式值不修剪，由保存与导入边界校验。
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        targetSeconds = try values.decode(TimeInterval.self, forKey: .targetSeconds)
+        categoryIDs = try values.decodeIfPresent([UUID].self, forKey: .categoryIDs)
+        isEnabled = try values.decode(Bool.self, forKey: .isEnabled)
+        floorSeconds = try values.decodeIfPresent(TimeInterval.self, forKey: .floorSeconds) ?? min(Self.defaultFloorSeconds, targetSeconds)
+        endOfDayMinutes = try values.decodeIfPresent(Int.self, forKey: .endOfDayMinutes) ?? Self.defaultEndOfDayMinutes
+    }
+}
+
 enum FocusPlanValidation {
     static func validate(_ snapshot: WorkspaceSnapshot) throws {
         if let goal = snapshot.dailyGoal {
-            guard goal.targetSeconds.isFinite, (900...86400).contains(goal.targetSeconds) else {
+            guard goal.targetSeconds.isFinite, DailyGoal.durationRange.contains(goal.targetSeconds) else {
                 throw FocusDeskError.invalid("每日目标应在 15 分钟到 24 小时之间。")
+            }
+            guard goal.floorSeconds.isFinite, goal.floorSeconds >= DailyGoal.durationRange.lowerBound,
+                  goal.floorSeconds <= goal.targetSeconds else {
+                throw FocusDeskError.invalid("保底应在 15 分钟到目标时长之间。")
             }
             if let ids = goal.categoryIDs {
                 guard !ids.isEmpty, Set(ids).count == ids.count,
@@ -59,6 +98,9 @@ enum FocusPlanValidation {
                     throw FocusDeskError.invalid("请为每日目标选择有效分类。")
                 }
             }
+        }
+        guard (0..<1440).contains(snapshot.endOfDayMinutes), snapshot.endOfDayMinutes != snapshot.dayStartHour * 60 else {
+            throw FocusDeskError.invalid("收工时间应在 00:00 到 23:59 之间，且不能等于一天开始时间。")
         }
         guard Set(snapshot.countdowns.map(\.id)).count == snapshot.countdowns.count else {
             throw FocusDeskError.invalid("倒计时 ID 重复。")

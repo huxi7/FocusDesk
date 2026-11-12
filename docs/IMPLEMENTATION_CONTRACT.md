@@ -2,9 +2,11 @@
 
 ## 共享状态
 
-WorkspaceSnapshot V3 是唯一业务值类型边界。
+WorkspaceSnapshot V4 是唯一业务值类型边界。
 WorkspaceState 持有 snapshot、errorMessage 和 backupService。
 commit(candidate, at:kind:) 校验、保存，然后发布；kind 为 checkpoint 时不刷新备份。
+kind 为 replacement 时，成功保存后改变 replacementID。
+提醒协调器观察该标识，替换失败不重建引擎。
 DayBoundary(snapshot) 是统计日的唯一入口。
 update(at:_:) 从当前快照执行同步变更。
 所有提交在 MainActor 执行，不跨 await 保存旧副本。
@@ -25,31 +27,35 @@ start、pause、resume、end、switchSession 和 checkpoint 保留原语义。
 FocusPlanController 持有同一 WorkspaceState。
 当前时间由 SessionController.now 注入，不绕过时钟校准。
 saveGoal、saveCountdown、togglePin 和 toggleArchive 只改计划字段。
-DailyGoal 保存秒数、可选分类范围与启用状态。
+DailyGoal 保存目标秒数、保底秒数、收工钟点、分类范围与启用状态。
 CountdownRecord 保存年月日、名称、置顶与归档状态。
 FocusPlanValidation 约束日期、分类引用与两项置顶上限。
 
 ## 存储与备份
 
 SQLiteSessionStore 是 SessionStore 的唯一正式实现。
-SQLiteSchema 原子升级 V1、V2 至 V3，并拒绝未知身份和版本。
+SQLiteSchema 原子升级 V1–V3 至 V4，并拒绝未知身份和版本。
 SQLitePlanStorage 复用调用方连接和事务，不单独提交。
 业务日期保持原 Double 精度；倒计时使用公历日期字符串。
-SnapshotCodec 解码 V1、V2 或 V3，导出 V3。
+SnapshotCodec 解码 V1–V4，导出 V4。
 BackupService 按日 7、周 4、月 12 保留每日备份，保护快照独立保留。
+BackupService.schedule 只排队；BackupArchive actor 执行编码与全部文件操作。
+protect、export、read 是 async；await 之后必须核对用户快照基线。
+idle 等待扫描与队列排空；退出桥最多等待五秒。
 saveDayStartHour 经同一提交路径保存日界。
 LoginItemService 隔离 SMAppService；测试注入假实现。
 导入前暂停、保护；预览期间变化则重新保护并确认。
 
 ## 界面与导航
 
-AppServices 装配计时、计划、备份及 WorkbenchNavigation。
+AppServices 装配计时、计划、备份、提醒及 WorkbenchNavigation。
+显示时钟通过 start(controller:) 绑定共享控制器；暂停仍逐秒刷新。
 MenuPanel(controller:navigation:) 组合日常动作与计划提醒。
 WorkbenchView 独占普通窗口、导航侧栏与计划编辑弹层。
 HistoryView(controller:navigation:) 组合概览与记录。
 工具栏按左侧分类、居中时间、右侧动作分配空间。
 页面名称由侧栏表达；时段和翻日保留系统玻璃背景。
-SettingsView(controller:backup:navigation:) 集中分类、备份与版本。
+SettingsView 恢复通用、分类、备份与关于；菜单栏与提醒按需展开。
 时段使用 SwiftUI segmented Picker，系统接管选择和交互。
 ReviewCategoryPicker 用 Menu 承载按钮，内部 Picker 按 ReviewFilter 回写。
 窄栏分类显示图标；完整名称由帮助文字和辅助功能提供。
@@ -82,6 +88,24 @@ PlanEditorTarget 表达目标或日期编辑，保证只存在一个计划弹层
 独立备注和预览弹层同样登记保护；拦截后显示必要反馈。
 浮窗直接请求编辑目标，不先打开独立的列表窗口。
 它不持有可写的业务快照。
+
+## 提醒与系统通道
+
+ReminderContract 是规则、在场、通知和浮窗之间的值接口。
+ReminderEngine.evaluate 只产出值；handle 登记动作意图。
+ReminderEngineLedger 在首次求值前恢复账本，求值后导出账本。
+ReminderCoordinator 先保存账本，再发送通知或显示浮窗。
+离场不补发待投递内容；返回后沿用额度并重算文案。
+saveReminderLedger 从最新快照合并到达，纯账本使用 checkpoint。
+通知调用控制器；浮窗回报已提交动作，协调器只核对结果。
+系统通知带版本标识，撤回后迟到的回调不再执行。
+工作区替换后清空待保存输出，重建引擎并恢复导入账本。
+
+PresenceSource 发布在场切换；resetsHistory 丢弃失真的历史。
+PresenceMonitor 只读取空闲秒数、锁屏、屏幕、会话与睡眠状态。
+StatusPresenting 只接收菜单栏值和提醒，不写业务快照。
+StatusPanelState 保留同一工作区的输入草稿与两种浮窗模式。
+ReminderPace 优先读取匹配当日口径的账本分界，缺失时从历史计算。
 
 ## 开发预览与备注基线
 

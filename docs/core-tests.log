@@ -1,30 +1,1283 @@
-# 第零阶段核心测试 · 2026-11-09 · 0.3.0（31）
-命令：scripts/test-core.sh（CLT，macOS SDK 27.2）
-
-✔ Suite "原生布局快照" passed after 0.029 seconds.
-✔ Suite "每日统计" passed after 0.030 seconds.
-✔ Suite "回顾洞察" passed after 0.033 seconds.
-✔ Suite "备份分级保留" passed after 0.057 seconds.
-✔ Suite "工作台导航" passed after 0.411 seconds.
-✔ Suite "回顾交互性能" passed after 0.411 seconds.
-✔ Suite "目标、倒计时与回顾" passed after 0.417 seconds.
-✔ Suite "开发界面预览" passed after 0.421 seconds.
-✔ Suite "快照与导入" passed after 0.421 seconds.
-✔ Suite "计时动作" passed after 0.421 seconds.
-✔ Suite "统计日界" passed after 0.421 seconds.
-✔ Suite "登录时打开" passed after 0.447 seconds.
-✔ Suite "补记与修正" passed after 0.447 seconds.
-✔ Suite "异常恢复" passed after 0.447 seconds.
-✔ Suite "浮窗结束反馈" passed after 0.447 seconds.
-✔ Suite "开发与日常版隔离" passed after 0.492 seconds.
-✔ Suite "计划存储与迁移" passed after 0.641 seconds.
-✔ Suite "本机备份" passed after 0.693 seconds.
-✔ Suite "SQLite 存储" passed after 0.732 seconds.
-✔ Suite "序列化时间精度" passed after 1.033 seconds.
-
-✔ Test run with 150 tests in 20 suites passed after 1.034 seconds.
-
-显式基准（FOCUSDESK_PERFORMANCE=1，一年规模 3000 条记录、9000 个片段、文件 3.56 MB）：
-backup-write-1y median≈218ms；backup-equivalent-1y median≈17ms；
-backup-new-date-first-prune-1y≈2.0s（进程内首次轮换完整校验）；backup-new-date-later-prune-1y median≈217ms。
-原生渲染测试未启用（FOCUSDESK_RENDER_DIR 未设置）。
+Building for debugging...
+[1 / 12]
+[3 / 14] FocusDesk
+[4 / 80]
+[11 / 80]
+[13 / 80]
+[18 / 80]
+[19 / 80]
+[20 / 80]
+[23 / 80]
+[25 / 80]
+[34 / 80]
+[35 / 80]
+[39 / 80]
+[44 / 80]
+[45 / 80]
+[46 / 80]
+[47 / 80]
+[58 / 80] FocusDesk-product
+[61 / 80] FocusDesk-product
+[62 / 80] FocusDesk-product
+[64 / 82] FocusDesk
+[67 / 82] FocusDesk
+[68 / 82] FocusDesk
+[70 / 84] FocusDesk
+[71 / 84] FocusDesk
+[72 / 84] FocusDesk
+[73 / 84] FocusDesk
+[73 / 84]
+[73 / 84] FocusDesk
+[73 / 84] FocusDesk-product
+[75 / 86] FocusDesk
+/Users/link/Desktop/timer/Package.swift: FocusDesk-product: ld: warning: search path '/Library/Developer/CommandLineTools/Developer/usr/lib' not found
+/Users/link/Desktop/timer/Package.swift: FocusDesk-product: ld: warning: search path '/Library/Developer/CommandLineTools/Developer/Library/Frameworks' not found
+[75 / 86] FocusDesk-product
+[77 / 86] FocusDesk
+/Users/link/Desktop/timer/Package.swift: FocusDesk: ld: warning: search path '/Library/Developer/CommandLineTools/Developer/Library/Frameworks' not found
+[81 / 86] FocusDeskTests-product
+[84 / 110]
+[88 / 110]
+[91 / 110]
+[92 / 110]
+[94 / 110]
+[105 / 110] FocusDeskTests-product
+[108 / 114] FocusDeskTests-product
+/Users/link/Desktop/timer/Package.swift: FocusDeskTests-product: ld: warning: search path '/Library/Developer/CommandLineTools/Developer/usr/lib' not found
+/Users/link/Desktop/timer/Package.swift: FocusDeskTests-product: ld: warning: search path '/Library/Developer/CommandLineTools/Developer/Library/Frameworks' not found
+[110 / 114] FocusDeskTests-product
+Build complete! (40.05秒)
+◇ Test run started.
+↳ Testing Library Version: 2403
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite "回顾交互性能" started.
+◇ Suite "提醒引擎：账本重启" started.
+◇ Suite "V4 提醒数据" started.
+◇ Suite "开发界面预览" started.
+◇ Suite "提醒协调器" started.
+◇ Suite "AppKit 状态项契约" started.
+◇ Suite "原生布局快照" started.
+◇ Suite "提醒引擎：送达与撤回" started.
+◇ Suite "提醒通知平台服务" started.
+◇ Suite "快照与导入" started.
+◇ Suite "统计日界" started.
+◇ Suite "补记与修正" started.
+◇ Suite "备份分级保留" started.
+◇ Suite "计时动作" started.
+◇ Suite "提醒配速" started.
+◇ Suite "提醒引擎：在场与回合" started.
+◇ Suite "每日统计" started.
+◇ Suite "在场平台服务" started.
+◇ Suite "提醒账本存储" started.
+◇ Suite "V4 设置与目标草稿" started.
+◇ Suite "计划存储与迁移" started.
+◇ Suite "浮窗结束反馈" started.
+◇ Suite "状态项原生窗口" started.
+◇ Suite "本机备份" started.
+◇ Suite "工作台导航" started.
+◇ Suite "序列化时间精度" started.
+◇ Suite "登录时打开" started.
+◇ Suite "回顾洞察" started.
+◇ Suite "开发与日常版隔离" started.
+◇ Suite "SQLite 存储" started.
+◇ Suite "提醒引擎：事实边界" started.
+◇ Suite "异常恢复" started.
+◇ Suite "目标、倒计时与回顾" started.
+◇ Test "复用格式器保留日期格式与时区隔离" started.
+◇ Test "已确认工作删除后重启仍不再次开工" started.
+◇ Test "收工三级跨重启保留身份，已忽略收工不再发送" started.
+◇ Test "回溯离场后的升级检查点不超过已确认在场时间" started.
+◇ Test "当前第三级重启恢复同 ID 浮窗，不再次扣额度或发声" started.
+◇ Test "忽略开工与暂停跨重启保持，次数不重复计入" started.
+◇ Suite "提醒引擎：菜单栏" started.
+◇ Test "关闭与睡眠未知区间不补计，保留已确认九分钟" started.
+◇ Test "重启保留八通知三浮窗额度，换暂停轮次仍受限" started.
+◇ Test "日界变化按原时刻重新归日，首件事项保留安排的统计日" started.
+◇ Test "同一统计日修改时区后保留忽略状态，重启也不重开" started.
+◇ Test "首次启动离场时生成空账本，首次在场凭启动资格登记到达" started.
+◇ Test "提醒分钟与配速边界拒绝越界值" started.
+◇ Test "新首启入口显式登记，到达或账本已有时拒绝重复" started.
+◇ Test "首件事项的空白与无效日期被拒绝" started.
+◇ Test "在场历史重置保留轮次已确认秒数与每日额度" started.
+◇ Test "提醒各范围端点合法" started.
+◇ Test "正式身份拒绝预览入口，开发身份在同一导航中打开" started.
+◇ Test "预览中的编辑保留当前页面并解释被拦截的去向" started.
+◇ Test "跨统计日清除旧活跃轮次，日期回拨沿用旧日额度" started.
+◇ Test "V4 恢复保留待确认、设置与到达，失败不覆盖当前数据" started.
+◇ Test "在场历史重置切断旧离场起点，墙钟前跳不制造到达" started.
+◇ Test "无效求值时刻保留已确认账本，不能清空每日额度" started.
+◇ Test "投递失败的检查点重启仍可同 ID 重试" started.
+◇ Test "四个保存接口与计时、计划交错提交，不覆盖已有到达" started.
+◇ Test "预览保存只改变所属内存工作区，重建恢复初始示例" started.
+◇ Test "默认首启登记拒绝已有工作，显式启动资格允许升级当天登记" started.
+◇ Test "第二级重启不重发，同 ID 累计五分钟后进入第三级" started.
+◇ Test "四个接口保存失败不发布，重试提交最新快照" started.
+◇ Test "日界与收工冲突时拒绝提交，停用目标也不绕过" started.
+◇ Test "旧备份补默认值，小目标保底不超过目标" started.
+◇ Test "收工端点与跨午夜钟点合法" started.
+◇ Test "异步保护期间新增设置和到达，旧保护不能覆盖最新数据" started.
+◇ Test "原开始按钮先提交，再报告实际标题；失败保留草稿" started.
+◇ Test "旧 ID 关闭不能清除新提醒；程序关闭普通模式不关窗口" started.
+◇ Test "稍后重启只续算剩余在场时间，关闭期间不补计" started.
+◇ Test "日界重新归日合并时取最早到达，保存失败保留原归属" started.
+◇ Test "新小目标默认保底兼容，显式非法保底不修剪" started.
+◇ Test "原继续和结束按钮失败不回报，成功各提交一次并保留结束备注" started.
+◇ Test "收工浮窗随运行累计更新，沿用 ID 和单次额度" started.
+◇ Test "到达归属在日界左闭右开且涵盖夏令时" started.
+◇ Test "橙红文字使用语义颜色" started.
+◇ Test "到达日期、归属、顺序、重复和未来时刻校验" started.
+◇ Test "停用目标仍校验保底与收工" started.
+◇ Test "时钟按统计时区书写" started.
+◇ Test "切换模式和重复提醒保留明日草稿，编辑由用户触发" started.
+◇ Test "开始只预填空草稿，用户清空后同一 ID 不再预填" started.
+◇ Test "第二级时钟文本改变不重发，离场期间不投递" started.
+◇ Test "常色没有圆点且数字使用系统等宽字体" started.
+◇ Test "工作区替换清除草稿和预填标记，保留外壳模式与提醒身份" started.
+◇ Test "圆点样式只给点着色" started.
+◇ Test "关开关、结束、新记录、恢复确认均立即撤回失效提示" started.
+◇ Test "浮窗额度耗尽后收工只保留菜单栏提示" started.
+◇ Test "收工通知允许专注中发送，只发送一次且之后静默，不改记录" started.
+◇ Test "通知直接进入明日输入，同一 ID 从普通模式恢复且保留草稿" started.
+◇ Test "只有显式关闭才计忽略，收工如实列出轮数" started.
+◇ Test "高亮正文使用系统选中文字颜色，圆点保留等级" started.
+◇ Test "标题必须来自当前提醒，错类型、篡改、未知动作与过期 ID 被忽略" started.
+◇ Test "运行和暂停始终逐秒，空闲离场降频，日界与截止时刻优先" started.
+◇ Test "重叠授权回读只采纳最后发起的查询" started.
+◇ Test "浮窗尺寸变化固定顶边，多屏边缘不越界" started.
+◇ Test "在系统提交等待中撤回，提交完成后再次清除" started.
+◇ Test "收工优先收束暂停，沿用菜单栏、通知、浮窗三级且只有一声" started.
+◇ Test "辅助功能包含身份，恢复名称按身份隔离" started.
+◇ Test "普通模式可外部关闭，提醒更新不请求焦点" started.
+◇ Test "每日最多八通知、三浮窗，同 ID 内容更新不耗额度" started.
+◇ Test "统计日计数跨午夜保留，04:00 撤回并重置额度" started.
+◇ Test "拒绝通知时收工沿用三级间隔，无目标不虚构目标" started.
+◇ Test "夏令时日的统计日长度为 23 或 25 小时；起点不存在时取其后第一个有效时刻" started.
+◇ Test "没有到达或晚于收工不补发，提前零分钟仅收工瞬间可发" started.
+◇ Test "正在计时不能直接替换，坏版本不会破坏已有记录" started.
+◇ Test "同一 ID 在授权等待中更新，只提交最后内容" started.
+◇ Test "授权与提交失败可观察，失败提醒不接受动作" started.
+◇ Test "带分类、片段和秒精度的快照可完整往返" started.
+◇ Test "关闭开工提醒撤回通知，禁用期间不积攒下次回合" started.
+◇ Test "损坏 JSON 和非法 UUID 被拒绝" started.
+◇ Test "拒绝重叠、未来、零时长、逆序、空标题与无效分类" started.
+◇ Test "等待授权时撤回，授权通过后不复活" started.
+◇ Test "日界随 JSON 与 SQLite 往返；旧版本取 04:00，越界与缺失被拒绝" started.
+◇ Test "暂停时钟无需点击逐秒推动菜单栏，不重复保存业务数据" started.
+◇ Test "同 ID 替换后只回报新版本失败，旧版本迟到失败不回报" started.
+➜ Test "单页设置的浅深色与窄窗布局" skipped.
+◇ Test "节奏刻度从日界到次日日界，标签取真实钟点" started.
+◇ Test "分类重命名和归档保留历史关联，同名分类被拒绝" started.
+◇ Test "零点后收工计入当晚；跨 04:00 的片段在日界处拆分，记录保持完整" started.
+◇ Test "相接片段合法，边界上的同一分钟不会重复计算" started.
+◇ Test "补充进展不会改变计时时长或强制完成任务" started.
+◇ Test "排队前撤回不触发权限请求" started.
+◇ Test "独立授权回读失败保留错误，不虚构投递 ID" started.
+◇ Test "运行检查点不得超过导出时刻或校验时刻" started.
+◇ Test "待确认区间导出再导入仍待确认" started.
+◇ Test "仅比较备注基线，允许记录元数据变化并保留其他记录" started.
+◇ Test "早于日界的收工按次日钟点反解，跨跳时仍留在指定统计日" started.
+◇ Test "凌晨查看时，今日专注与目标仍是当晚的全部投入" started.
+◇ Test "多段补记保留空白间隔，修改后所有日期与分类同步变化" started.
+◇ Test "恢复引用与待确认区间必须完整一致" started.
+◇ Test "月历按所点公历日期换算，避开午夜落入前一统计日" started.
+◇ Test "替换事务失败保留原记录，重试可完成替换" started.
+◇ Test "备注基线拒绝同一时刻保存的新值，空字符串也是有效基线" started.
+◇ Test "导出运行副本冻结到快照时刻，真实计时继续" started.
+◇ Test "系统提交中的同 ID 替换串行完成，旧回调失效" started.
+◇ Test "运行记录必须先暂停再编辑" started.
+◇ Test "查询授权状态期间撤回，不再打开授权请求" started.
+◇ Test "按钮、点击主体和清除映射为契约动作" started.
+◇ Test "构造和回读不申请权限，首个送达才申请横幅与声音" started.
+◇ Test "撤回使查询、申请和提交的迟到失败失效" started.
+◇ Test "缺口之后的有效分钟保留钟点，整点默认调用保持兼容" started.
+◇ Test "拒绝后跳过通知，用户在设置中允许后恢复" started.
+◇ Test "收工的缺失分钟取跳变瞬间，覆盖整小时、半小时和午夜缺口" started.
+◇ Test "原始运行态导入后保持暂停，不增加导出之后的时间" started.
+◇ Test "分类只展示允许的动作，空标题没有开始按钮" started.
+◇ Test "H = 0 时统计日与午夜日历逐项一致，含午夜切换夏令时的时区" started.
+◇ Test "一年连续备份保留最近 7 天、4 周与 12 个月的最新一份" started.
+◇ Test "空缺月份不占名额，按有备份的月份计数" started.
+◇ Test "坏版本、重复 ID、非法引用和时间不变量阻止导入" started.
+◇ Test "跨年 ISO 周视为同一周，不额外占用周名额" started.
+◇ Test "设置中的日界经统一提交保存，统计立即按新日界重算" started.
+◇ Test "文件很少或长期不用时全部保留" started.
+◇ Test "倒计时的今天与新建默认日期按统计日计算" started.
+◇ Test "暂停、结束、切换及退出的保存失败保留原运行记录" started.
+◇ Test "本周从周一的日界开始；日界前仍属上一统计日" started.
+◇ Test "前台呈现横幅和声音，撤回与服务释放后仍完成代理回调" started.
+◇ Test "继续保存失败保持暂停，重试只添加一个开放片段" started.
+◇ Test "查询、申请和提交失败各回报一次 ID，只有显式重投才重试" started.
+◇ Test "已有授权状态按系统回读，不重复请求" started.
+◇ Test "数学 30、英语 20、数学 40 保留三条记录并汇总数学 70" started.
+◇ Test "40 分钟专注、暂停 10 分钟、继续 20 分钟只累计 60 分钟" started.
+◇ Test "收工的重复分钟取第一次，覆盖整小时、半小时和午夜回拨" started.
+◇ Test "最近十四记录日按目标分类取样，其他分类不挤掉旧合格日" started.
+◇ Test "保存失败不显示成功，重试后只生成一次记录" started.
+◇ Test "正常退出持久化暂停，重开不计入离线时间" started.
+◇ Test "H4 跨午夜窗口按次日收工，片段按统计日裁剪" started.
+◇ Test "暂停与空闲状态的检查点不触发保存" started.
+◇ Test "重复开始、暂停、继续、结束不能创建额外片段" started.
+◇ Test "正常睡眠和唤醒累计实际经过时间" started.
+◇ Test "引擎按统计日冻结历史，配置变化刷新；手动切回恢复自动值" started.
+◇ Test "至少三十分钟专注才合格，恰好三十分钟纳入" started.
+◇ Test "夏令时窗口取真实时长，春季六小时与秋季八小时均合格" started.
+◇ Test "秋季夏令时日包含重复的一小时" started.
+◇ Test "先取最近十四记录日再筛选，不回填更早合格日" started.
+◇ Test "七个合格日的中位数与最大值，不包含今天" started.
+◇ Test "当天自动分界跨重启固定，口径变化后重新计算" started.
+◇ Test "偶数样本中位数取中间两项平均" started.
+◇ Test "历史修正由调用方显式失效，普通秒级求值不重复计算" started.
+◇ Test "23:40 至 00:20 为两天各贡献 20 分钟" started.
+◇ Test "先汇总原始秒数，未分类计入总量" started.
+◇ Test "春季夏令时日只有 23 小时" started.
+◇ Test "暂停跨午夜只分配专注片段" started.
+◇ Test "无数据、空分类、反向片段与非法时间均不产生 NaN" started.
+◇ Test "中位数与最大值重合采用默认分界，账本满足持久校验" started.
+◇ Test "历史按实际工作时间排序，不按补录时间排序" started.
+◇ Test "分子只取目标分类，分母从全分类首次开始到收工" started.
+◇ Test "每个系统阻断条件都参与初始状态" started.
+◇ Test "快照的统计时区决定日期归属" started.
+◇ Test "开始前刷新初始系统状态，同步停止不留下轮询" started.
+◇ Test "单次日交集保留空记录、最早片段排序与半开边界" started.
+◇ Test "窗口恰好六小时纳入，五小时五十九分跳过" started.
+◇ Test "墙上时间跳变不回溯未知历史，等待跳变后的输入" started.
+◇ Test "空闲离开回溯最后输入，回来保留检测时刻" started.
+◇ Test "全部账本字段在 SQLite 精确重开、JSON、导出和恢复后相同" started.
+◇ Test "已经观察到贡献，当天删除记录也不重新开工" started.
+◇ Test "订阅建立期间变化的状态进入启动快照" started.
+◇ Test "重复信号不重复发事件，停止后排队回调失效" started.
+◇ Test "初始状态读取空闲秒数，恰好两分钟为离开" started.
+◇ Test "设置绑定保存失败回读真实值，重试保留其他字段" started.
+◇ Test "锁屏以事件时刻离开，解锁仍检查空闲" started.
+◇ Test "回溯离开扣回误计在场，未来升级随校正延后" started.
+◇ Test "暂停后离开不升级，长暂停回归只直达一次通知" started.
+➜ Test "原生浮窗的透明圆角与固定页脚边界" skipped.
+◇ Test "新草稿默认收工，保存失败和外部冲突保留完整草稿" started.
+◇ Test "离场期间时钟跳变回报历史重置，后续输入不沿用旧离场起点" started.
+◇ Test "释放监视器时取消轮询并移除观察者" started.
+◇ Test "共享入口沿用当日账本分界，历史修改后设置与引擎仍一致" started.
+◇ Test "睡眠、屏幕与会话独立阻断，全部解除后才恢复" started.
+◇ Test "异常空闲读数保守离开，新输入后恢复" started.
+◇ Test "V1 SQLite 原子迁移后记录逐字段相同" started.
+◇ Test "开工提交新记录确认执行，未知关闭不计忽略" started.
+◇ Test "已送三级后收到回溯离开，回来不重复弹三级" started.
+◇ Test "旧草稿拒绝覆盖其他入口的新备注，重复保存仍保留草稿" started.
+◇ Test "设置绑定从当前偏好回读并保留其他字段" started.
+◇ Test "结束提示过期不改变已保存记录" started.
+◇ Test "缩短阈值后同一时刻重复求值只推进一级" started.
+◇ Test "按日、周、月分级保留，保护快照和其他文件继续保留" started.
+◇ Test "拒绝通知跳过第二级，浮窗仍在原定二十分钟" started.
+◇ Test "编辑期间计时到期或关闭浮窗都保留备注草稿" started.
+◇ Test "缩小目标保留保底和收工，明确修正后才可保存" started.
+◇ Test "到达后离开，开工只累计在场分钟" started.
+◇ Test "恢复与结束只在快照提交后撤回，失败不记执行" started.
+◇ Test "保存失败保留输入，重试只更新目标记录备注" started.
+◇ Test "持久化到达优先，重启不覆盖" started.
+◇ Test "V4 到达在 SQLite 中精确重开，JSON 容忍纪元舍入" started.
+◇ Test "新建与取消不写入快照，置顶已满时仍可添加普通日期" started.
+◇ Test "从记录直达计划编辑，已有草稿不被第二个入口替换" started.
+◇ Test "记录删除后保存或重新载入均保留草稿，不重新创建记录" started.
+◇ Test "设置调整目标时保留当前页面，取消后继续调整提醒" started.
+◇ Test "目标关闭时保存收工，重新开启不丢字段" started.
+◇ Test "记录或分类编辑期间，侧栏和外部入口不能切走草稿" started.
+◇ Test "明确重新载入才替换草稿和基线，后续冲突仍受保护" started.
+◇ Test "持续在场跨 04:00 不制造开工，跨午夜不重置统计日" started.
+◇ Test "睡眠跳时与时钟回拨不补刷所有级别" started.
+◇ Test "需要批准时保留登记，可打开系统设置或撤销" started.
+◇ Test "系统设置中的改动在回读后呈现" started.
+◇ Test "春季夏令时跳过缺失小时，按工作区钟面累计" started.
+◇ Test "注册失败时开关回到系统真实状态，错误进入统一提示" started.
+◇ Test "暂停在场 10、15、20 分钟逐级送达，重复求值无副作用" started.
+◇ Test "整点两侧保留小数秒交集" started.
+◇ Test "首次离开不足三小时不产生到达，满三小时只输出一次" started.
+◇ Test "同分类精确标题跨记录聚合，成员与日期只计实际贡献" started.
+◇ Test "目标状态已成立的系统错误不打扰用户，其余转为中文事实" started.
+◇ Test "稍后累计三十分钟在场，再开新回合；关闭当日不再开工" started.
+◇ Test "未打包和未知应用标识不能进入日常版数据目录" started.
+◇ Test "排除待确认区间保留检查点事实" started.
+◇ Test "本周与上一周使用相同截止时刻和分类范围" started.
+◇ Test "重开时恢复保存失败保留原始开放片段，再次尝试可恢复" started.
+◇ Test "全部字段、多分类和多片段的小数 Date 重开后精确一致" started.
+◇ Test "系统状态映射为开关状态；未找到时仍可尝试开启" started.
+◇ Test "暂停空隙不累计，开放片段截止到当前时间" started.
+◇ Test "检查点之后保持待确认，重复重开不扩大区间或重复累计" started.
+◇ Test "收工窗口离场不发送，返回仍在窗口才发送" started.
+◇ Test "峰值小时按真实交集累计，不按片段起点归桶" started.
+◇ Test "开始建议依次采用当日第一件事、最近记录、打开表单" started.
+◇ Test "now 回拨至开放片段起点之前时不产生负贡献" started.
+◇ Test "跨午夜的一个片段计数一次，时间带按日拆成两段" started.
+◇ Test "午夜结束不把下一日计为活跃日或最近日期" started.
+◇ Test "已确认零秒开始也取消当日开工，后续删除不重开" started.
+◇ Test "单日入口沿用工作区时区，与周期时间带一致" started.
+◇ Test "计划保存失败不发布状态，重试保留当前计时" started.
+◇ Test "每日目标只统计选定分类的当日交集，超额不截断时长" started.
+◇ Test "尚无已运行检查点时，不制造零时长片段" started.
+◇ Test "夏令时回拨日保留真实三小时，不按钟面差扣除一小时" started.
+◇ Test "确认保存失败继续展示待确认，重试不会重复添加时间" started.
+◇ Test "时区改动撤回旧回合并沿用当天已用额度" started.
+◇ Test "失败的检查点不能充当最后成功确认时刻" started.
+◇ Test "倒计时按日历天计算，跨夏令时仍为一天" started.
+◇ Test "计划与日界变化撤回旧通知，备注变化维持浮窗身份" started.
+◇ Test "收工后跨新统计日持续在场，暂停也不重新投递" started.
+◇ Test "第三条置顶被拒绝；归档后可再置顶，恢复默认不置顶" started.
+◇ Test "重叠、越界和零时长恢复片段不会改变数据" started.
+◇ Test "同名的不同分类与未分类分别聚合" started.
+◇ Test "摘要按筛选导出分类、事项和自写备注" started.
+◇ Test "投递失败沿用 ID 与额度重试，离场期间等待返回" started.
+◇ Test "同日目标、尚未开始和闰日均保持确定进度" started.
+◇ Test "墙上时间明显前跳或回拨进入核对，不产生负数或巨量时长" started.
+◇ Test "计划修改与计时交错提交始终保留最新记录" started.
+◇ Test "峰值小时跨日累计，暂停空隙不增加小时贡献" started.
+◇ Test case passing 1 argument condition → "startLow" to "提醒分钟与配速边界拒绝越界值" started.
+◇ Test "历史到达按真实时刻重新归日，不更写历史事实" started.
+◇ Test "待确认区间能拆成两段，确认后仍保持暂停" started.
+◇ Test "七日回顾在固定时区从周一开始，未来日期单独标识" started.
+◇ Test "半小时夏令时回拨将重复钟面小时累计到同一桶" started.
+◇ Test case passing 1 argument condition → "startHigh" to "提醒分钟与配速边界拒绝越界值" started.
+◇ Test "保存明日事项撤回旧通知后，同 ID 有效浮窗重新呈现且不重复扣额度" started.
+◇ Test "回拨跨日保留所选周期事实，同期截止跟随已确认终点" started.
+◇ Test case passing 1 argument condition → "pauseLow" to "提醒分钟与配速边界拒绝越界值" started.
+◇ Test case passing 1 argument invalidDay → false to "首件事项的空白与无效日期被拒绝" started.
+◇ Test "任意单日按分类裁切并排序，暂停空隙保留" started.
+◇ Test "V1 JSON 读取为当前版本，旧片段和备注完整保留，日界取默认值" started.
+◇ Test case passing 1 argument upper → false to "提醒各范围端点合法" started.
+◇ Test case passing 1 argument condition → "pauseHigh" to "提醒分钟与配速边界拒绝越界值" started.
+◇ Test "已到三级的浮窗离场保持，明确关闭只撤回一次" started.
+◇ Test case passing 1 argument condition → "intervalLow" to "提醒分钟与配速边界拒绝越界值" started.
+◇ Test case passing 1 argument invalidDay → true to "首件事项的空白与无效日期被拒绝" started.
+◇ Test case passing 1 argument upper → true to "提醒各范围端点合法" started.
+◇ Test "时钟回拨保留关闭片段，开放片段仍截至 now" started.
+◇ Test case passing 1 argument condition → "intervalHigh" to "提醒分钟与配速边界拒绝越界值" started.
+◇ Test "回拨后的关闭片段仍受所选周期末日裁切" started.
+◇ Test case passing 1 argument condition → "leadLow" to "提醒分钟与配速边界拒绝越界值" started.
+◇ Test "三小时离场跨统计日按回归时刻登记，重复事件不重复登记" started.
+◇ Test "时段起点裁切，空记录和不匹配分类不产生指标" started.
+◇ Test case passing 1 argument condition → "leadHigh" to "提醒分钟与配速边界拒绝越界值" started.
+◇ Test "半小时夏令时前跳在偏移切换处分段" started.
+◇ Test case passing 1 argument condition → "orangeZero" to "提醒分钟与配速边界拒绝越界值" started.
+◇ Test "小时并列选较早小时，空周期没有峰值" started.
+◇ Test case passing 1 argument condition → "equal" to "提醒分钟与配速边界拒绝越界值" started.
+◇ Test case passing 1 argument condition → "reversed" to "提醒分钟与配速边界拒绝越界值" started.
+◇ Test "初始已在场不证明到达，登录注入三小时离场可产生到达" started.
+◇ Test case passing 1 argument condition → "redHigh" to "提醒分钟与配速边界拒绝越界值" started.
+◇ Test "仅去首尾空白，内部空白与大小写不合并" started.
+◇ Test case passing 1 argument operation → "preferences" to "四个接口保存失败不发布，重试提交最新快照" started.
+◇ Test case passing 1 argument operation → "next" to "四个接口保存失败不发布，重试提交最新快照" started.
+◇ Test case passing 2 arguments version → 1, target → 900.0 to "旧备份补默认值，小目标保底不超过目标" started.
+◇ Test case passing 1 argument minutes → 0 to "收工端点与跨午夜钟点合法" started.
+◇ Test case passing 1 argument operation → "clear" to "四个接口保存失败不发布，重试提交最新快照" started.
+◇ Test case passing 1 argument operation → "arrival" to "四个接口保存失败不发布，重试提交最新快照" started.
+◇ Test case passing 2 arguments version → 1, target → 3600.0 to "旧备份补默认值，小目标保底不超过目标" started.
+◇ Test case passing 1 argument minutes → 239 to "收工端点与跨午夜钟点合法" started.
+◇ Test case passing 1 argument minutes → 241 to "收工端点与跨午夜钟点合法" started.
+◇ Test case passing 2 arguments version → 1, target → 21600.0 to "旧备份补默认值，小目标保底不超过目标" started.
+◇ Test case passing 1 argument minutes → 1439 to "收工端点与跨午夜钟点合法" started.
+◇ Test case passing 2 arguments version → 2, target → 900.0 to "旧备份补默认值，小目标保底不超过目标" started.
+◇ Test case passing 2 arguments version → 2, target → 3600.0 to "旧备份补默认值，小目标保底不超过目标" started.
+◇ Test case passing 2 arguments version → 2, target → 21600.0 to "旧备份补默认值，小目标保底不超过目标" started.
+◇ Test case passing 1 argument severity → .attention to "橙红文字使用语义颜色" started.
+◇ Test case passing 1 argument zone → "UTC" to "到达归属在日界左闭右开且涵盖夏令时" started.
+◇ Test case passing 2 arguments version → 3, target → 900.0 to "旧备份补默认值，小目标保底不超过目标" started.
+◇ Test case passing 1 argument condition → "invalidDay" to "到达日期、归属、顺序、重复和未来时刻校验" started.
+◇ Test case passing 1 argument condition → "floorLow" to "停用目标仍校验保底与收工" started.
+◇ Test case passing 1 argument severity → .critical to "橙红文字使用语义颜色" started.
+◇ Test case passing 1 argument condition → "wrongDay" to "到达日期、归属、顺序、重复和未来时刻校验" started.
+◇ Test case passing 1 argument condition → "floorHigh" to "停用目标仍校验保底与收工" started.
+◇ Test case passing 1 argument zone → "America/Los_Angeles" to "到达归属在日界左闭右开且涵盖夏令时" started.
+◇ Test case passing 2 arguments version → 3, target → 3600.0 to "旧备份补默认值，小目标保底不超过目标" started.
+◇ Test case passing 1 argument condition → "floorNan" to "停用目标仍校验保底与收工" started.
+◇ Test case passing 1 argument condition → "duplicate" to "到达日期、归属、顺序、重复和未来时刻校验" started.
+◇ Test case passing 1 argument condition → "floorInfinity" to "停用目标仍校验保底与收工" started.
+◇ Test case passing 1 argument condition → "reverse" to "到达日期、归属、顺序、重复和未来时刻校验" started.
+◇ Test case passing 2 arguments version → 3, target → 21600.0 to "旧备份补默认值，小目标保底不超过目标" started.
+◇ Test case passing 1 argument condition → "endLow" to "停用目标仍校验保底与收工" started.
+◇ Test case passing 1 argument condition → "future" to "到达日期、归属、顺序、重复和未来时刻校验" started.
+◇ Test case passing 1 argument condition → "endHigh" to "停用目标仍校验保底与收工" started.
+◇ Test case passing 1 argument condition → "nan" to "到达日期、归属、顺序、重复和未来时刻校验" started.
+◇ Test case passing 1 argument condition → "endBoundary" to "停用目标仍校验保底与收工" started.
+◇ Test case passing 1 argument style → .dot to "常色没有圆点且数字使用系统等宽字体" started.
+◇ Test case passing 1 argument severity → .attention to "圆点样式只给点着色" started.
+◇ Test case passing 1 argument style → .coloredText to "常色没有圆点且数字使用系统等宽字体" started.
+◇ Test case passing 1 argument severity → .critical to "圆点样式只给点着色" started.
+◇ Test case passing 1 argument kind → "overlap" to "拒绝重叠、未来、零时长、逆序、空标题与无效分类" started.
+◇ Test case passing 1 argument kind → "selfOverlap" to "拒绝重叠、未来、零时长、逆序、空标题与无效分类" started.
+◇ Test case passing 1 argument state → .present to "暂停时钟无需点击逐秒推动菜单栏，不重复保存业务数据" started.
+◇ Test case passing 1 argument kind → "future" to "拒绝重叠、未来、零时长、逆序、空标题与无效分类" started.
+◇ Test case passing 1 argument stage → "settings" to "同 ID 替换后只回报新版本失败，旧版本迟到失败不回报" started.
+◇ Test case passing 1 argument kind → "zero" to "拒绝重叠、未来、零时长、逆序、空标题与无效分类" started.
+◇ Test case passing 1 argument stage → "authorization" to "同 ID 替换后只回报新版本失败，旧版本迟到失败不回报" started.
+◇ Test case passing 1 argument stage → "submission" to "同 ID 替换后只回报新版本失败，旧版本迟到失败不回报" started.
+◇ Test case passing 1 argument kind → "reverse" to "拒绝重叠、未来、零时长、逆序、空标题与无效分类" started.
+◇ Test case passing 1 argument kind → "emptyTitle" to "拒绝重叠、未来、零时长、逆序、空标题与无效分类" started.
+◇ Test case passing 1 argument kind → "missingCategory" to "拒绝重叠、未来、零时长、逆序、空标题与无效分类" started.
+◇ Test case passing 1 argument kind → "afterExport" to "运行检查点不得超过导出时刻或校验时刻" started.
+◇ Test case passing 1 argument kind → "future" to "运行检查点不得超过导出时刻或校验时刻" started.
+◇ Test case passing 1 argument kind → "missingEnd" to "恢复引用与待确认区间必须完整一致" started.
+◇ Test case passing 1 argument kind → "wrongOwner" to "恢复引用与待确认区间必须完整一致" started.
+◇ Test case passing 1 argument kind → "staleSegment" to "恢复引用与待确认区间必须完整一致" started.
+◇ Test case passing 1 argument kind → "reverse" to "恢复引用与待确认区间必须完整一致" started.
+◇ Test case passing 1 argument kind → "missingOwner" to "恢复引用与待确认区间必须完整一致" started.
+◇ Test case passing 1 argument kind → "endedOwner" to "恢复引用与待确认区间必须完整一致" started.
+◇ Test case passing 1 argument kind → "confirmedMismatch" to "恢复引用与待确认区间必须完整一致" started.
+◇ Test case passing 1 argument baseline → "" to "备注基线拒绝同一时刻保存的新值，空字符串也是有效基线" started.
+◇ Test case passing 1 argument kind → "confirmedOverlap" to "恢复引用与待确认区间必须完整一致" started.
+◇ Test case passing 1 argument baseline → "原有备注" to "备注基线拒绝同一时刻保存的新值，空字符串也是有效基线" started.
+◇ Test case passing 1 argument stage → "settings" to "撤回使查询、申请和提交的迟到失败失效" started.
+◇ Test case passing 1 argument stage → "authorization" to "撤回使查询、申请和提交的迟到失败失效" started.
+◇ Test case passing 1 argument stage → "submission" to "撤回使查询、申请和提交的迟到失败失效" started.
+◇ Test case passing 1 argument sample → ("America/Los_Angeles", "2026-03-08", 150, "2026-03-08T10:00:00Z") to "收工的缺失分钟取跳变瞬间，覆盖整小时、半小时和午夜缺口" started.
+◇ Test case passing 1 argument sample → ("America/Los_Angeles", "2026-03-08", 195, "2026-03-08T10:15:00Z") to "缺口之后的有效分钟保留钟点，整点默认调用保持兼容" started.
+◇ Test case passing 1 argument sample → ("Australia/Lord_Howe", "2026-10-04", 135, "2026-10-03T15:30:00Z") to "收工的缺失分钟取跳变瞬间，覆盖整小时、半小时和午夜缺口" started.
+◇ Test case passing 1 argument sample → ("Australia/Lord_Howe", "2026-10-04", 155, "2026-10-03T15:35:00Z") to "缺口之后的有效分钟保留钟点，整点默认调用保持兼容" started.
+◇ Test case passing 1 argument sample → ("America/Havana", "2026-03-08", 30, "2026-03-08T05:00:00Z") to "收工的缺失分钟取跳变瞬间，覆盖整小时、半小时和午夜缺口" started.
+◇ Test case passing 1 argument kind → "version" to "坏版本、重复 ID、非法引用和时间不变量阻止导入" started.
+◇ Test case passing 1 argument sample → ("America/Havana", "2026-03-08", 75, "2026-03-08T05:15:00Z") to "缺口之后的有效分钟保留钟点，整点默认调用保持兼容" started.
+◇ Test case passing 1 argument kind → "categoryID" to "坏版本、重复 ID、非法引用和时间不变量阻止导入" started.
+◇ Test case passing 1 argument kind → "sessionID" to "坏版本、重复 ID、非法引用和时间不变量阻止导入" started.
+◇ Test case passing 1 argument sample → ("Asia/Shanghai", "2026-11-09", 30, "2026-11-08T16:30:00Z") to "缺口之后的有效分钟保留钟点，整点默认调用保持兼容" started.
+◇ Test case passing 1 argument kind → "segmentID" to "坏版本、重复 ID、非法引用和时间不变量阻止导入" started.
+◇ Test case passing 1 argument kind → "categoryReference" to "坏版本、重复 ID、非法引用和时间不变量阻止导入" started.
+◇ Test case passing 1 argument action → "pause" to "暂停、结束、切换及退出的保存失败保留原运行记录" started.
+◇ Test case passing 1 argument kind → "segmentReference" to "坏版本、重复 ID、非法引用和时间不变量阻止导入" started.
+◇ Test case passing 1 argument action → "end" to "暂停、结束、切换及退出的保存失败保留原运行记录" started.
+◇ Test case passing 1 argument action → "switch" to "暂停、结束、切换及退出的保存失败保留原运行记录" started.
+◇ Test case passing 1 argument kind → "multipleActive" to "坏版本、重复 ID、非法引用和时间不变量阻止导入" started.
+◇ Test case passing 1 argument stage → "settings" to "查询、申请和提交失败各回报一次 ID，只有显式重投才重试" started.
+◇ Test case passing 1 argument action → "quit" to "暂停、结束、切换及退出的保存失败保留原运行记录" started.
+◇ Test case passing 1 argument kind → "pausedOpen" to "坏版本、重复 ID、非法引用和时间不变量阻止导入" started.
+◇ Test case passing 1 argument stage → "authorization" to "查询、申请和提交失败各回报一次 ID，只有显式重投才重试" started.
+◇ Test case passing 1 argument status → UNAuthorizationStatus(rawValue: 2) to "已有授权状态按系统回读，不重复请求" started.
+◇ Test case passing 1 argument status → UNAuthorizationStatus(rawValue: 3) to "已有授权状态按系统回读，不重复请求" started.
+◇ Test case passing 1 argument kind → "endedWithoutDate" to "坏版本、重复 ID、非法引用和时间不变量阻止导入" started.
+◇ Test case passing 1 argument stage → "submission" to "查询、申请和提交失败各回报一次 ID，只有显式重投才重试" started.
+◇ Test case passing 1 argument status → UNAuthorizationStatus(rawValue: 1) to "已有授权状态按系统回读，不重复请求" started.
+◇ Test case passing 1 argument sample → ("America/Los_Angeles", "2026-11-01", 90, "2026-11-01T08:30:00Z") to "收工的重复分钟取第一次，覆盖整小时、半小时和午夜回拨" started.
+◇ Test case passing 1 argument kind → "reverse" to "坏版本、重复 ID、非法引用和时间不变量阻止导入" started.
+◇ Test case passing 1 argument sample → ("Australia/Lord_Howe", "2026-04-05", 105, "2026-04-04T14:45:00Z") to "收工的重复分钟取第一次，覆盖整小时、半小时和午夜回拨" started.
+◇ Test case passing 1 argument kind → "zero" to "坏版本、重复 ID、非法引用和时间不变量阻止导入" started.
+◇ Test case passing 1 argument kind → "overlap" to "坏版本、重复 ID、非法引用和时间不变量阻止导入" started.
+◇ Test case passing 1 argument kind → "future" to "坏版本、重复 ID、非法引用和时间不变量阻止导入" started.
+◇ Test case passing 1 argument sample → ("America/Havana", "2026-11-01", 30, "2026-11-01T04:30:00Z") to "收工的重复分钟取第一次，覆盖整小时、半小时和午夜回拨" started.
+◇ Test case passing 1 argument kind → "timeZone" to "坏版本、重复 ID、非法引用和时间不变量阻止导入" started.
+◇ Test case passing 1 argument kind → "runningWithoutCheckpoint" to "坏版本、重复 ID、非法引用和时间不变量阻止导入" started.
+◇ Test case passing 1 argument blocker → 0 to "每个系统阻断条件都参与初始状态" started.
+◇ Test case passing 1 argument blocker → 1 to "每个系统阻断条件都参与初始状态" started.
+◇ Test case passing 1 argument blocker → 2 to "每个系统阻断条件都参与初始状态" started.
+◇ Test case passing 1 argument blocker → 3 to "每个系统阻断条件都参与初始状态" started.
+◇ Test case passing 1 argument seconds → -3600.0 to "墙上时间跳变不回溯未知历史，等待跳变后的输入" started.
+◇ Test case passing 1 argument seconds → 3600.0 to "墙上时间跳变不回溯未知历史，等待跳变后的输入" started.
+◇ Test case passing 1 argument idle → 0.0 to "初始状态读取空闲秒数，恰好两分钟为离开" started.
+◇ Test case passing 1 argument idle → 119.999 to "初始状态读取空闲秒数，恰好两分钟为离开" started.
+◇ Test case passing 1 argument idle → 120.0 to "初始状态读取空闲秒数，恰好两分钟为离开" started.
+◇ Test case passing 1 argument idle → 600.0 to "初始状态读取空闲秒数，恰好两分钟为离开" started.
+◇ Test case passing 1 argument idle → -1.0 to "异常空闲读数保守离开，新输入后恢复" started.
+◇ Test case passing 1 argument afterFailedSave → false to "旧草稿拒绝覆盖其他入口的新备注，重复保存仍保留草稿" started.
+◇ Test case passing 1 argument afterFailedSave → true to "旧草稿拒绝覆盖其他入口的新备注，重复保存仍保留草稿" started.
+◇ Test case passing 1 argument index → 1 to "V4 到达在 SQLite 中精确重开，JSON 容忍纪元舍入" started.
+◇ Test case passing 1 argument idle → inf to "异常空闲读数保守离开，新输入后恢复" started.
+◇ Test case passing 1 argument idle → -inf to "异常空闲读数保守离开，新输入后恢复" started.
+◇ Test case passing 1 argument idle → nan to "异常空闲读数保守离开，新输入后恢复" started.
+◇ Test "手动橙线包含边界，红线包含于橙色，超过才红" started.
+◇ Test "暂停墙钟不被备注更新时间重置；累计模式使用片段累计" started.
+◇ Test "恢复只显示待确认，超时不自动恢复或提醒" started.
+◇ Test "关闭目标、达到目标、收工后显示今日累计" started.
+◇ Test "超过红线且保底达到后展示今日事实" started.
+◇ Test "目标分类决定剩余，今日模式仍累计全部分类" started.
+◇ Test "运行标题按十个字符截断，数字用统一时钟格式且永远常色" started.
+◇ Test "配速按分钟更新，计划修改立即失效" started.
+◇ Test "今日模式保持累计和配速颜色，空白未设目标显示 FocusDesk" started.
+◇ Test "变色原因供浮窗与辅助功能共用，关闭配速后不残留原因" started.
+◇ Test "暂停提示解释原因，继续专注后清除提示" started.
+◇ Test case passing 1 argument kind → "overlap" to "重叠、越界和零时长恢复片段不会改变数据" started.
+◇ Test case passing 1 argument kind → "outside" to "重叠、越界和零时长恢复片段不会改变数据" started.
+◇ Test case passing 1 argument kind → "zero" to "重叠、越界和零时长恢复片段不会改变数据" started.
+◇ Test case passing 1 argument kind → "future" to "重叠、越界和零时长恢复片段不会改变数据" started.
+◇ Test case passing 1 argument offset → 7200.0 to "墙上时间明显前跳或回拨进入核对，不产生负数或巨量时长" started.
+◇ Test case passing 1 argument offset → -7200.0 to "墙上时间明显前跳或回拨进入核对，不产生负数或巨量时长" started.
+✔ Test "首次启动离场时生成空账本，首次在场凭启动资格登记到达" passed after 0.113 seconds.
+✔ Test "关闭与睡眠未知区间不补计，保留已确认九分钟" passed after 0.115 seconds.
+✔ Test "回溯离场后的升级检查点不超过已确认在场时间" passed after 0.120 seconds.
+✔ Test "收工三级跨重启保留身份，已忽略收工不再发送" passed after 0.125 seconds.
+✔ Test "新首启入口显式登记，到达或账本已有时拒绝重复" passed after 0.126 seconds.
+✔ Test "当前第三级重启恢复同 ID 浮窗，不再次扣额度或发声" passed after 0.127 seconds.
+✔ Test "在场历史重置保留轮次已确认秒数与每日额度" passed after 0.127 seconds.
+✔ Test "同一统计日修改时区后保留忽略状态，重启也不重开" passed after 0.127 seconds.
+✔ Test "无效求值时刻保留已确认账本，不能清空每日额度" passed after 0.127 seconds.
+✔ Test "在场历史重置切断旧离场起点，墙钟前跳不制造到达" passed after 0.127 seconds.
+✔ Test "已确认工作删除后重启仍不再次开工" passed after 0.127 seconds.
+✔ Test "重启保留八通知三浮窗额度，换暂停轮次仍受限" passed after 0.127 seconds.
+✔ Test "时钟按统计时区书写" passed after 0.127 seconds.
+✔ Test "收工浮窗随运行累计更新，沿用 ID 和单次额度" passed after 0.127 seconds.
+✔ Test "投递失败的检查点重启仍可同 ID 重试" passed after 0.127 seconds.
+✔ Test "第二级重启不重发，同 ID 累计五分钟后进入第三级" passed after 0.127 seconds.
+✔ Test "默认首启登记拒绝已有工作，显式启动资格允许升级当天登记" passed after 0.127 seconds.
+✔ Test "收工优先收束暂停，沿用菜单栏、通知、浮窗三级且只有一声" passed after 0.127 seconds.
+✔ Test "收工通知允许专注中发送，只发送一次且之后静默，不改记录" passed after 0.127 seconds.
+✔ Test "拒绝通知时收工沿用三级间隔，无目标不虚构目标" passed after 0.127 seconds.
+✔ Test "稍后重启只续算剩余在场时间，关闭期间不补计" passed after 0.127 seconds.
+✔ Test "只有显式关闭才计忽略，收工如实列出轮数" passed after 0.127 seconds.
+✔ Test "第二级时钟文本改变不重发，离场期间不投递" passed after 0.127 seconds.
+✔ Test "空缺月份不占名额，按有备份的月份计数" passed after 0.126 seconds.
+✔ Test "浮窗额度耗尽后收工只保留菜单栏提示" passed after 0.127 seconds.
+✔ Test "每日最多八通知、三浮窗，同 ID 内容更新不耗额度" passed after 0.127 seconds.
+✔ Test "文件很少或长期不用时全部保留" passed after 0.126 seconds.
+✔ Test "跨年 ISO 周视为同一周，不额外占用周名额" passed after 0.127 seconds.
+✔ Test "没有到达或晚于收工不补发，提前零分钟仅收工瞬间可发" passed after 0.127 seconds.
+✔ Test "最近十四记录日按目标分类取样，其他分类不挤掉旧合格日" passed after 0.126 seconds.
+✔ Test "至少三十分钟专注才合格，恰好三十分钟纳入" passed after 0.126 seconds.
+✔ Test "忽略开工与暂停跨重启保持，次数不重复计入" passed after 0.128 seconds.
+✔ Test "秋季夏令时日包含重复的一小时" passed after 0.126 seconds.
+✔ Test "关开关、结束、新记录、恢复确认均立即撤回失效提示" passed after 0.127 seconds.
+✔ Test "H4 跨午夜窗口按次日收工，片段按统计日裁剪" passed after 0.127 seconds.
+✔ Test "夏令时窗口取真实时长，春季六小时与秋季八小时均合格" passed after 0.126 seconds.
+✔ Test "偶数样本中位数取中间两项平均" passed after 0.126 seconds.
+✔ Test "23:40 至 00:20 为两天各贡献 20 分钟" passed after 0.126 seconds.
+✔ Test "引擎按统计日冻结历史，配置变化刷新；手动切回恢复自动值" passed after 0.127 seconds.
+✔ Test "先汇总原始秒数，未分类计入总量" passed after 0.126 seconds.
+✔ Test "七个合格日的中位数与最大值，不包含今天" passed after 0.126 seconds.
+✔ Test "当天自动分界跨重启固定，口径变化后重新计算" passed after 0.126 seconds.
+✔ Test "春季夏令时日只有 23 小时" passed after 0.126 seconds.
+✔ Test "关闭开工提醒撤回通知，禁用期间不积攒下次回合" passed after 0.127 seconds.
+✔ Test "历史修正由调用方显式失效，普通秒级求值不重复计算" passed after 0.127 seconds.
+✔ Test "无数据、空分类、反向片段与非法时间均不产生 NaN" passed after 0.126 seconds.
+✔ Test "单次日交集保留空记录、最早片段排序与半开边界" passed after 0.126 seconds.
+✔ Test "先取最近十四记录日再筛选，不回填更早合格日" passed after 0.127 seconds.
+✔ Test "暂停跨午夜只分配专注片段" passed after 0.126 seconds.
+✔ Test "分子只取目标分类，分母从全分类首次开始到收工" passed after 0.126 seconds.
+✔ Test "窗口恰好六小时纳入，五小时五十九分跳过" passed after 0.127 seconds.
+✔ Test "历史按实际工作时间排序，不按补录时间排序" passed after 0.126 seconds.
+✔ Test "快照的统计时区决定日期归属" passed after 0.126 seconds.
+✔ Test "中位数与最大值重合采用默认分界，账本满足持久校验" passed after 0.127 seconds.
+✔ Test "已经观察到贡献，当天删除记录也不重新开工" passed after 0.126 seconds.
+✔ Test "共享入口沿用当日账本分界，历史修改后设置与引擎仍一致" passed after 0.126 seconds.
+✔ Test "跨统计日清除旧活跃轮次，日期回拨沿用旧日额度" passed after 0.128 seconds.
+✔ Test "拒绝通知跳过第二级，浮窗仍在原定二十分钟" passed after 0.126 seconds.
+✔ Test "开工提交新记录确认执行，未知关闭不计忽略" passed after 0.126 seconds.
+✔ Test "睡眠跳时与时钟回拨不补刷所有级别" passed after 0.126 seconds.
+✔ Test "缩短阈值后同一时刻重复求值只推进一级" passed after 0.126 seconds.
+✔ Test "已送三级后收到回溯离开，回来不重复弹三级" passed after 0.126 seconds.
+✔ Test "恢复与结束只在快照提交后撤回，失败不记执行" passed after 0.126 seconds.
+✔ Test "春季夏令时跳过缺失小时，按工作区钟面累计" passed after 0.126 seconds.
+✔ Test "持久化到达优先，重启不覆盖" passed after 0.126 seconds.
+✔ Test "回溯离开扣回误计在场，未来升级随校正延后" passed after 0.127 seconds.
+✔ Test "整点两侧保留小数秒交集" passed after 0.126 seconds.
+✔ Test "暂停后离开不升级，长暂停回归只直达一次通知" passed after 0.126 seconds.
+✔ Test "一年连续备份保留最近 7 天、4 周与 12 个月的最新一份" passed after 0.127 seconds.
+✔ Test "统计日计数跨午夜保留，04:00 撤回并重置额度" passed after 0.128 seconds.
+✔ Test "本周与上一周使用相同截止时刻和分类范围" passed after 0.126 seconds.
+✔ Test "到达后离开，开工只累计在场分钟" passed after 0.126 seconds.
+✔ Test "暂停空隙不累计，开放片段截止到当前时间" passed after 0.126 seconds.
+✔ Test "收工窗口离场不发送，返回仍在窗口才发送" passed after 0.126 seconds.
+✔ Test "同分类精确标题跨记录聚合，成员与日期只计实际贡献" passed after 0.126 seconds.
+✔ Test "now 回拨至开放片段起点之前时不产生负贡献" passed after 0.126 seconds.
+✔ Test "暂停在场 10、15、20 分钟逐级送达，重复求值无副作用" passed after 0.126 seconds.
+✔ Test "午夜结束不把下一日计为活跃日或最近日期" passed after 0.128 seconds.
+✔ Test "跨午夜的一个片段计数一次，时间带按日拆成两段" passed after 0.130 seconds.
+✔ Test "夏令时回拨日保留真实三小时，不按钟面差扣除一小时" passed after 0.131 seconds.
+✔ Test "时区改动撤回旧回合并沿用当天已用额度" passed after 0.131 seconds.
+✔ Test "单日入口沿用工作区时区，与周期时间带一致" passed after 0.131 seconds.
+✔ Test "峰值小时按真实交集累计，不按片段起点归桶" passed after 0.131 seconds.
+✔ Test "已确认零秒开始也取消当日开工，后续删除不重开" passed after 0.131 seconds.
+✔ Test "计划与日界变化撤回旧通知，备注变化维持浮窗身份" passed after 0.131 seconds.
+✔ Test "同名的不同分类与未分类分别聚合" passed after 0.131 seconds.
+✔ Test "稍后累计三十分钟在场，再开新回合；关闭当日不再开工" passed after 0.132 seconds.
+✔ Test "半小时夏令时回拨将重复钟面小时累计到同一桶" passed after 0.122 seconds.
+✔ Test "历史到达按真实时刻重新归日，不更写历史事实" passed after 0.122 seconds.
+✔ Test "投递失败沿用 ID 与额度重试，离场期间等待返回" passed after 0.131 seconds.
+✔ Test "开始建议依次采用当日第一件事、最近记录、打开表单" passed after 0.132 seconds.
+✔ Test "保存明日事项撤回旧通知后，同 ID 有效浮窗重新呈现且不重复扣额度" passed after 0.118 seconds.
+✔ Test "三小时离场跨统计日按回归时刻登记，重复事件不重复登记" passed after 0.116 seconds.
+✔ Test "峰值小时跨日累计，暂停空隙不增加小时贡献" passed after 0.131 seconds.
+✔ Test "时段起点裁切，空记录和不匹配分类不产生指标" passed after 0.116 seconds.
+✔ Test "时钟回拨保留关闭片段，开放片段仍截至 now" passed after 0.118 seconds.
+✔ Test "已到三级的浮窗离场保持，明确关闭只撤回一次" passed after 0.118 seconds.
+✔ Test "回拨跨日保留所选周期事实，同期截止跟随已确认终点" passed after 0.118 seconds.
+✔ Test "回拨后的关闭片段仍受所选周期末日裁切" passed after 0.118 seconds.
+✔ Test "半小时夏令时前跳在偏移切换处分段" passed after 0.116 seconds.
+✔ Test "独立授权回读失败保留错误，不虚构投递 ID" passed after 0.133 seconds.
+✔ Test "持续在场跨 04:00 不制造开工，跨午夜不重置统计日" passed after 0.132 seconds.
+✔ Test "小时并列选较早小时，空周期没有峰值" passed after 0.114 seconds.
+✔ Test "手动橙线包含边界，红线包含于橙色，超过才红" passed after 0.028 seconds.
+✔ Test "仅去首尾空白，内部空白与大小写不合并" passed after 0.114 seconds.
+✔ Test "目标分类决定剩余，今日模式仍累计全部分类" passed after 0.027 seconds.
+✔ Test "关闭目标、达到目标、收工后显示今日累计" passed after 0.028 seconds.
+✔ Test "首次离开不足三小时不产生到达，满三小时只输出一次" passed after 0.132 seconds.
+✔ Test "暂停墙钟不被备注更新时间重置；累计模式使用片段累计" passed after 0.028 seconds.
+✔ Test "超过红线且保底达到后展示今日事实" passed after 0.028 seconds.
+✔ Test "运行标题按十个字符截断，数字用统一时钟格式且永远常色" passed after 0.027 seconds.
+✔ Suite "提醒引擎：账本重启" passed after 0.135 seconds.
+✔ Suite "提醒引擎：送达与撤回" passed after 0.136 seconds.
+➜ Test "V4 提醒设置、停用目标与到达摘要" skipped.
+✔ Suite "备份分级保留" passed after 0.135 seconds.
+✔ Suite "每日统计" passed after 0.135 seconds.
+✔ Suite "提醒配速" passed after 0.135 seconds.
+➜ Test "快照外观通知与重复呈现不重复写入标题" skipped.
+➜ Test "渲染工作台的代表状态" skipped.
+✔ Suite "提醒引擎：在场与回合" passed after 0.135 seconds.
+➜ Test "同一宿主支持普通输入与非激活提醒" skipped.
+➜ Test "编辑弹层按内容收缩并限制长列表高度" skipped.
+✔ Suite "状态项原生窗口" passed after 0.135 seconds.
+➜ Test "滚动表单左右等距且卡片只保留一层内边距" skipped.
+➜ Test "时间轴内容与滚动条分别保留标准边距" skipped.
+✔ Suite "原生布局快照" passed after 0.136 seconds.
+✔ Test "恢复只显示待确认，超时不自动恢复或提醒" passed after 0.029 seconds.
+✔ Test "配速按分钟更新，计划修改立即失效" passed after 0.028 seconds.
+✔ Test "今日模式保持累计和配速颜色，空白未设目标显示 FocusDesk" passed after 0.028 seconds.
+✔ Test "变色原因供浮窗与辅助功能共用，关闭配速后不残留原因" passed after 0.028 seconds.
+✔ Test "暂停提示解释原因，继续专注后清除提示" passed after 0.026 seconds.
+✔ Suite "提醒引擎：菜单栏" passed after 0.137 seconds.
+✔ Test "收工后跨新统计日持续在场，暂停也不重新投递" passed after 0.135 seconds.
+✔ Test "任意单日按分类裁切并排序，暂停空隙保留" passed after 0.122 seconds.
+✔ Suite "回顾洞察" passed after 0.138 seconds.
+✔ Test "初始已在场不证明到达，登录注入三小时离场可产生到达" passed after 0.119 seconds.
+✔ Suite "提醒引擎：事实边界" passed after 0.140 seconds.
+✔ Test "排队前撤回不触发权限请求" passed after 0.474 seconds.
+✔ Test "已有授权状态按系统回读，不重复请求" with 3 test cases passed after 0.474 seconds.
+✔ Test "复用格式器保留日期格式与时区隔离" passed after 0.525 seconds.
+➜ Test "原生侧栏按钮位于侧栏内部且收放期间不消失" skipped.
+➜ Test "周期切换与侧栏调宽基准" skipped.
+✔ Suite "回顾交互性能" passed after 0.526 seconds.
+✔ Test "日界变化按原时刻重新归日，首件事项保留安排的统计日" passed after 0.528 seconds.
+✔ Test "提醒各范围端点合法" with 2 test cases passed after 0.535 seconds.
+✔ Test "首件事项的空白与无效日期被拒绝" with 2 test cases passed after 0.535 seconds.
+✔ Test "V4 恢复保留待确认、设置与到达，失败不覆盖当前数据" passed after 0.535 seconds.
+✔ Test "正式身份拒绝预览入口，开发身份在同一导航中打开" passed after 0.535 seconds.
+✔ Test "提醒分钟与配速边界拒绝越界值" with 12 test cases passed after 0.535 seconds.
+✔ Test "预览中的编辑保留当前页面并解释被拦截的去向" passed after 0.535 seconds.
+✔ Test "四个保存接口与计时、计划交错提交，不覆盖已有到达" passed after 0.535 seconds.
+✔ Test "预览保存只改变所属内存工作区，重建恢复初始示例" passed after 0.535 seconds.
+✔ Test "日界与收工冲突时拒绝提交，停用目标也不绕过" passed after 0.535 seconds.
+✔ Test "四个接口保存失败不发布，重试提交最新快照" with 4 test cases passed after 0.535 seconds.
+✔ Test "原开始按钮先提交，再报告实际标题；失败保留草稿" passed after 0.535 seconds.
+✔ Test "收工端点与跨午夜钟点合法" with 4 test cases passed after 0.535 seconds.
+✔ Test "旧 ID 关闭不能清除新提醒；程序关闭普通模式不关窗口" passed after 0.535 seconds.
+✔ Test "新小目标默认保底兼容，显式非法保底不修剪" passed after 0.535 seconds.
+✔ Test "日界重新归日合并时取最早到达，保存失败保留原归属" passed after 0.535 seconds.
+✔ Test "橙红文字使用语义颜色" with 2 test cases passed after 0.535 seconds.
+✔ Test "开始只预填空草稿，用户清空后同一 ID 不再预填" passed after 0.535 seconds.
+✔ Test "停用目标仍校验保底与收工" with 7 test cases passed after 0.535 seconds.
+✔ Test "原继续和结束按钮失败不回报，成功各提交一次并保留结束备注" passed after 0.535 seconds.
+✔ Test "到达归属在日界左闭右开且涵盖夏令时" with 2 test cases passed after 0.535 seconds.
+✔ Test "圆点样式只给点着色" with 2 test cases passed after 0.535 seconds.
+✔ Test "常色没有圆点且数字使用系统等宽字体" with 2 test cases passed after 0.535 seconds.
+✔ Test "工作区替换清除草稿和预填标记，保留外壳模式与提醒身份" passed after 0.535 seconds.
+✔ Test "通知直接进入明日输入，同一 ID 从普通模式恢复且保留草稿" passed after 0.535 seconds.
+✔ Test "到达日期、归属、顺序、重复和未来时刻校验" with 6 test cases passed after 0.535 seconds.
+✔ Test "切换模式和重复提醒保留明日草稿，编辑由用户触发" passed after 0.535 seconds.
+✔ Test "夏令时日的统计日长度为 23 或 25 小时；起点不存在时取其后第一个有效时刻" passed after 0.535 seconds.
+✔ Test "浮窗尺寸变化固定顶边，多屏边缘不越界" passed after 0.535 seconds.
+✔ Test "旧备份补默认值，小目标保底不超过目标" with 9 test cases passed after 0.535 seconds.
+✔ Test "辅助功能包含身份，恢复名称按身份隔离" passed after 0.535 seconds.
+✔ Test "运行和暂停始终逐秒，空闲离场降频，日界与截止时刻优先" passed after 0.535 seconds.
+✔ Test "带分类、片段和秒精度的快照可完整往返" passed after 0.535 seconds.
+✔ Test "节奏刻度从日界到次日日界，标签取真实钟点" passed after 0.535 seconds.
+✔ Test "高亮正文使用系统选中文字颜色，圆点保留等级" passed after 0.535 seconds.
+✔ Test "正在计时不能直接替换，坏版本不会破坏已有记录" passed after 0.535 seconds.
+✔ Test "普通模式可外部关闭，提醒更新不请求焦点" passed after 0.535 seconds.
+✔ Suite "开发界面预览" passed after 0.537 seconds.
+✔ Test "日界随 JSON 与 SQLite 往返；旧版本取 04:00，越界与缺失被拒绝" passed after 0.535 seconds.
+✔ Test "补充进展不会改变计时时长或强制完成任务" passed after 0.535 seconds.
+✔ Test "损坏 JSON 和非法 UUID 被拒绝" passed after 0.535 seconds.
+✔ Test "待确认区间导出再导入仍待确认" passed after 0.535 seconds.
+✔ Test "拒绝重叠、未来、零时长、逆序、空标题与无效分类" with 7 test cases passed after 0.535 seconds.
+✔ Test "零点后收工计入当晚；跨 04:00 的片段在日界处拆分，记录保持完整" passed after 0.535 seconds.
+✔ Test "相接片段合法，边界上的同一分钟不会重复计算" passed after 0.535 seconds.
+✔ Test "凌晨查看时，今日专注与目标仍是当晚的全部投入" passed after 0.535 seconds.
+✔ Test "早于日界的收工按次日钟点反解，跨跳时仍留在指定统计日" passed after 0.535 seconds.
+✔ Test "仅比较备注基线，允许记录元数据变化并保留其他记录" passed after 0.535 seconds.
+✔ Test "运行检查点不得超过导出时刻或校验时刻" with 2 test cases passed after 0.535 seconds.
+✔ Test "多段补记保留空白间隔，修改后所有日期与分类同步变化" passed after 0.535 seconds.
+✔ Test "月历按所点公历日期换算，避开午夜落入前一统计日" passed after 0.535 seconds.
+✔ Test "分类重命名和归档保留历史关联，同名分类被拒绝" passed after 0.535 seconds.
+✔ Test "替换事务失败保留原记录，重试可完成替换" passed after 0.535 seconds.
+✔ Test "恢复引用与待确认区间必须完整一致" with 8 test cases passed after 0.535 seconds.
+✔ Test "备注基线拒绝同一时刻保存的新值，空字符串也是有效基线" with 2 test cases passed after 0.535 seconds.
+✔ Test "导出运行副本冻结到快照时刻，真实计时继续" passed after 0.535 seconds.
+✔ Test "原始运行态导入后保持暂停，不增加导出之后的时间" passed after 0.535 seconds.
+✔ Test "收工的缺失分钟取跳变瞬间，覆盖整小时、半小时和午夜缺口" with 3 test cases passed after 0.535 seconds.
+✔ Test "运行记录必须先暂停再编辑" passed after 0.535 seconds.
+✔ Test "缺口之后的有效分钟保留钟点，整点默认调用保持兼容" with 4 test cases passed after 0.535 seconds.
+✔ Test "本周从周一的日界开始；日界前仍属上一统计日" passed after 0.535 seconds.
+✔ Test "坏版本、重复 ID、非法引用和时间不变量阻止导入" with 15 test cases passed after 0.535 seconds.
+✔ Test "暂停、结束、切换及退出的保存失败保留原运行记录" with 4 test cases passed after 0.535 seconds.
+✔ Test "倒计时的今天与新建默认日期按统计日计算" passed after 0.535 seconds.
+✔ Test "继续保存失败保持暂停，重试只添加一个开放片段" passed after 0.535 seconds.
+✔ Test "H = 0 时统计日与午夜日历逐项一致，含午夜切换夏令时的时区" passed after 0.535 seconds.
+✔ Test "40 分钟专注、暂停 10 分钟、继续 20 分钟只累计 60 分钟" passed after 0.535 seconds.
+✔ Test "设置中的日界经统一提交保存，统计立即按新日界重算" passed after 0.535 seconds.
+✔ Test "收工的重复分钟取第一次，覆盖整小时、半小时和午夜回拨" with 3 test cases passed after 0.535 seconds.
+✔ Test "正常退出持久化暂停，重开不计入离线时间" passed after 0.535 seconds.
+✔ Test "重复开始、暂停、继续、结束不能创建额外片段" passed after 0.535 seconds.
+✔ Test "暂停与空闲状态的检查点不触发保存" passed after 0.535 seconds.
+✔ Test "保存失败不显示成功，重试后只生成一次记录" passed after 0.535 seconds.
+✔ Test "数学 30、英语 20、数学 40 保留三条记录并汇总数学 70" passed after 0.535 seconds.
+✔ Test "正常睡眠和唤醒累计实际经过时间" passed after 0.535 seconds.
+✔ Test "订阅建立期间变化的状态进入启动快照" passed after 0.534 seconds.
+✔ Test "墙上时间跳变不回溯未知历史，等待跳变后的输入" with 2 test cases passed after 0.534 seconds.
+✔ Test "开始前刷新初始系统状态，同步停止不留下轮询" passed after 0.535 seconds.
+✔ Test "重复信号不重复发事件，停止后排队回调失效" passed after 0.534 seconds.
+✔ Test "空闲离开回溯最后输入，回来保留检测时刻" passed after 0.535 seconds.
+✔ Test "设置绑定保存失败回读真实值，重试保留其他字段" passed after 0.534 seconds.
+✔ Test "释放监视器时取消轮询并移除观察者" passed after 0.534 seconds.
+✔ Test "每个系统阻断条件都参与初始状态" with 4 test cases passed after 0.535 seconds.
+✔ Test "新草稿默认收工，保存失败和外部冲突保留完整草稿" passed after 0.534 seconds.
+✔ Test "初始状态读取空闲秒数，恰好两分钟为离开" with 4 test cases passed after 0.534 seconds.
+✔ Test "睡眠、屏幕与会话独立阻断，全部解除后才恢复" passed after 0.534 seconds.
+✔ Test "旧草稿拒绝覆盖其他入口的新备注，重复保存仍保留草稿" with 2 test cases passed after 0.534 seconds.
+✔ Test "异常空闲读数保守离开，新输入后恢复" with 4 test cases passed after 0.534 seconds.
+✔ Test "离场期间时钟跳变回报历史重置，后续输入不沿用旧离场起点" passed after 0.534 seconds.
+✔ Test "结束提示过期不改变已保存记录" passed after 0.534 seconds.
+✔ Test "编辑期间计时到期或关闭浮窗都保留备注草稿" passed after 0.534 seconds.
+✔ Test "保存失败保留输入，重试只更新目标记录备注" passed after 0.534 seconds.
+✔ Test "设置绑定从当前偏好回读并保留其他字段" passed after 0.534 seconds.
+✔ Test "锁屏以事件时刻离开，解锁仍检查空闲" passed after 0.535 seconds.
+✔ Test "缩小目标保留保底和收工，明确修正后才可保存" passed after 0.534 seconds.
+✔ Test "设置调整目标时保留当前页面，取消后继续调整提醒" passed after 0.534 seconds.
+✔ Test "V1 SQLite 原子迁移后记录逐字段相同" passed after 0.534 seconds.
+✔ Test "从记录直达计划编辑，已有草稿不被第二个入口替换" passed after 0.534 seconds.
+✔ Test "目标关闭时保存收工，重新开启不丢字段" passed after 0.534 seconds.
+✔ Test "记录或分类编辑期间，侧栏和外部入口不能切走草稿" passed after 0.534 seconds.
+✔ Test "记录删除后保存或重新载入均保留草稿，不重新创建记录" passed after 0.534 seconds.
+✔ Test "系统设置中的改动在回读后呈现" passed after 0.534 seconds.
+✔ Test "注册失败时开关回到系统真实状态，错误进入统一提示" passed after 0.534 seconds.
+✔ Test "目标状态已成立的系统错误不打扰用户，其余转为中文事实" passed after 0.534 seconds.
+✔ Test "排除待确认区间保留检查点事实" passed after 0.534 seconds.
+✔ Test "明确重新载入才替换草稿和基线，后续冲突仍受保护" passed after 0.534 seconds.
+✔ Test "未打包和未知应用标识不能进入日常版数据目录" passed after 0.534 seconds.
+✔ Test "需要批准时保留登记，可打开系统设置或撤销" passed after 0.534 seconds.
+✔ Test "全部字段、多分类和多片段的小数 Date 重开后精确一致" passed after 0.534 seconds.
+✔ Test "新建与取消不写入快照，置顶已满时仍可添加普通日期" passed after 0.534 seconds.
+✔ Test "重开时恢复保存失败保留原始开放片段，再次尝试可恢复" passed after 0.534 seconds.
+✔ Test "系统状态映射为开关状态；未找到时仍可尝试开启" passed after 0.534 seconds.
+✔ Suite "AppKit 状态项契约" passed after 0.538 seconds.
+✔ Suite "快照与导入" passed after 0.538 seconds.
+✔ Test "检查点之后保持待确认，重复重开不扩大区间或重复累计" passed after 0.534 seconds.
+✔ Suite "补记与修正" passed after 0.538 seconds.
+◇ Test case passing 1 argument index → 17 to "V4 到达在 SQLite 中精确重开，JSON 容忍纪元舍入" started.
+✔ Suite "计时动作" passed after 0.537 seconds.
+✔ Suite "浮窗结束反馈" passed after 0.537 seconds.
+✔ Suite "工作台导航" passed after 0.537 seconds.
+✔ Suite "登录时打开" passed after 0.537 seconds.
+✔ Suite "V4 设置与目标草稿" passed after 0.537 seconds.
+✔ Suite "在场平台服务" passed after 0.537 seconds.
+✔ Suite "统计日界" passed after 0.538 seconds.
+✔ Test "确认保存失败继续展示待确认，重试不会重复添加时间" passed after 0.534 seconds.
+✔ Test "尚无已运行检查点时，不制造零时长片段" passed after 0.534 seconds.
+✔ Test "全部账本字段在 SQLite 精确重开、JSON、导出和恢复后相同" passed after 0.535 seconds.
+✔ Test "第三条置顶被拒绝；归档后可再置顶，恢复默认不置顶" passed after 0.534 seconds.
+✔ Test "计划保存失败不发布状态，重试保留当前计时" passed after 0.534 seconds.
+✔ Test "倒计时按日历天计算，跨夏令时仍为一天" passed after 0.534 seconds.
+✔ Test "重叠、越界和零时长恢复片段不会改变数据" with 4 test cases passed after 0.534 seconds.
+✔ Test "失败的检查点不能充当最后成功确认时刻" passed after 0.534 seconds.
+✔ Test "每日目标只统计选定分类的当日交集，超额不截断时长" passed after 0.534 seconds.
+✔ Test "摘要按筛选导出分类、事项和自写备注" passed after 0.534 seconds.
+✔ Test "墙上时间明显前跳或回拨进入核对，不产生负数或巨量时长" with 2 test cases passed after 0.534 seconds.
+✔ Test "计划修改与计时交错提交始终保留最新记录" passed after 0.534 seconds.
+◇ Test "V2 SQLite 原子迁移到 V4，日界取 04:00，记录不改写" started.
+◇ Test "日常版沿用原库，开发版的保存与同日备份不覆盖原记录" started.
+✔ Test "待确认区间能拆成两段，确认后仍保持暂停" passed after 0.525 seconds.
+✔ Test "七日回顾在固定时区从周一开始，未来日期单独标识" passed after 0.525 seconds.
+✔ Test "同日目标、尚未开始和闰日均保持确定进度" passed after 0.534 seconds.
+✔ Test "在系统提交等待中撤回，提交完成后再次清除" passed after 0.536 seconds.
+✔ Test "V1 JSON 读取为当前版本，旧片段和备注完整保留，日界取默认值" passed after 0.521 seconds.
+◇ Test "持久化检查点在新控制器中形成稳定待确认区间" started.
+✔ Test "重叠授权回读只采纳最后发起的查询" passed after 0.536 seconds.
+✔ Test "查询授权状态期间撤回，不再打开授权请求" passed after 0.536 seconds.
+✔ Suite "异常恢复" passed after 0.538 seconds.
+◇ Test "V1–V4 缺失 JSON 账本按空数组解码" started.
+✔ Suite "目标、倒计时与回顾" passed after 0.538 seconds.
+✔ Test "同一 ID 在授权等待中更新，只提交最后内容" passed after 0.536 seconds.
+◇ Test case passing 1 argument version → 1 to "V1–V4 缺失 JSON 账本按空数组解码" started.
+✔ Test "构造和回读不申请权限，首个送达才申请横幅与声音" passed after 0.536 seconds.
+✔ Test "查询、申请和提交失败各回报一次 ID，只有显式重投才重试" with 3 test cases passed after 0.536 seconds.
+✔ Test "等待授权时撤回，授权通过后不复活" passed after 0.536 seconds.
+✔ Test "撤回使查询、申请和提交的迟到失败失效" with 3 test cases passed after 0.540 seconds.
+◇ Test case passing 1 argument index → 127 to "V4 到达在 SQLite 中精确重开，JSON 容忍纪元舍入" started.
+✔ Test "授权与提交失败可观察，失败提醒不接受动作" passed after 0.548 seconds.
+✔ Test "拒绝后跳过通知，用户在设置中允许后恢复" passed after 0.573 seconds.
+✔ Test "同 ID 替换后只回报新版本失败，旧版本迟到失败不回报" with 3 test cases passed after 0.574 seconds.
+✔ Test "持久化检查点在新控制器中形成稳定待确认区间" passed after 0.038 seconds.
+✔ Test "V2 SQLite 原子迁移到 V4，日界取 04:00，记录不改写" passed after 0.038 seconds.
+◇ Test case passing 1 argument version → 2 to "V1–V4 缺失 JSON 账本按空数组解码" started.
+◇ Test "正常退出落盘为暂停，重开不增加离线时间" started.
+◇ Test "V2 迁移失败同时回滚新列与版本号" started.
+✔ Test "异步保护期间新增设置和到达，旧保护不能覆盖最新数据" passed after 0.582 seconds.
+✔ Suite "V4 提醒数据" passed after 0.583 seconds.
+✔ Test "V4 到达在 SQLite 中精确重开，JSON 容忍纪元舍入" with 3 test cases passed after 0.584 seconds.
+✔ Test "系统提交中的同 ID 替换串行完成，旧回调失效" passed after 0.585 seconds.
+✔ Test "前台呈现横幅和声音，撤回与服务释放后仍完成代理回调" passed after 0.585 seconds.
+◇ Test "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 1 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+✔ Test "V2 迁移失败同时回滚新列与版本号" passed after 0.044 seconds.
+◇ Test case passing 1 argument version → 3 to "V1–V4 缺失 JSON 账本按空数组解码" started.
+✔ Test "正常退出落盘为暂停，重开不增加离线时间" passed after 0.044 seconds.
+◇ Test "迁移中途失败不留下半张新表或新版本号" started.
+◇ Test "真实 SQLite trigger 中断切换后，旧记录与独立连接读数保持不变" started.
+◇ Test case passing 1 argument index → 2 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument version → 4 to "V1–V4 缺失 JSON 账本按空数组解码" started.
+✔ Test "迁移中途失败不留下半张新表或新版本号" passed after 0.040 seconds.
+✔ Test "分类只展示允许的动作，空标题没有开始按钮" passed after 0.659 seconds.
+✔ Test "真实 SQLite trigger 中断切换后，旧记录与独立连接读数保持不变" passed after 0.040 seconds.
+◇ Test "目标和倒计时在 SQLite 重开、JSON 和替换后相同" started.
+◇ Test "替换事务中途失败回滚分类和记录，删除 trigger 后可重试" started.
+✔ Test "日常版沿用原库，开发版的保存与同日备份不覆盖原记录" passed after 0.134 seconds.
+◇ Test case passing 1 argument index → 3 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+✔ Suite "开发与日常版隔离" passed after 0.672 seconds.
+✔ Test "V1–V4 缺失 JSON 账本按空数组解码" with 4 test cases passed after 0.143 seconds.
+◇ Test "中间 V4 数据库缺少账本列时原子补空列，失败回滚" started.
+✔ Test "目标和倒计时在 SQLite 重开、JSON 和替换后相同" passed after 0.021 seconds.
+✔ Test "替换事务中途失败回滚分类和记录，删除 trigger 后可重试" passed after 0.021 seconds.
+◇ Test "计划写入失败连同本次记录变更全部回滚" started.
+◇ Test "三段事项切换重开仍是三条记录，分类总量保持一致" started.
+◇ Test case passing 1 argument index → 4 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+✔ Test "标题必须来自当前提醒，错类型、篡改、未知动作与过期 ID 被忽略" passed after 0.711 seconds.
+✔ Test "计划写入失败连同本次记录变更全部回滚" passed after 0.030 seconds.
+✔ Test "中间 V4 数据库缺少账本列时原子补空列，失败回滚" passed after 0.031 seconds.
+◇ Test "V3 小目标迁移补齐保底与收工，片段保持原始精度" started.
+◇ Test "账本失败回滚同事务到达、偏好和片段，重试提交全部字段" started.
+✔ Test "三段事项切换重开仍是三条记录，分类总量保持一致" passed after 0.030 seconds.
+◇ Test "替换恢复的待确认区间在新连接和重复重开后保持原样" started.
+◇ Test case passing 1 argument index → 5 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+✔ Test "账本失败回滚同事务到达、偏好和片段，重试提交全部字段" passed after 0.028 seconds.
+✔ Test "V3 小目标迁移补齐保底与收工，片段保持原始精度" passed after 0.028 seconds.
+◇ Test "V3 迁移失败回滚新增列、目标 JSON 与双版本" started.
+✔ Test "替换恢复的待确认区间在新连接和重复重开后保持原样" passed after 0.028 seconds.
+◇ Test "纯账本只写检查点，合并到达刷新备份，无变化跳过" started.
+◇ Test "存储拒绝非法候选快照后原数据库仍可重开" started.
+◇ Test case passing 1 argument index → 6 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+✔ Test "纯账本只写检查点，合并到达刷新备份，无变化跳过" passed after 0.025 seconds.
+✔ Test "V3 迁移失败回滚新增列、目标 JSON 与双版本" passed after 0.025 seconds.
+◇ Test "到达与账本统一保存失败不发布，非法时刻不污染当前快照" started.
+◇ Test "V3 非法显式保底导致迁移回滚，不修剪原 JSON" started.
+◇ Test case passing 1 argument condition → "save" to "到达与账本统一保存失败不发布，非法时刻不污染当前快照" started.
+✔ Test "存储拒绝非法候选快照后原数据库仍可重开" passed after 0.025 seconds.
+◇ Test "未知数据库版本被拒绝，原业务行和版本标记保持不变" started.
+◇ Test case passing 1 argument index → 7 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+✔ Test "V3 非法显式保底导致迁移回滚，不修剪原 JSON" passed after 0.022 seconds.
+✔ Test "未知数据库版本被拒绝，原业务行和版本标记保持不变" passed after 0.022 seconds.
+◇ Test "提醒写入失败回滚同一事务中的目标与片段" started.
+◇ Test "有外部数据的 SQLite 库不作为空库初始化" started.
+◇ Test case passing 1 argument condition → "future" to "到达与账本统一保存失败不发布，非法时刻不污染当前快照" started.
+◇ Test case passing 1 argument kind → "unmarked" to "有外部数据的 SQLite 库不作为空库初始化" started.
+◇ Test case passing 1 argument index → 8 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+✔ Test "提醒写入失败回滚同一事务中的目标与片段" passed after 0.010 seconds.
+◇ Test case passing 1 argument condition → "nan" to "到达与账本统一保存失败不发布，非法时刻不污染当前快照" started.
+◇ Test case passing 1 argument kind → "foreignMarker" to "有外部数据的 SQLite 库不作为空库初始化" started.
+◇ Test "旧库完整快照校验失败回滚迁移结构和版本" started.
+◇ Test case passing 2 arguments version → 1, field → "timeZone" to "旧库完整快照校验失败回滚迁移结构和版本" started.
+◇ Test case passing 1 argument index → 9 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+✔ Test "到达与账本统一保存失败不发布，非法时刻不污染当前快照" with 3 test cases passed after 0.053 seconds.
+✔ Test "有外部数据的 SQLite 库不作为空库初始化" with 2 test cases passed after 0.031 seconds.
+✔ Test "按钮、点击主体和清除映射为契约动作" passed after 0.819 seconds.
+◇ Test "账本范围、额度、标识和上下文拒绝坏输入" started.
+◇ Test "随机内容与截断 SQLite 文件均报错且保留原始字节" started.
+◇ Test case passing 1 argument condition → "day" to "账本范围、额度、标识和上下文拒绝坏输入" started.
+◇ Test case passing 1 argument kind → "garbage" to "随机内容与截断 SQLite 文件均报错且保留原始字节" started.
+◇ Test case passing 2 arguments version → 1, field → "category" to "旧库完整快照校验失败回滚迁移结构和版本" started.
+✔ Suite "提醒通知平台服务" passed after 0.821 seconds.
+◇ Test case passing 1 argument index → 10 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument condition → "duplicateDay" to "账本范围、额度、标识和上下文拒绝坏输入" started.
+◇ Test case passing 1 argument kind → "truncated" to "随机内容与截断 SQLite 文件均报错且保留原始字节" started.
+◇ Test case passing 2 arguments version → 2, field → "timeZone" to "旧库完整快照校验失败回滚迁移结构和版本" started.
+◇ Test case passing 1 argument index → 11 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+✔ Test "随机内容与截断 SQLite 文件均报错且保留原始字节" with 2 test cases passed after 0.040 seconds.
+◇ Test case passing 1 argument condition → "notifications" to "账本范围、额度、标识和上下文拒绝坏输入" started.
+◇ Test case passing 2 arguments version → 2, field → "category" to "旧库完整快照校验失败回滚迁移结构和版本" started.
+◇ Test "检查点只更新元数据，不重写事项和片段行" started.
+◇ Test case passing 1 argument index → 12 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+✔ Test "检查点只更新元数据，不重写事项和片段行" passed after 0.024 seconds.
+◇ Test case passing 1 argument condition → "panels" to "账本范围、额度、标识和上下文拒绝坏输入" started.
+◇ Test "时钟回拨后的已确认片段跨连接保留，仍等待核对" started.
+◇ Test case passing 2 arguments version → 3, field → "timeZone" to "旧库完整快照校验失败回滚迁移结构和版本" started.
+◇ Test case passing 1 argument index → 13 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument condition → "notificationID" to "账本范围、额度、标识和上下文拒绝坏输入" started.
+✔ Test "时钟回拨后的已确认片段跨连接保留，仍等待核对" passed after 0.021 seconds.
+◇ Test case passing 2 arguments version → 3, field → "category" to "旧库完整快照校验失败回滚迁移结构和版本" started.
+◇ Test "独立内存库互不共享业务记录" started.
+◇ Test case passing 1 argument index → 14 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+✔ Test "独立内存库互不共享业务记录" passed after 0.017 seconds.
+✔ Test "旧库完整快照校验失败回滚迁移结构和版本" with 6 test cases passed after 0.124 seconds.
+✔ Suite "SQLite 存储" passed after 0.924 seconds.
+◇ Test case passing 1 argument condition → "panelID" to "账本范围、额度、标识和上下文拒绝坏输入" started.
+✔ Suite "计划存储与迁移" passed after 0.924 seconds.
+◇ Test case passing 1 argument index → 15 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument condition → "executed" to "账本范围、额度、标识和上下文拒绝坏输入" started.
+◇ Test case passing 1 argument index → 16 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument condition → "ignored" to "账本范围、额度、标识和上下文拒绝坏输入" started.
+◇ Test case passing 1 argument index → 17 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument condition → "snoozeNegative" to "账本范围、额度、标识和上下文拒绝坏输入" started.
+◇ Test case passing 1 argument index → 18 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument condition → "snoozeNan" to "账本范围、额度、标识和上下文拒绝坏输入" started.
+◇ Test case passing 1 argument index → 19 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument condition → "snoozeInfinity" to "账本范围、额度、标识和上下文拒绝坏输入" started.
+◇ Test case passing 1 argument index → 20 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument condition → "contextNan" to "账本范围、额度、标识和上下文拒绝坏输入" started.
+◇ Test case passing 1 argument index → 21 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument condition → "pauseNan" to "账本范围、额度、标识和上下文拒绝坏输入" started.
+◇ Test case passing 1 argument index → 22 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument condition → "secondsNegative" to "账本范围、额度、标识和上下文拒绝坏输入" started.
+◇ Test case passing 1 argument index → 23 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument condition → "secondsInfinity" to "账本范围、额度、标识和上下文拒绝坏输入" started.
+◇ Test case passing 1 argument index → 24 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument condition → "promotionNegative" to "账本范围、额度、标识和上下文拒绝坏输入" started.
+◇ Test case passing 1 argument index → 25 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument condition → "promotionAfterConfirmed" to "账本范围、额度、标识和上下文拒绝坏输入" started.
+◇ Test case passing 1 argument index → 26 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument condition → "activeWrap" to "账本范围、额度、标识和上下文拒绝坏输入" started.
+◇ Test case passing 1 argument index → 27 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument condition → "wrapKind" to "账本范围、额度、标识和上下文拒绝坏输入" started.
+◇ Test case passing 1 argument index → 28 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument condition → "roundID" to "账本范围、额度、标识和上下文拒绝坏输入" started.
+◇ Test case passing 1 argument index → 29 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument condition → "pauseOwner" to "账本范围、额度、标识和上下文拒绝坏输入" started.
+◇ Test case passing 1 argument index → 30 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument condition → "startOwner" to "账本范围、额度、标识和上下文拒绝坏输入" started.
+◇ Test case passing 1 argument index → 31 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument condition → "wrapOwner" to "账本范围、额度、标识和上下文拒绝坏输入" started.
+◇ Test case passing 1 argument index → 32 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument condition → "paceZone" to "账本范围、额度、标识和上下文拒绝坏输入" started.
+◇ Test case passing 1 argument index → 33 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument condition → "paceHour" to "账本范围、额度、标识和上下文拒绝坏输入" started.
+◇ Test case passing 1 argument index → 34 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument condition → "paceEnd" to "账本范围、额度、标识和上下文拒绝坏输入" started.
+◇ Test case passing 1 argument index → 35 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument condition → "paceBoundary" to "账本范围、额度、标识和上下文拒绝坏输入" started.
+◇ Test case passing 1 argument index → 36 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument condition → "paceAttention" to "账本范围、额度、标识和上下文拒绝坏输入" started.
+◇ Test case passing 1 argument index → 37 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument condition → "paceCritical" to "账本范围、额度、标识和上下文拒绝坏输入" started.
+◇ Test case passing 1 argument index → 38 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument condition → "paceEqual" to "账本范围、额度、标识和上下文拒绝坏输入" started.
+◇ Test case passing 1 argument index → 39 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument condition → "paceNan" to "账本范围、额度、标识和上下文拒绝坏输入" started.
+◇ Test case passing 1 argument index → 40 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument condition → "paceCategories" to "账本范围、额度、标识和上下文拒绝坏输入" started.
+◇ Test case passing 1 argument index → 41 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+✔ Test "账本范围、额度、标识和上下文拒绝坏输入" with 32 test cases passed after 0.122 seconds.
+◇ Test "合法额度端点和缺失历史会话、分类引用仍可保存" started.
+◇ Test case passing 1 argument index → 42 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+✔ Test "合法额度端点和缺失历史会话、分类引用仍可保存" passed after 0.001 seconds.
+✔ Suite "提醒账本存储" passed after 0.943 seconds.
+◇ Test case passing 1 argument index → 43 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 44 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 45 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 46 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 47 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 48 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 49 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 50 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 51 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 52 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 53 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 54 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 55 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 56 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 57 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 58 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 59 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 60 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 61 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 62 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 63 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 64 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 65 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 66 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 67 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+✔ Test "按日、周、月分级保留，保护快照和其他文件继续保留" passed after 0.954 seconds.
+◇ Test case passing 1 argument index → 68 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test "损坏备份保留为证据且不占保留名额" started.
+◇ Test case passing 1 argument index → 69 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 70 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 71 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 72 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 73 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 74 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 75 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 76 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 77 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 78 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 79 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 80 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 81 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 82 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 83 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 84 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 85 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 86 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 87 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 88 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 89 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 90 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 91 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+✔ Test "损坏备份保留为证据且不占保留名额" passed after 0.012 seconds.
+◇ Test case passing 1 argument index → 92 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test "轮换只在新建当日文件时执行" started.
+◇ Test case passing 1 argument index → 93 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 94 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 95 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 96 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 97 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 98 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 99 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 100 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 101 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 102 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 103 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 104 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 105 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 106 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 107 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 108 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 109 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 110 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 111 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 112 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 113 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 114 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 115 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 116 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 117 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 118 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 119 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+✔ Test "轮换只在新建当日文件时执行" passed after 0.014 seconds.
+◇ Test case passing 1 argument index → 120 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test "等价快照不重写当日文件；文件被外部删除后重新写入" started.
+◇ Test case passing 1 argument index → 121 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 122 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 123 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 124 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 125 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 126 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 127 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+◇ Test case passing 1 argument index → 128 to "128 个小数时间点在同一 now 下可恢复结束及运行副本" started.
+✔ Test "等价快照不重写当日文件；文件被外部删除后重新写入" passed after 0.005 seconds.
+◇ Test "提交只排队备份：交出后立即返回，空闲后已落盘" started.
+✔ Test "128 个小数时间点在同一 now 下可恢复结束及运行副本" with 128 test cases passed after 0.402 seconds.
+◇ Test "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 1 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+✔ Test "提交只排队备份：交出后立即返回，空闲后已落盘" passed after 0.001 seconds.
+◇ Test "排队期间同一统计日只写最新一份；跨日界的前一天保留最终状态" started.
+◇ Test case passing 1 argument index → 2 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 3 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+✔ Test "排队期间同一统计日只写最新一份；跨日界的前一天保留最终状态" passed after 0.003 seconds.
+◇ Test "启动扫描在后台读取最新有效备份" started.
+◇ Test case passing 1 argument index → 4 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+✔ Test "启动扫描在后台读取最新有效备份" passed after 0.001 seconds.
+◇ Test "运行检查点不刷新备份；状态转换、计划与退出照常备份" started.
+✔ Test "运行检查点不刷新备份；状态转换、计划与退出照常备份" passed after 0.001 seconds.
+◇ Test "同一自然日更新一个快照，恢复数据来自最后一次成功保存" started.
+◇ Test case passing 1 argument index → 5 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 6 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+✔ Test "同一自然日更新一个快照，恢复数据来自最后一次成功保存" passed after 0.003 seconds.
+◇ Test "新日期写盘失败不先删除旧日期备份" started.
+◇ Test case passing 1 argument index → 7 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 8 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 9 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 10 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 11 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+✔ Test "新日期写盘失败不先删除旧日期备份" passed after 0.007 seconds.
+◇ Test "坏快照不能覆盖上一次成功备份" started.
+◇ Test case passing 1 argument index → 12 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+✔ Test "坏快照不能覆盖上一次成功备份" passed after 0.001 seconds.
+◇ Test "保护快照与手动导出保留运行时刻的一致副本" started.
+◇ Test case passing 1 argument index → 13 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 14 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+✔ Test "保护快照与手动导出保留运行时刻的一致副本" passed after 0.002 seconds.
+◇ Test "备份日期遵循持久化统计时区与日界" started.
+◇ Test case passing 1 argument index → 15 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+✔ Test "备份日期遵循持久化统计时区与日界" passed after 0.002 seconds.
+➜ Test "一年规模单次备份耗时基准" skipped.
+✔ Suite "本机备份" passed after 1.015 seconds.
+◇ Test case passing 1 argument index → 16 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 17 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 18 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 19 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 20 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 21 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 22 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 23 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 24 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 25 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 26 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 27 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 28 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 29 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 30 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 31 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 32 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 33 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 34 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 35 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 36 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 37 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 38 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 39 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 40 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 41 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 42 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 43 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 44 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 45 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 46 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 47 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 48 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 49 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 50 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 51 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 52 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 53 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 54 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 55 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 56 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 57 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 58 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 59 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 60 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 61 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 62 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 63 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 64 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 65 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 66 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 67 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 68 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 69 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 70 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 71 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 72 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 73 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 74 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 75 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 76 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 77 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 78 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 79 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 80 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 81 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 82 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 83 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 84 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 85 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 86 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 87 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 88 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 89 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 90 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 91 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 92 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 93 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 94 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 95 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 96 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 97 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 98 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 99 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 100 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 101 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 102 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 103 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 104 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 105 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 106 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 107 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 108 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 109 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 110 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 111 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 112 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 113 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 114 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 115 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 116 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 117 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 118 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 119 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 120 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 121 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 122 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 123 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 124 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 125 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 126 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 127 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+◇ Test case passing 1 argument index → 128 to "128 个小数时间点的实际备份可立即从文件恢复" started.
+✔ Test "128 个小数时间点的实际备份可立即从文件恢复" with 128 test cases passed after 0.205 seconds.
+◇ Test "导出、片段和检查点超过 now 至少一秒仍被拒绝" started.
+◇ Test case passing 1 argument field → "export" to "导出、片段和检查点超过 now 至少一秒仍被拒绝" started.
+◇ Test case passing 1 argument field → "segmentEnd" to "导出、片段和检查点超过 now 至少一秒仍被拒绝" started.
+◇ Test case passing 1 argument field → "segmentStart" to "导出、片段和检查点超过 now 至少一秒仍被拒绝" started.
+◇ Test case passing 1 argument field → "checkpoint" to "导出、片段和检查点超过 now 至少一秒仍被拒绝" started.
+✔ Test "导出、片段和检查点超过 now 至少一秒仍被拒绝" with 4 test cases passed after 0.002 seconds.
+◇ Test "未来一秒的片段不能覆盖同日成功备份" started.
+✔ Test "未来一秒的片段不能覆盖同日成功备份" passed after 0.002 seconds.
+✔ Suite "序列化时间精度" passed after 1.200 seconds.
+◇ Test case passing 1 argument state → .away to "暂停时钟无需点击逐秒推动菜单栏，不重复保存业务数据" started.
+✔ Test "暂停时钟无需点击逐秒推动菜单栏，不重复保存业务数据" with 2 test cases passed after 6.545 seconds.
+◇ Test "在场开工和暂停三级经协调器推进，通知与浮窗先有落盘账本" started.
+◇ Test case passing 1 argument paused → false to "在场开工和暂停三级经协调器推进，通知与浮窗先有落盘账本" started.
+◇ Test case passing 1 argument paused → true to "在场开工和暂停三级经协调器推进，通知与浮窗先有落盘账本" started.
+✔ Test "在场开工和暂停三级经协调器推进，通知与浮窗先有落盘账本" with 2 test cases passed after 0.010 seconds.
+◇ Test "到达、通知和浮窗保存失败均留待下一分钟重试" started.
+◇ Test case passing 1 argument stage → "arrival" to "到达、通知和浮窗保存失败均留待下一分钟重试" started.
+◇ Test case passing 1 argument stage → "notification" to "到达、通知和浮窗保存失败均留待下一分钟重试" started.
+◇ Test case passing 1 argument stage → "panel" to "到达、通知和浮窗保存失败均留待下一分钟重试" started.
+✔ Test "到达、通知和浮窗保存失败均留待下一分钟重试" with 3 test cases passed after 0.008 seconds.
+◇ Test "保存失败后离场不补发，返回重算文案且沿用额度" started.
+◇ Test case passing 1 argument stage → "notification" to "保存失败后离场不补发，返回重算文案且沿用额度" started.
+◇ Test case passing 1 argument stage → "panel" to "保存失败后离场不补发，返回重算文案且沿用额度" started.
+✔ Test "保存失败后离场不补发，返回重算文案且沿用额度" with 2 test cases passed after 0.008 seconds.
+◇ Test "通知的开始、继续、结束只执行一次" started.
+◇ Test case passing 1 argument actionName → "start" to "通知的开始、继续、结束只执行一次" started.
+◇ Test case passing 1 argument actionName → "resume" to "通知的开始、继续、结束只执行一次" started.
+◇ Test case passing 1 argument actionName → "end" to "通知的开始、继续、结束只执行一次" started.
+✔ Test "通知的开始、继续、结束只执行一次" with 3 test cases passed after 0.005 seconds.
+◇ Test "浮窗原计时按钮已提交后只确认，重复回报不再保存计时" started.
+◇ Test case passing 1 argument actionName → "start" to "浮窗原计时按钮已提交后只确认，重复回报不再保存计时" started.
+◇ Test case passing 1 argument actionName → "resume" to "浮窗原计时按钮已提交后只确认，重复回报不再保存计时" started.
+◇ Test case passing 1 argument actionName → "end" to "浮窗原计时按钮已提交后只确认，重复回报不再保存计时" started.
+✔ Test "浮窗原计时按钮已提交后只确认，重复回报不再保存计时" with 3 test cases passed after 0.004 seconds.
+◇ Test "过期暂停通知不能继续或结束新会话" started.
+◇ Test case passing 1 argument actionName → "resume" to "过期暂停通知不能继续或结束新会话" started.
+◇ Test case passing 1 argument actionName → "end" to "过期暂停通知不能继续或结束新会话" started.
+✔ Test "过期暂停通知不能继续或结束新会话" with 2 test cases passed after 0.003 seconds.
+◇ Test "通知计时动作保存失败打开原提醒，原按钮重试成功" started.
+◇ Test case passing 1 argument actionName → "start" to "通知计时动作保存失败打开原提醒，原按钮重试成功" started.
+◇ Test case passing 1 argument actionName → "resume" to "通知计时动作保存失败打开原提醒，原按钮重试成功" started.
+◇ Test case passing 1 argument actionName → "end" to "通知计时动作保存失败打开原提醒，原按钮重试成功" started.
+✔ Test "通知计时动作保存失败打开原提醒，原按钮重试成功" with 3 test cases passed after 0.004 seconds.
+◇ Test "明日输入固定原统计日的明天，跨收工和日界后保存或关闭恢复被挡浮窗" started.
+◇ Test case passing 1 argument close → false to "明日输入固定原统计日的明天，跨收工和日界后保存或关闭恢复被挡浮窗" started.
+◇ Test case passing 1 argument close → true to "明日输入固定原统计日的明天，跨收工和日界后保存或关闭恢复被挡浮窗" started.
+✔ Test "明日输入固定原统计日的明天，跨收工和日界后保存或关闭恢复被挡浮窗" with 2 test cases passed after 0.007 seconds.
+◇ Test "隔离模式只呈现，不提交、启动系统来源或接触通知授权" started.
+✔ Test "隔离模式只呈现，不提交、启动系统来源或接触通知授权" passed after 0.001 seconds.
+◇ Test "在场账本每分钟保存，退出强制检查点保存不足一分钟余数" started.
+✔ Test "在场账本每分钟保存，退出强制检查点保存不足一分钟余数" passed after 0.003 seconds.
+◇ Test "退出求值保存升级账本但不送达，允许送达后沿用原提醒" started.
+✔ Test "退出求值保存升级账本但不送达，允许送达后沿用原提醒" passed after 0.001 seconds.
+◇ Test "同日重启保留额度和轮次，二级不重复送达" started.
+✔ Test "同日重启保留额度和轮次，二级不重复送达" passed after 0.001 seconds.
+◇ Test "同日重启保留八次通知、三次浮窗上限和已忽略开工状态" started.
+✔ Test "同日重启保留八次通知、三次浮窗上限和已忽略开工状态" passed after 0.001 seconds.
+◇ Test "运行中恢复备份沿用导入额度，撤回旧提醒和旧按钮" started.
+✔ Test "运行中恢复备份沿用导入额度，撤回旧提醒和旧按钮" passed after 0.001 seconds.
+◇ Test "恢复备份丢弃旧账本的待保存提醒，不向空工作区补写旧到达" started.
+✔ Test "恢复备份丢弃旧账本的待保存提醒，不向空工作区补写旧到达" passed after 0.001 seconds.
+◇ Test "恢复备份收起旧收工草稿，旧保存回调不能覆盖导入的首件事项" started.
+✔ Test "恢复备份收起旧收工草稿，旧保存回调不能覆盖导入的首件事项" passed after 0.001 seconds.
+◇ Test "替换保存失败保留原提醒轮次和替换标识" started.
+✔ Test "替换保存失败保留原提醒轮次和替换标识" passed after 0.001 seconds.
+◇ Test "首启近似到达可靠保存，同日重启和连续跨日不重复登记" started.
+✔ Test "首启近似到达可靠保存，同日重启和连续跨日不重复登记" passed after 0.001 seconds.
+◇ Test "初始离开短时返回仍登记首启到达，已提交空账本不取消资格" started.
+✔ Test "初始离开短时返回仍登记首启到达，已提交空账本不取消资格" passed after 0.001 seconds.
+◇ Test "升级已有今日工作仍登记首启到达，允许暂停和收工提醒" started.
+◇ Test case passing 1 argument wrapUp → false to "升级已有今日工作仍登记首启到达，允许暂停和收工提醒" started.
+◇ Test case passing 1 argument wrapUp → true to "升级已有今日工作仍登记首启到达，允许暂停和收工提醒" started.
+✔ Test "升级已有今日工作仍登记首启到达，允许暂停和收工提醒" with 2 test cases passed after 0.001 seconds.
+◇ Test "通知送达失败沿用原 ID 重试，不重复扣减额度" started.
+✔ Test "通知送达失败沿用原 ID 重试，不重复扣减额度" passed after 0.001 seconds.
+◇ Test "系统历史失真事件保留已确认秒数，不制造新的到达" started.
+✔ Test "系统历史失真事件保留已确认秒数，不制造新的到达" passed after 0.001 seconds.
+✔ Suite "提醒协调器" passed after 6.620 seconds.
+✔ Test run with 351 tests in 34 suites passed after 6.621 seconds.

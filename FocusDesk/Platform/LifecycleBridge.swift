@@ -1,15 +1,20 @@
 /**
- * [INPUT]: 依赖 AppKit 应用事件、NSWorkspace 睡眠事件。
- * [OUTPUT]: 转发低频检查点、退出保存与正常唤醒。
- * [POS]: 平台桥不计算时长；计时事实留在控制器。
+ * [INPUT]: 依赖 AppKit 生命周期、应用装配根与后台备份等待。
+ * [OUTPUT]: 安装提醒协调器及隔离提醒宿主入口；退出最多等待 5 秒备份。
+ * [POS]: 平台桥只转发生命周期。计时事实与提醒规则分别留在控制器和 Domain。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
+import OSLog
 
 @MainActor
 final class LifecycleBridge: NSObject, NSApplicationDelegate {
     private var checkpointTask: Task<Void, Never>?
     private var observers: [NSObjectProtocol] = []
+    private var terminationReplied = true
+    private var terminationWait: Task<Void, Never>?
+    private var terminationTimeout: Task<Void, Never>?
+    private static let backupWaitLimit: Duration = .seconds(5)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -17,11 +22,19 @@ final class LifecycleBridge: NSObject, NSApplicationDelegate {
         if arguments.contains("--ui-testing"), arguments.contains("--ui-dark") {
             NSApp.appearance = NSAppearance(named: .darkAqua)
         }
-        MenuBarTicker.shared.start()
+        AppServices.shared.installStatusItem()
         let center = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.willSleepNotification, NSWorkspace.didWakeNotification] {
+            let isWake = name == NSWorkspace.didWakeNotification
             observers.append(center.addObserver(forName: name, object: nil, queue: .main) { _ in
-                MainActor.assumeIsolated { Self.saveCheckpoint() }
+                MainActor.assumeIsolated {
+                    Self.saveCheckpoint()
+                    AppServices.shared.reminders?.refresh(forceCheckpoint: true, allowsDelivery: isWake)
+                    if isWake {
+                        if let controller = AppServices.shared.controller { MenuBarTicker.shared.start(controller: controller) }
+                        AppServices.shared.refreshNotificationAuthorization()
+                    }
+                }
             })
         }
         checkpointTask = Task { @MainActor in
@@ -34,15 +47,31 @@ final class LifecycleBridge: NSObject, NSApplicationDelegate {
         if ProcessInfo.processInfo.arguments.contains("--show-test-panel") {
             NSApp.activate(ignoringOtherApps: true)
         }
+        if arguments.contains("--show-status-panel"),
+           arguments.contains("--test-data-directory") || arguments.contains("--ui-testing") {
+            AppServices.shared.statusItem?.openPanel()
+        }
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard terminationReplied else { return .terminateLater }
         guard let controller = AppServices.shared.controller else { return .terminateNow }
         do {
             try controller.prepareToQuit()
+            AppServices.shared.reminders?.refresh(forceCheckpoint: true, allowsDelivery: false)
             checkpointTask?.cancel()
             MenuBarTicker.shared.stop()
-            return .terminateNow
+            AppServices.shared.stopReminders()
+            guard let backup = AppServices.shared.backup, backup.isBusy else { return .terminateNow }
+            // 退出保存已提交；后台备份写完或到达上限后再退出，超时不阻止退出。
+            terminationReplied = false
+            terminationWait = Task { await backup.idle(); replyTermination(timedOut: false) }
+            terminationTimeout = Task {
+                do { try await Task.sleep(for: Self.backupWaitLimit) }
+                catch { return }
+                replyTermination(timedOut: true)
+            }
+            return .terminateLater
         } catch {
             let alert = NSAlert()
             alert.messageText = "退出前未能保存"
@@ -53,6 +82,26 @@ final class LifecycleBridge: NSObject, NSApplicationDelegate {
             alert.runModal()
             return .terminateCancel
         }
+    }
+
+    private func replyTermination(timedOut: Bool) {
+        guard !terminationReplied else { return }
+        terminationReplied = true
+        terminationWait?.cancel()
+        terminationTimeout?.cancel()
+        if timedOut { Logger(subsystem: "local.focusdesk.app", category: "Lifecycle").error("退出时后台备份未在 5 秒内完成，照常退出。") }
+        NSApp.reply(toApplicationShouldTerminate: true)
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        AppServices.shared.refreshNotificationAuthorization()
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        checkpointTask?.cancel()
+        AppServices.shared.stopStatusItem()
+        observers.forEach(NSWorkspace.shared.notificationCenter.removeObserver)
+        observers.removeAll()
     }
 
     private static func saveCheckpoint() {

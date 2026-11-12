@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖 Foundation、FocusPlan 的计划值类型与 DayBoundary 的日界默认值。
- * [OUTPUT]: 提供 V3 工作区快照；兼容读取 V1、V2 备份，缺失的日界取 04:00。
+ * [INPUT]: 依赖 Foundation、计划值类型、日界默认值、提醒偏好和 ReminderLedger 的恢复账本。
+ * [OUTPUT]: 提供 V4 工作区快照；读取 V1–V3 时补齐提醒、计划与到达默认值。
  * [POS]: Domain 的数据契约；存储模型不得越过此边界。统计时区与日界共同决定统计日。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -53,7 +53,7 @@ struct RecoveryRecord: Codable, Equatable, Sendable {
 }
 
 struct WorkspaceSnapshot: Codable, Equatable, Sendable {
-    static let currentVersion = 3
+    static let currentVersion = 4
     var schemaVersion: Int = Self.currentVersion
     var exportedAt: Date
     var timeZoneIdentifier: String
@@ -64,6 +64,15 @@ struct WorkspaceSnapshot: Codable, Equatable, Sendable {
     var recovery: RecoveryRecord?
     var dailyGoal: DailyGoal?
     var countdowns: [CountdownRecord] = []
+    var reminderPreferences = ReminderPreferences()
+    var nextFirstTask: NextFirstTask?
+    /// 按统计日升序，每日至多一条；修改日界按原始到达时刻重新归日。
+    var arrivals: [ArrivalRecord] = []
+    /// 实际统计日的额度历史；切换日界不重归日账本。
+    var reminderLedger: [ReminderDayLedger] = []
+
+    /// 收工钟点；没有目标配置时取默认值。目标停用时仍然有效。
+    var endOfDayMinutes: Int { dailyGoal?.endOfDayMinutes ?? DailyGoal.defaultEndOfDayMinutes }
 
     static func empty(now: Date = Date(), timeZone: TimeZone = .current) -> Self {
         Self(exportedAt: now, timeZoneIdentifier: timeZone.identifier)
@@ -101,6 +110,7 @@ struct DailySummary {
 extension WorkspaceSnapshot {
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, exportedAt, timeZoneIdentifier, dayStartHour, categories, sessions, recovery, dailyGoal, countdowns
+        case reminderPreferences, nextFirstTask, arrivals, reminderLedger
     }
 
     init(from decoder: Decoder) throws {
@@ -118,5 +128,10 @@ extension WorkspaceSnapshot {
         recovery = try values.decodeIfPresent(RecoveryRecord.self, forKey: .recovery)
         dailyGoal = try values.decodeIfPresent(DailyGoal.self, forKey: .dailyGoal)
         countdowns = version == 1 ? [] : try values.decode([CountdownRecord].self, forKey: .countdowns)
+        // 旧备份补齐默认值；存在的字段仍须通过完整校验。
+        reminderPreferences = try values.decodeIfPresent(ReminderPreferences.self, forKey: .reminderPreferences) ?? ReminderPreferences()
+        nextFirstTask = try values.decodeIfPresent(NextFirstTask.self, forKey: .nextFirstTask)
+        arrivals = try values.decodeIfPresent([ArrivalRecord].self, forKey: .arrivals) ?? []
+        reminderLedger = try values.decodeIfPresent([ReminderDayLedger].self, forKey: .reminderLedger) ?? []
     }
 }

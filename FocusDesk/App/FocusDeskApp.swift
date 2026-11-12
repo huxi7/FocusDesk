@@ -1,8 +1,8 @@
 /**
- * [INPUT]: 依赖 AppServices、AppIdentity 与各功能视图。
+ * [INPUT]: 依赖 AppServices、系统 MenuBarExtra 与 SwiftUI 工作台 Scene。
  *          ViewState 复用系统 State，避开 SDK 27 同名宏。
- * [OUTPUT]: 提供菜单栏、唯一工作台和开发预览命令；显式参数可打开验收窗口。
- * [POS]: 应用入口持有浮窗备注草稿；工作台承载计划与记录弹层。
+ * [OUTPUT]: 装配系统菜单栏、唯一工作台和验收窗口；命令打开工作台与设置。
+ * [POS]: 日常浮窗交给系统绘制；AppKit 保留主动提醒与通知操作。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -12,16 +12,24 @@ import AppKit
 struct FocusDeskApp: App {
     @NSApplicationDelegateAdaptor(LifecycleBridge.self) private var delegate
     @ViewState private var services = AppServices.shared
-    @ViewState private var completion = SessionCompletion()
     @ViewState private var menuBarTicker = MenuBarTicker.shared
 
     var body: some Scene {
         MenuBarExtra {
-            if let controller = services.controller { MenuPanel(controller: controller, navigation: services.navigation, completion: completion) }
-            else { StartupFailureView(services: services) }
+            if let controller = services.controller {
+                MenuPanel(controller: controller, navigation: services.navigation, completion: services.completion,
+                          onReminderAction: { services.statusItem?.reportReminderAction($0) })
+                    .background(WindowAttachment { services.statusItem?.attachNativePanel($0) })
+                    .onAppear { services.statusItem?.nativePanelDidOpen() }
+                    .onDisappear { services.statusItem?.nativePanelDidClose() }
+            } else { StartupFailureView(services: services) }
         } label: {
-            if let controller = services.controller { MenuBarLabel(controller: controller, now: menuBarTicker.now) }
-            else { Label("\(AppIdentity.current.displayName) · 数据未打开", systemImage: "exclamationmark.circle") }
+            if let controller = services.controller {
+                MenuBarLabel(controller: controller, now: menuBarTicker.now,
+                             presentation: services.statusItem?.state.menuBarPresentation)
+            } else {
+                Label("\(AppIdentity.current.displayName) · 数据未打开", systemImage: "exclamationmark.circle")
+            }
         }
         .menuBarExtraStyle(.window)
 
@@ -34,10 +42,11 @@ struct FocusDeskApp: App {
         .windowToolbarStyle(.unified)
         .defaultLaunchBehavior(ProcessInfo.processInfo.arguments.contains("--show-workbench")
             || (AppIdentity.current.supportsInterfacePreview && ProcessInfo.processInfo.arguments.contains("--show-interface-preview")) ? .presented : .suppressed)
-        .commands { WorkbenchCommands(navigation: services.navigation) }
+        .commands { WorkbenchCommands(services: services) }
 
         Window("\(AppIdentity.current.displayName) 测试面板", id: "test-panel") {
-            if let controller = services.controller { MenuPanel(controller: controller, navigation: services.navigation, completion: completion) }
+            if let controller = services.controller { MenuPanel(controller: controller, navigation: services.navigation, completion: services.completion) }
+            else { StartupFailureView(services: services) }
         }
         .windowResizability(.contentSize)
         .defaultLaunchBehavior(ProcessInfo.processInfo.arguments.contains("--show-test-panel") ? .presented : .suppressed)
@@ -45,10 +54,18 @@ struct FocusDeskApp: App {
 }
 
 private struct WorkbenchCommands: Commands {
-    let navigation: WorkbenchNavigation
+    let services: AppServices
     @Environment(\.openWindow) private var openWindow
 
+    private var navigation: WorkbenchNavigation { services.navigation }
+
     var body: some Commands {
+        // ---- 从真实 Scene 环境提取能力；AppKit 宿主不另建工作台 ----
+        let action = openWindow
+        let _ = services.openWorkbenchAction = {
+            action(id: "workbench")
+            NSApp.activate(ignoringOtherApps: true)
+        }
         CommandGroup(replacing: .appSettings) {
             Button("设置…") {
                 navigation.showSettings()
@@ -65,8 +82,42 @@ private struct WorkbenchCommands: Commands {
     }
 
     private func openWorkbench() {
-        openWindow(id: "workbench")
-        NSApp.activate(ignoringOtherApps: true)
+        services.statusItem?.closePanel()
+        services.openWorkbenchWindow()
+    }
+}
+
+extension AppServices {
+    func installStatusItem() {
+        guard statusItem == nil else { return }
+        let status = StatusItemController(usesNativeMenuBar: true)
+        statusItem = status
+        status.setContent(StatusItemContent(services: self, status: status))
+        startReminders()
+    }
+
+    func stopStatusItem() {
+        stopReminders()
+        statusItem?.stop()
+        statusItem = nil
+    }
+}
+
+private struct StatusItemContent: View {
+    @Bindable var services: AppServices
+    // 外壳持有宿主；内容使用无主引用，避免窗口与内容互相保留。
+    unowned let status: StatusItemController
+
+    var body: some View {
+        if let controller = services.controller {
+            MenuPanel(controller: controller, navigation: services.navigation, completion: services.completion,
+                      statusState: status.state,
+                      onReminderAction: { [weak status] in status?.reportReminderAction($0) },
+                      openWorkbenchAction: services.openWorkbenchWindow,
+                      closePanelAction: { [weak status] in status?.closePanel() })
+        } else {
+            StartupFailureView(services: services)
+        }
     }
 }
 

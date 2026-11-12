@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖 FocusDesign、计时控制器、结束反馈、工作台导航与所属窗口引用。
- * [OUTPUT]: 提供即时计时、备注与置顶倒计时；四边外边距均为 16 点。
- * [POS]: 当前计时优先；目标与日期摘要直达同一工作台，保留系统材质。
+ * [INPUT]: 依赖计时控制器、工作区替换标识、结束草稿与提醒外壳回调。
+ * [OUTPUT]: 提供即时计时、提醒事实、明日草稿与备注；普通浮窗只显示计时和今日摘要。
+ * [POS]: 原按钮成功后回报动作；替换工作区后清除旧草稿，窗口模式交回外壳。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
@@ -13,6 +13,10 @@ struct MenuPanel: View {
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismiss) private var dismiss
     @ViewState var completion = SessionCompletion()
+    var statusState: StatusPanelState? = nil
+    var onReminderAction: (ReminderAction) -> Void = { _ in }
+    var openWorkbenchAction: (() -> Void)? = nil
+    var closePanelAction: (() -> Void)? = nil
     @ViewState private var panelWindow = WindowReference()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var titleFocused: Bool
@@ -21,9 +25,13 @@ struct MenuPanel: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: FocusDesign.PanelSpace.group) {
+                    if let statusState, let prompt = statusState.visiblePrompt {
+                        MenuReminderHeader(state: statusState, prompt: prompt, action: onReminderAction)
+                        Divider()
+                    }
                     if controller.isRecovering { recoveryNotice }
                     else if controller.currentSession != nil {
-                        CurrentSessionPanel(controller: controller, onEnd: completion.show)
+                        CurrentSessionPanel(controller: controller, onEnd: completion.show, onReminderAction: onReminderAction)
                     } else if completion.isEditing {
                         CompletionNoteEditor(controller: controller, completion: completion)
                     } else {
@@ -57,16 +65,22 @@ struct MenuPanel: View {
         .background(WindowAttachment { panelWindow.window = $0 })
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: completion.isEditing)
         .onAppear {
-            if controller.currentSession == nil && !controller.isRecovering && !completion.isEditing {
-                titleFocused = true
-            }
+            prefillReminderTitle()
+            focusStartTitle()
         }
         .onChange(of: controller.currentSession?.id) { _, id in
-            if id == nil && !completion.isEditing { titleFocused = true }
+            if id == nil { focusStartTitle() }
+            else { statusState?.resetStartTitleEditing() }
         }
         .onChange(of: completion.isEditing) { _, editing in
-            if !editing && controller.currentSession == nil { titleFocused = true }
+            if !editing { focusStartTitle() }
         }
+        .onChange(of: controller.workspace.replacementID) { _, _ in
+            statusState?.resetWorkspaceDrafts()
+            completion.clear()
+        }
+        .onChange(of: statusState?.prompt) { _, _ in prefillReminderTitle() }
+        .onChange(of: statusState?.focusRequest) { _, _ in focusStartTitle() }
         .onDisappear { completion.expire() }
         .task(id: completion.sessionID) {
             guard completion.sessionID != nil else { return }
@@ -77,7 +91,10 @@ struct MenuPanel: View {
 
     private var startForm: some View {
         VStack(alignment: .leading, spacing: FocusDesign.PanelSpace.row) {
-            TextField("事项名称", text: $controller.draftTitle)
+            TextField("事项名称", text: Binding(get: { controller.draftTitle }, set: {
+                controller.draftTitle = $0
+                statusState?.markStartTitleEdited()
+            }))
                 .textFieldStyle(.roundedBorder)
                 .focused($titleFocused)
                 .controlSize(.large)
@@ -94,7 +111,8 @@ struct MenuPanel: View {
             .buttonStyle(.glassProminent)
             .controlSize(.large).buttonBorderShape(.capsule)
             .disabled(controller.draftTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            .keyboardShortcut(.defaultAction).accessibilityIdentifier("session.start")
+            .keyboardShortcut(statusState?.isEditingNextFirstTask == true && statusState?.mode == .reminder ? nil : .defaultAction)
+            .accessibilityIdentifier("session.start")
         }
     }
 
@@ -162,14 +180,28 @@ struct MenuPanel: View {
 
     private func start() {
         guard !controller.draftTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        if controller.perform({ try controller.start(title: controller.draftTitle, categoryID: controller.draftCategoryID) }) {
+        if MenuSessionActions.start(controller, onSuccess: onReminderAction) {
+            statusState?.resetStartTitleEditing()
             completion.clear()
         }
     }
+
+    private func prefillReminderTitle() {
+        guard let statusState, controller.currentSession == nil else { return }
+        controller.draftTitle = statusState.prefillingStartTitle(controller.draftTitle)
+    }
+
+    private func focusStartTitle() {
+        guard statusState?.mode != .reminder, controller.currentSession == nil,
+              !controller.isRecovering, !completion.isEditing else { return }
+        titleFocused = true
+    }
+
     private func openWorkbench() {
-        panelWindow.window?.orderOut(nil)
-        dismiss()
-        openWindow(id: "workbench")
+        if let closePanelAction { closePanelAction() }
+        else { panelWindow.window?.orderOut(nil); dismiss() }
+        if let openWorkbenchAction { openWorkbenchAction() }
+        else { openWindow(id: "workbench") }
         NSApp.activate(ignoringOtherApps: true)
     }
 }

@@ -16,13 +16,27 @@ PersistenceTests.swift: SQLite 回滚、差量写入、回拨证据、精确重�
 FocusPlanTests.swift: 验证计划交错提交、日期边界和分类摘要范围。
 ReviewInsightsTests.swift: 验证事项聚合、日时间轴、小时交集、回拨一致与夏令时边界；显式设日界 0。
 ReviewPerformanceTests.swift: 验证格式器隔离、原生侧栏按钮位置与过渡可见；显式启用交互基准。
-WorkbenchRenderingTests.swift: 检查周期切换、工具栏和时间轴滚动条边距；覆盖表单与长详情。
+WorkbenchRenderingTests.swift: 检查工作台与旧版设置卡片；覆盖提醒展开区的浅深色和窄窗。
 InterfacePreviewTests.swift: 验证正式身份拒绝入口、内存示例隔离与编辑保护反馈。
-WorkbenchNavigationTests.swift: 验证计划直达入口、已有草稿保护和取消不写快照。
-PlanPersistenceTests.swift: 验证 V1、V2 到 V3 的原子迁移与失败回滚、计划回滚与完整快照往返。
+WorkbenchNavigationTests.swift: 验证计划直达、设置原地编辑、已有草稿保护和取消不写快照。
+PlanPersistenceTests.swift: 验证 V1–V3 到 V4 的原子迁移、DDL 与完整快照校验回滚、计划和账本往返。
 BackupTests.swift: 分级轮换、轮换时机、等价不重写、检查点不触发、写盘故障和手动导出；显式启用一年规模基准。
 BackupRetentionTests.swift: 验证按日、周、月保留的并集、跨年 ISO 周与空缺月份。
 LoginItemTests.swift: 注入假登录项，验证状态映射、失败回读、需要批准与错误转换。
+PresenceMonitorTests.swift: 用假系统信号验证空闲、锁屏、唤醒、时钟异常与监听释放。
+ReminderNotificationsTests.swift: 用假通知中心验证延迟授权、并发撤回、过期动作与代理完成回调。
+StatusItemTests.swift: 验证模式切换、草稿重置、菜单栏样式与低频截止时刻。
+StatusItemNativeTests.swift: 验证提醒外壳不创建或改写系统状态项；隔离验证主动提醒的玻璃、尺寸与焦点。
+ReminderDataTests.swift: 验证提醒字段默认值、完整往返、非法输入与提交回滚。
+ReminderSettingsTests.swift: 验证设置回读、目标草稿、到达摘要与导入预览。
+ReminderCoordinatorTests.swift: 验证无点击逐秒刷新、离场延期、动作去重和工作区替换后的账本恢复。
+ReminderEngineTests.swift: 用可控时间验证开工、暂停、收工的三级提醒与在场计时。
+ReminderEngineBoundaryTests.swift: 验证收工、日界、设置改变与异常时间下的提醒边界。
+ReminderEngineDeliveryTests.swift: 验证每日投递额度、通知拒绝、撤回和操作确认。
+ReminderEnginePresentationTests.swift: 验证配速文案、提示原因和状态切换；关闭配速后清除保底文案。
+ReminderEngineLedgerTests.swift: 验证轮次与额度重启恢复、首启资格和在场历史重置。
+ReminderLedgerTests.swift: 验证账本校验、JSON 与 SQLite 精度、回滚和检查点备份频率。
+ReminderPaceTests.swift: 验证历史样本筛选、目标分类、自动分界与不足七日的默认值。
 
 使用 Swift Testing。所有存储与控制器操作受 MainActor 约束。
 磁盘测试只创建独立临时目录，结束后删除该目录。

@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖 SQLite 存储、备份服务与启动参数。
- * [OUTPUT]: 装配共享快照、计时、计划、导航与备份；显式开发参数定位预览。
- * [POS]: 依赖根；启动失败保留原库并显示可重试错误。
+ * [INPUT]: 依赖 SQLite、后台备份、菜单栏外壳与系统提醒服务。
+ * [OUTPUT]: 装配共享快照、计划、备注、显示时钟与唯一提醒协调器。
+ * [POS]: 应用依赖根；系统菜单栏观察外壳与呈现值，隔离验收关闭主动系统提醒。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -15,7 +15,20 @@ final class AppServices {
     var backup: BackupService?
     var plan: FocusPlanController?
     let navigation = WorkbenchNavigation()
+    let completion = SessionCompletion()
     var startupError: String?
+    var statusItem: StatusItemController?
+    @ObservationIgnored var reminders: ReminderCoordinator?
+    @ObservationIgnored var openWorkbenchAction: (() -> Void)?
+    @ObservationIgnored private var notificationService: ReminderNotifications?
+
+    func openWorkbenchWindow() {
+        guard let openWorkbenchAction else {
+            controller?.errorMessage = "工作台尚未就绪，请重试。"
+            return
+        }
+        openWorkbenchAction()
+    }
 
     private init() { openStore() }
 
@@ -42,11 +55,49 @@ final class AppServices {
             if AppIdentity.current.supportsInterfacePreview && arguments.contains("--show-interface-preview") { navigation.showPreview() }
             startupError = nil
             if !controller.snapshot.sessions.isEmpty || !controller.snapshot.countdowns.isEmpty || controller.snapshot.dailyGoal != nil {
-                _ = try? backup.backup(controller.snapshot, now: controller.now)
+                backup.schedule(controller.snapshot, at: controller.now)
             }
+            if statusItem != nil { startReminders() }
         } catch {
             Logger(subsystem: "local.focusdesk.app", category: "Startup").error("本地存储启动失败，保留原文件。")
             startupError = "无法打开本地数据。原始文件已保留。\n\(error.localizedDescription)"
+        }
+    }
+
+    func startReminders() {
+        stopReminders()
+        guard let controller, let statusItem else {
+            statusItem?.render(MenuBarPresentation(text: "数据未打开", severity: .normal,
+                style: .coloredText, accessibilityText: "本地数据暂不可用"))
+            return
+        }
+        let arguments = ProcessInfo.processInfo.arguments
+        let interactive = !arguments.contains("--ui-testing")
+            && !arguments.contains("--test-data-directory")
+            && ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil
+        let presence = PresenceMonitor(clock: controller.clock, signals: SystemPresenceSignals())
+        let notifications = ReminderNotifications(center: SystemReminderNotificationCenter())
+        let reminders = ReminderCoordinator(controller: controller, presence: presence,
+            notifications: notifications, presenter: statusItem, ticker: .shared, interactive: interactive)
+        notifications.onDeliveryFailure = { [weak reminders] id in reminders?.notificationDeliveryFailed(id) }
+        notificationService = notifications
+        self.reminders = reminders
+        reminders.start()
+        MenuBarTicker.shared.start(controller: controller)
+        refreshNotificationAuthorization()
+    }
+
+    func stopReminders() {
+        reminders?.stop()
+        reminders = nil
+        notificationService = nil
+    }
+
+    func refreshNotificationAuthorization() {
+        guard let notificationService else { return }
+        Task { [weak self, weak notificationService] in
+            await notificationService?.refreshAuthorization()
+            self?.reminders?.refresh()
         }
     }
 }

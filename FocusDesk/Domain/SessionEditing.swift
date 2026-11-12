@@ -1,7 +1,9 @@
 /**
  * [INPUT]: 依赖控制器保存边界、用户草稿、快照校验与 DayBoundary 的日界范围。
- * [OUTPUT]: 提供补记、时间修正、备注基线校验、分类、日界和替换恢复。
- * [POS]: 备注按字段比较后串行提交；旧调用省略基线仍可保存。日界只改派生统计，不改写记录。
+ * [OUTPUT]: 提供记录修正、分类、日界、提醒偏好、首件事项、到达、提醒账本与替换恢复。
+ * [POS]: 每次从当前快照经 WorkspaceState 提交；保存失败不发布。日界变化按原时刻归日并取每日最早到达。
+ *        备注核对字段基线；恢复核对完整保护基线，成功后发布工作区替换标识。
+ *        账本合并到达后一起落盘；新增到达刷新备份，纯账本只保存检查点。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -92,16 +94,78 @@ extension SessionController {
         let reading = try checkedReading()
         var next = snapshot
         next.dayStartHour = hour
+        let boundary = DayBoundary(next)
+        next.arrivals = Dictionary(grouping: next.arrivals, by: { boundary.day(containing: $0.arrivedAt) })
+            .compactMap { day, arrivals in
+                arrivals.map(\.arrivedAt).min().map { ArrivalRecord(day: day, arrivedAt: $0) }
+            }
+            .sorted { $0.day < $1.day }
+        // 首件事项绑定用户安排的公历统计日，日界小时变化不移动安排。
         try commit(next, at: reading)
     }
 
-    func replace(with incoming: WorkspaceSnapshot) throws {
+    func replace(with incoming: WorkspaceSnapshot, expectedOriginal: WorkspaceSnapshot? = nil) throws {
+        if let expectedOriginal, snapshot != expectedOriginal {
+            throw FocusDeskError.invalid("保护后数据有变化，请更新保护快照后再次确认。")
+        }
         guard currentSession?.status != .running else { throw FocusDeskError.invalid("请先暂停计时并建立保护快照。") }
         let reading = clock.read()
         try SnapshotValidator.validate(incoming, now: reading.wall)
         let frozen = try SnapshotCodec.frozen(incoming, at: incoming.exportedAt)
-        try commit(frozen, at: reading)
+        try commit(frozen, at: reading, kind: .replacement)
         draftTitle = ""
         draftCategoryID = nil
+    }
+
+    func savePreferences(_ preferences: ReminderPreferences) throws {
+        var next = snapshot
+        next.reminderPreferences = preferences
+        try commit(next, at: try checkedReading())
+    }
+
+    func saveReminderLedger(_ ledger: [ReminderDayLedger], arrivals: [ArrivalRecord] = []) throws {
+        guard ledger != snapshot.reminderLedger || !arrivals.isEmpty else { return }
+        let reading = try checkedReading()
+        var next = snapshot
+        next.reminderLedger = ledger
+        let boundary = DayBoundary(next)
+        for arrival in arrivals {
+            guard arrival.arrivedAt.timeIntervalSinceReferenceDate.isFinite else {
+                throw FocusDeskError.invalid("到达时间值无效。")
+            }
+            let mapped = ArrivalRecord(day: boundary.day(containing: arrival.arrivedAt), arrivedAt: arrival.arrivedAt)
+            try SnapshotValidator.validateArrival(mapped, boundary: boundary, now: reading.wall)
+            if let index = next.arrivals.firstIndex(where: { $0.day == mapped.day }) {
+                next.arrivals[index].arrivedAt = min(next.arrivals[index].arrivedAt, mapped.arrivedAt)
+            } else { next.arrivals.append(mapped) }
+        }
+        next.arrivals.sort { $0.day < $1.day }
+        let hasArrivalChanges = next.arrivals != snapshot.arrivals
+        guard ledger != snapshot.reminderLedger || hasArrivalChanges else { return }
+        try commit(next, at: reading, kind: hasArrivalChanges ? .change : .checkpoint)
+    }
+
+    func saveNextFirstTask(_ title: String, for day: CalendarDay) throws {
+        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        var next = snapshot
+        next.nextFirstTask = title.isEmpty ? nil : NextFirstTask(day: day, title: title)
+        try commit(next, at: try checkedReading())
+    }
+
+    func clearNextFirstTask() throws {
+        guard snapshot.nextFirstTask != nil else { return }
+        var next = snapshot
+        next.nextFirstTask = nil
+        try commit(next, at: try checkedReading())
+    }
+
+    func recordArrival(_ arrival: ArrivalRecord) throws {
+        guard !snapshot.arrivals.contains(where: { $0.day == arrival.day }) else { return }
+        let reading = try checkedReading()
+        try SnapshotValidator.validateArrival(arrival, boundary: DayBoundary(snapshot), now: reading.wall)
+        var next = snapshot
+        next.arrivals.append(arrival)
+        next.arrivals.sort { $0.day < $1.day }
+        try commit(next, at: reading)
     }
 }

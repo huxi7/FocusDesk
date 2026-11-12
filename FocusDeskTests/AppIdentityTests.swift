@@ -21,7 +21,7 @@ struct AppIdentityTests {
     }
 
     @Test("日常版沿用原库，开发版的保存与同日备份不覆盖原记录")
-    func developmentWritesPreserveProductionData() throws {
+    func developmentWritesPreserveProductionData() async throws {
         let support = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: support) }
         let now = testDate("2026-10-01T12:00:00Z")
@@ -31,7 +31,7 @@ struct AppIdentityTests {
         let legacyStore = try SQLiteSessionStore(url: legacyURL)
         try legacyStore.save(original)
         let productionBackup = try BackupService(directory: legacyDirectory.appendingPathComponent("Backups"))
-        let originalBackupURL = try productionBackup.backup(original, now: now)
+        let originalBackupURL = try await productionBackup.backup(original, now: now)
         let originalBackup = try Data(contentsOf: originalBackupURL)
 
         let production = AppIdentity(bundleIdentifier: "local.focusdesk.app")
@@ -49,12 +49,12 @@ struct AppIdentityTests {
         changed.sessions[0].title = "仅用于开发的记录"
         try developmentStore.save(changed)
         let developmentBackup = try BackupService(directory: developmentDirectory.appendingPathComponent("Backups"))
-        let developmentBackupURL = try developmentBackup.backup(changed, now: now)
+        let developmentBackupURL = try await developmentBackup.backup(changed, now: now)
 
         #expect(try SQLiteSessionStore(url: developmentURL).load() == changed)
         #expect(try productionStore.load() == original)
         #expect(developmentBackupURL != originalBackupURL)
         #expect(try Data(contentsOf: originalBackupURL) == originalBackup)
-        #expect(try developmentBackup.read(from: developmentBackupURL, now: now).sessions[0].title == changed.sessions[0].title)
+        #expect(try await developmentBackup.read(from: developmentBackupURL, now: now).sessions[0].title == changed.sessions[0].title)
     }
 }

@@ -2,6 +2,7 @@
  * [INPUT]: 依赖 DayBoundary、TimeMath、ReviewSummary、ReviewInsights、月历换算、节奏刻度与真实 SQLite 临时库。
  * [OUTPUT]: 验证 H = 0 与午夜行为逐项一致；H = 4 的跨日界片段、夏令时、跳时与重复时、月历选择、
  *           本周起点、倒计时的今天、浮窗“今日”、设置保存、刻度标签，以及 JSON 与 SQLite 往返。
+ *           收工精确到分钟，缺失钟点取跳变瞬间，重复钟点取第一次。
  * [POS]: 统计日界的专项验收；午夜语义的既有用例在各自文件中显式设 H = 0。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -71,6 +72,51 @@ struct DayBoundaryTests {
         let lordHowe = DayBoundary(timeZone: try #require(TimeZone(identifier: "Australia/Lord_Howe")), startHour: 2)
         #expect(lordHowe.start(of: day("2026-10-04")) == testDate("2026-10-03T15:30:00Z"))
         #expect(lordHowe.interval(of: day("2026-10-04")).duration == 23.5 * 3600)
+    }
+
+    @Test("收工的缺失分钟取跳变瞬间，覆盖整小时、半小时和午夜缺口", arguments: [
+        ("America/Los_Angeles", "2026-03-08", 150, "2026-03-08T10:00:00Z"),
+        ("Australia/Lord_Howe", "2026-10-04", 135, "2026-10-03T15:30:00Z"),
+        ("America/Havana", "2026-03-08", 30, "2026-03-08T05:00:00Z")
+    ])
+    func missingEndOfDayMinute(_ sample: (String, String, Int, String)) throws {
+        let boundary = DayBoundary(timeZone: try #require(TimeZone(identifier: sample.0)), startHour: 0)
+        let calendarDay = day(sample.1)
+        let expected = testDate(sample.3)
+        #expect(boundary.instant(hour: sample.2 / 60, minute: sample.2 % 60, on: calendarDay) == expected)
+        #expect(boundary.endOfDay(calendarDay, minutes: sample.2) == expected)
+    }
+
+    @Test("收工的重复分钟取第一次，覆盖整小时、半小时和午夜回拨", arguments: [
+        ("America/Los_Angeles", "2026-11-01", 90, "2026-11-01T08:30:00Z"),
+        ("Australia/Lord_Howe", "2026-04-05", 105, "2026-04-04T14:45:00Z"),
+        ("America/Havana", "2026-11-01", 30, "2026-11-01T04:30:00Z")
+    ])
+    func repeatedEndOfDayMinute(_ sample: (String, String, Int, String)) throws {
+        let boundary = DayBoundary(timeZone: try #require(TimeZone(identifier: sample.0)), startHour: 0)
+        #expect(boundary.endOfDay(day(sample.1), minutes: sample.2) == testDate(sample.3))
+    }
+
+    @Test("缺口之后的有效分钟保留钟点，整点默认调用保持兼容", arguments: [
+        ("America/Los_Angeles", "2026-03-08", 195, "2026-03-08T10:15:00Z"),
+        ("Australia/Lord_Howe", "2026-10-04", 155, "2026-10-03T15:35:00Z"),
+        ("America/Havana", "2026-03-08", 75, "2026-03-08T05:15:00Z"),
+        ("Asia/Shanghai", "2026-11-09", 30, "2026-11-08T16:30:00Z")
+    ])
+    func validEndOfDayMinute(_ sample: (String, String, Int, String)) throws {
+        let boundary = DayBoundary(timeZone: try #require(TimeZone(identifier: sample.0)), startHour: 0)
+        let calendarDay = day(sample.1)
+        #expect(boundary.endOfDay(calendarDay, minutes: sample.2) == testDate(sample.3))
+        #expect(boundary.instant(hour: 4, on: calendarDay) == boundary.instant(hour: 4, minute: 0, on: calendarDay))
+    }
+
+    @Test("早于日界的收工按次日钟点反解，跨跳时仍留在指定统计日")
+    func overnightEndOfDayResolvesTheFollowingCalendarDay() throws {
+        let boundary = DayBoundary(timeZone: try #require(TimeZone(identifier: "America/Los_Angeles")), startHour: 4)
+        let previousDay = day("2026-03-07")
+        let end = boundary.endOfDay(previousDay, minutes: 150)
+        #expect(end == testDate("2026-03-08T10:00:00Z"))
+        #expect(boundary.day(containing: end) == previousDay)
     }
 
     @Test("月历按所点公历日期换算，避开午夜落入前一统计日")

@@ -1,0 +1,231 @@
+FocusDesk 0.4.0 (32) / 2026-11-10 / isolated verification
+
+
+Native status panel
+Building for debugging...
+[1 / 12]
+[3 / 14] FocusDesk-product
+[4 / 80]
+[11 / 80]
+[12 / 80]
+[13 / 80]
+[18 / 80]
+[19 / 80]
+[20 / 80]
+[23 / 80]
+[25 / 80]
+[34 / 80]
+[35 / 80]
+[39 / 80]
+[44 / 80]
+[45 / 80]
+[46 / 80]
+[47 / 80]
+[58 / 80] FocusDesk-product
+[61 / 80] FocusDesk-product
+[63 / 82] FocusDesk
+[66 / 82] FocusDesk
+[68 / 84] FocusDesk
+[69 / 84] FocusDesk
+[70 / 84] FocusDesk
+[71 / 84] FocusDesk
+[73 / 84]
+[73 / 84] FocusDesk
+/Users/link/Desktop/timer/Package.swift: FocusDesk-product: ld: warning: search path '/Library/Developer/CommandLineTools/Developer/usr/lib' not found
+/Users/link/Desktop/timer/Package.swift: FocusDesk-product: ld: warning: search path '/Library/Developer/CommandLineTools/Developer/Library/Frameworks' not found
+[75 / 86] FocusDesk-product
+[77 / 86] FocusDesk
+/Users/link/Desktop/timer/Package.swift: FocusDesk: ld: warning: search path '/Library/Developer/CommandLineTools/Developer/Library/Frameworks' not found
+[79 / 86] FocusDesk
+[81 / 86] FocusDeskTests-product
+[82 / 102]
+[86 / 102]
+[97 / 102] FocusDeskTests-product
+[100 / 103] FocusDeskTests-product
+/Users/link/Desktop/timer/FocusDeskTests/StatusItemNativeTests.swift:54:46: warning: '#require(_:_:)' is redundant because 'NSAppearance(named: name)' never equals 'nil' (from macro 'require')
+ 52 |         }
+ 53 |         for name in [NSAppearance.Name.aqua, .darkAqua, .accessibilityHighContrastDarkAqua] {
+ 54 |             button.appearance = try #require(NSAppearance(named: name))
+    |                                              `- warning: '#require(_:_:)' is redundant because 'NSAppearance(named: name)' never equals 'nil' (from macro 'require')
+ 55 |         }
+ 56 |         #expect(titleWrites == 1)
+/Users/link/Desktop/timer/FocusDeskTests/WorkbenchRenderingTests.swift:242:13: warning: initialization of immutable value 'zone' was never used; consider replacing with assignment to '_' or removing it [#NoUsage]
+240 |         let controller = try SessionController(store: MemorySessionStore(snapshot: snapshot), clock: TestClock(now: now))
+241 |         let plan = FocusPlanController(workspace: controller.workspace, now: { controller.now })
+242 |         let zone = TimeZone(identifier: "Asia/Shanghai")!
+    |             `- warning: initialization of immutable value 'zone' was never used; consider replacing with assignment to '_' or removing it [#NoUsage]
+243 |         let boundary = DayBoundary(snapshot)
+244 |         func capture<Content: View>(_ content: Content, name: String, width: CGFloat, scheme: ColorScheme) async throws {
+
+[#NoUsage]: <https://docs.swift.org/compiler/documentation/diagnostics/no-usage>
+[102 / 106] FocusDeskTests-product/Users/link/Desktop/timer/Package.swift: FocusDeskTests-product: ld: warning: search path '/Library/Developer/CommandLineTools/Developer/usr/lib' not found
+/Users/link/Desktop/timer/Package.swift: FocusDeskTests-product: ld: warning: search path '/Library/Developer/CommandLineTools/Developer/Library/Frameworks' not found
+
+Build complete! (40.89秒)
+◇ Test run started.
+↳ Testing Library Version: 2403
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite "状态项原生窗口" started.
+◇ Test "快照外观通知与重复呈现不重复写入标题" started.
+✔ Test "快照外观通知与重复呈现不重复写入标题" passed after 0.130 seconds.
+◇ Test "同一宿主支持普通输入与非激活提醒" started.
+✔ Test "同一宿主支持普通输入与非激活提醒" passed after 1.479 seconds.
+✔ Suite "状态项原生窗口" passed after 1.610 seconds.
+✔ Test run with 2 tests in 1 suite passed after 1.610 seconds.
+
+
+V4 rendering
+Building for debugging...
+[1 / 1]
+Build complete! (0.31秒)
+◇ Test run started.
+↳ Testing Library Version: 2403
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite "原生布局快照" started.
+◇ Test "V4 提醒设置、停用目标与到达摘要" started.
+Editor layout goal-disabled-v4.png: (420.0, 511.0)
+Editor scroll views: 1, multiline editors: 0
+✔ Test "V4 提醒设置、停用目标与到达摘要" passed after 1.519 seconds.
+✔ Suite "原生布局快照" passed after 1.519 seconds.
+✔ Test run with 1 test in 1 suite passed after 1.519 seconds.
+
+
+Backup benchmark
+Building for debugging...
+[1 / 12]
+[3 / 14] FocusDesk-product
+[4 / 80]
+[11 / 80]
+[12 / 80]
+[13 / 80]
+[18 / 80]
+[19 / 80]
+[20 / 80]
+[23 / 80]
+[25 / 80]
+[34 / 80]
+[35 / 80]
+[39 / 80]
+[44 / 80]
+[45 / 80]
+[46 / 80]
+[47 / 80]
+[58 / 80] FocusDesk-product
+[61 / 80] FocusDesk-product
+[63 / 82] FocusDesk
+[66 / 82] FocusDesk
+[68 / 84] FocusDesk
+[69 / 84] FocusDesk
+[70 / 84] FocusDesk
+[71 / 84] FocusDesk
+[73 / 84]
+[75 / 86] FocusDesk
+/Users/link/Desktop/timer/Package.swift: FocusDesk-product: ld: warning: search path '/Library/Developer/CommandLineTools/Developer/usr/lib' not found
+/Users/link/Desktop/timer/Package.swift: FocusDesk-product: ld: warning: search path '/Library/Developer/CommandLineTools/Developer/Library/Frameworks' not found
+[77 / 86] FocusDesk-product
+[77 / 86] FocusDesk
+[79 / 86] FocusDesk
+/Users/link/Desktop/timer/Package.swift: FocusDesk: ld: warning: search path '/Library/Developer/CommandLineTools/Developer/Library/Frameworks' not found
+[81 / 86] FocusDeskTests-product
+[82 / 102]
+[86 / 102]
+[97 / 102] FocusDeskTests-product
+[98 / 102] FocusDeskTests-product
+[100 / 103] FocusDeskTests-product
+/Users/link/Desktop/timer/FocusDeskTests/WorkbenchRenderingTests.swift:242:13: warning: initialization of immutable value 'zone' was never used; consider replacing with assignment to '_' or removing it [#NoUsage]
+240 |         let controller = try SessionController(store: MemorySessionStore(snapshot: snapshot), clock: TestClock(now: now))
+241 |         let plan = FocusPlanController(workspace: controller.workspace, now: { controller.now })
+242 |         let zone = TimeZone(identifier: "Asia/Shanghai")!
+    |             `- warning: initialization of immutable value 'zone' was never used; consider replacing with assignment to '_' or removing it [#NoUsage]
+243 |         let boundary = DayBoundary(snapshot)
+244 |         func capture<Content: View>(_ content: Content, name: String, width: CGFloat, scheme: ColorScheme) async throws {
+
+[#NoUsage]: <https://docs.swift.org/compiler/documentation/diagnostics/no-usage>
+[102 / 106] FocusDeskTests-product
+/Users/link/Desktop/timer/Package.swift: FocusDeskTests-product: ld: warning: search path '/Library/Developer/CommandLineTools/Developer/usr/lib' not found
+/Users/link/Desktop/timer/Package.swift: FocusDeskTests-product: ld: warning: search path '/Library/Developer/CommandLineTools/Developer/Library/Frameworks' not found
+Build complete! (45.28秒)
+◇ Test run started.
+↳ Testing Library Version: 2403
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite "本机备份" started.
+◇ Test "按日、周、月分级保留，保护快照和其他文件继续保留" started.
+✔ Test "按日、周、月分级保留，保护快照和其他文件继续保留" passed after 0.068 seconds.
+◇ Test "损坏备份保留为证据且不占保留名额" started.
+✔ Test "损坏备份保留为证据且不占保留名额" passed after 0.013 seconds.
+◇ Test "轮换只在新建当日文件时执行" started.
+✔ Test "轮换只在新建当日文件时执行" passed after 0.018 seconds.
+◇ Test "等价快照不重写当日文件；文件被外部删除后重新写入" started.
+✔ Test "等价快照不重写当日文件；文件被外部删除后重新写入" passed after 0.004 seconds.
+◇ Test "提交只排队备份：交出后立即返回，空闲后已落盘" started.
+✔ Test "提交只排队备份：交出后立即返回，空闲后已落盘" passed after 0.001 seconds.
+◇ Test "排队期间同一统计日只写最新一份；跨日界的前一天保留最终状态" started.
+✔ Test "排队期间同一统计日只写最新一份；跨日界的前一天保留最终状态" passed after 0.003 seconds.
+◇ Test "启动扫描在后台读取最新有效备份" started.
+✔ Test "启动扫描在后台读取最新有效备份" passed after 0.002 seconds.
+◇ Test "运行检查点不刷新备份；状态转换、计划与退出照常备份" started.
+✔ Test "运行检查点不刷新备份；状态转换、计划与退出照常备份" passed after 0.001 seconds.
+◇ Test "同一自然日更新一个快照，恢复数据来自最后一次成功保存" started.
+✔ Test "同一自然日更新一个快照，恢复数据来自最后一次成功保存" passed after 0.003 seconds.
+◇ Test "新日期写盘失败不先删除旧日期备份" started.
+✔ Test "新日期写盘失败不先删除旧日期备份" passed after 0.010 seconds.
+◇ Test "坏快照不能覆盖上一次成功备份" started.
+✔ Test "坏快照不能覆盖上一次成功备份" passed after 0.002 seconds.
+◇ Test "保护快照与手动导出保留运行时刻的一致副本" started.
+✔ Test "保护快照与手动导出保留运行时刻的一致副本" passed after 0.004 seconds.
+◇ Test "备份日期遵循持久化统计时区与日界" started.
+✔ Test "备份日期遵循持久化统计时区与日界" passed after 0.002 seconds.
+◇ Test "一年规模单次备份耗时基准" started.
+PERF backup-file-1y bytes=3564268
+PERF backup-main-handoff-1y median=0.018958ms p95=0.0225ms max=0.042625ms
+PERF backup-background-write-1y median=238.044458ms p95=242.96625ms max=310.321125ms
+PERF backup-equivalent-1y median=19.480541ms p95=19.941208ms max=20.588292ms
+PERF backup-new-date-first-prune-1y median=2176.432ms p95=2176.432ms max=2176.432ms
+PERF backup-new-date-later-prune-1y median=240.216625ms p95=241.189375ms max=241.906833ms
+✔ Test "一年规模单次备份耗时基准" passed after 6.562 seconds.
+✔ Suite "本机备份" passed after 6.701 seconds.
+✔ Test run with 14 tests in 1 suite passed after 6.701 seconds.
+
+
+Seed verification
+示例数据校验通过：两个时区、五个时刻、JSON 往返。
+
+
+Development build
+分层图标源与编译资源摘要一致
+Building for production...
+[1 / 3] FocusDesk-product
+[2 / 3] FocusDesk-product
+[3 / 4] FocusDesk-product
+/Users/link/Desktop/timer/Package.swift: FocusDesk-product: ld: warning: search path '/Library/Developer/CommandLineTools/Developer/usr/lib' not found
+/Users/link/Desktop/timer/Package.swift: FocusDesk-product: ld: warning: search path '/Library/Developer/CommandLineTools/Developer/Library/Frameworks' not found
+[5 / 5] FocusDesk-product
+[7 / 8] FocusDesk-product
+Build complete! (25.01秒)
+/Users/link/Desktop/timer/build/FocusDesk Dev.app: replacing existing signature
+/Users/link/Desktop/timer/build/FocusDesk Dev.app
+
+
+Migration copies
+{
+  "production": {
+    "from": 2,
+    "to": 4,
+    "originalSchema": 2,
+    "rowsIdentical": true,
+    "integrity": "ok"
+  },
+  "development": {
+    "from": 3,
+    "to": 4,
+    "originalSchema": 3,
+    "rowsIdentical": true,
+    "integrity": "ok"
+  }
+}
+
+
+Live development bundle: local.focusdesk.app.dev / 0.4.0 / 32; codesign strict passed; SDK 27.2 / minOS 26.0.
+Before redraw fix: process CPU 98.9%; after fix: 0.0% idle sample.
+Isolated UI: dot setting persisted; canceled goal-disable retained isEnabled=true; Command-comma opened settings; Command-Q exited.
+Original production: schema V2 / installed 0.2.10 (30). Original development: schema V3.

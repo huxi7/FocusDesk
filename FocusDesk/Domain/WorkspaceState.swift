@@ -1,22 +1,25 @@
 /**
  * [INPUT]: 依赖 SessionStore、SnapshotValidator 和备份协议。
- * [OUTPUT]: 提供唯一可观察快照、事务提交、提交用途和操作错误。
- * [POS]: 计时与计划共享保存边界；提交成功才发布状态，检查点提交不刷新备份。
+ * [OUTPUT]: 提供唯一可观察快照、替换标识、事务提交和操作错误；同步与异步动作共用错误呈现。
+ * [POS]: 计时与计划共享保存边界；提交成功才发布状态，再把快照交给后台备份。检查点提交不刷新备份。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
 import Observation
 import OSLog
 
-/// 提交用途由调用方声明。检查点只为意外退出保存确认时刻，不刷新备份。
+/// 提交用途由调用方声明。检查点保存计时与提醒的恢复事实，不刷新备份。
 enum CommitKind: Sendable {
     case change
     case checkpoint
+    case replacement
 }
 
 @Observable @MainActor
 final class WorkspaceState {
     private(set) var snapshot: WorkspaceSnapshot
+    /// 仅成功替换工作区后改变，通知派生服务丢弃旧工作区的运行状态。
+    private(set) var replacementID = UUID()
     var errorMessage: String?
     var backupService: (any SnapshotBackup)?
     @ObservationIgnored private let store: any SessionStore
@@ -36,9 +39,9 @@ final class WorkspaceState {
         catch let error as FocusDeskError { throw error }
         catch { throw FocusDeskError.persistence(error.localizedDescription) }
         snapshot = next
-        guard kind == .change, let backupService else { return }
-        do { _ = try backupService.backup(next, now: date, force: false) }
-        catch { logger.error("本机备份失败，业务保存已完成。") }
+        if kind == .replacement { replacementID = UUID() }
+        guard kind != .checkpoint else { return }
+        backupService?.schedule(next, at: date)
     }
 
     func update(at date: Date, _ change: (inout WorkspaceSnapshot) throws -> Void) throws {
@@ -54,9 +57,26 @@ final class WorkspaceState {
             errorMessage = nil
             return true
         } catch {
-            logger.error("用户操作未完成：\(String(describing: type(of: error)), privacy: .public)")
-            errorMessage = error.localizedDescription
+            report(error)
             return false
         }
+    }
+
+    /// 含后台文件操作的用户动作：错误呈现与同步版本一致。
+    @discardableResult
+    func performAsync(_ action: () async throws -> Void) async -> Bool {
+        do {
+            try await action()
+            errorMessage = nil
+            return true
+        } catch {
+            report(error)
+            return false
+        }
+    }
+
+    private func report(_ error: Error) {
+        logger.error("用户操作未完成：\(String(describing: type(of: error)), privacy: .public)")
+        errorMessage = error.localizedDescription
     }
 }

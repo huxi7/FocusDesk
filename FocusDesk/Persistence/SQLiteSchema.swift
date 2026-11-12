@@ -1,17 +1,17 @@
 /**
- * [INPUT]: 依赖 SQLiteConnection 的事务与 PRAGMA 查询。
- * [OUTPUT]: 提供 V3 六表结构，以及 V2、V1 到 V3 的单事务原子迁移。
- * [POS]: SQLite 的唯一结构定义；未知数据库不初始化、不清空。迁移只加列加表，不改写记录。
+ * [INPUT]: 依赖 SQLiteConnection 的事务、PRAGMA 查询与存储提供的完整快照校验。
+ * [OUTPUT]: 提供 V4 六表结构；V1–V3 原子升级，旧 V4 原子补账本列。
+ * [POS]: SQLite 唯一结构定义；完整快照校验先于迁移提交，失败回滚 DDL、目标 JSON 与版本。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
 
 enum SQLiteSchema {
-    static let version: Int64 = 3
+    static let version: Int64 = 4
     static let applicationID: Int64 = 0x4644534B
     private static let tableNames: Set<String> = ["categories", "sessions", "segments", "workspace", "recovery", "countdowns"]
 
-    static func prepare(_ connection: SQLiteConnection, inMemory: Bool) throws {
+    static func prepare(_ connection: SQLiteConnection, inMemory: Bool, validateMigration: () throws -> Void) throws {
         let identity = try connection.integer("PRAGMA application_id")
         let existingVersion = try connection.integer("PRAGMA user_version")
         let objects = try connection.query("SELECT name FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%'")
@@ -47,12 +47,21 @@ enum SQLiteSchema {
                 try connection.execute("PRAGMA user_version = \(version)")
             }
         }
-        if !isEmpty && existingVersion < version {
+        let columns = try connection.query("SELECT name FROM pragma_table_info('workspace')")
+        let hasLedger = try columns.contains { try $0.text(0) == "reminder_ledger" }
+        if !isEmpty && (existingVersion < version || !hasLedger) {
             // DDL、数据版本与 user_version 同处一个事务，失败时全部回滚。
             try connection.transaction(immediate: true) {
                 for statement in upgradeStatements(from: existingVersion) { try connection.execute(statement) }
-                try connection.execute("UPDATE workspace SET schema_version = \(version)")
-                try connection.execute("PRAGMA user_version = \(version)")
+                if existingVersion == version && !hasLedger {
+                    try connection.execute("ALTER TABLE workspace ADD COLUMN reminder_ledger TEXT NOT NULL DEFAULT '[]'")
+                }
+                if existingVersion < version {
+                    try SQLitePlanStorage.upgradeGoals(connection)
+                    try connection.execute("UPDATE workspace SET schema_version = \(version)")
+                    try connection.execute("PRAGMA user_version = \(version)")
+                }
+                try validateMigration()
             }
         }
         try verifyIdentity(connection)
@@ -84,8 +93,15 @@ enum SQLiteSchema {
 
     /// 从指定版本升到当前版本所需的语句；新建库从 V1 结构起步，与旧库走同一条路径。
     private static func upgradeStatements(from existing: Int64) -> [String] {
-        (existing < 2 ? v2Statements : []) + (existing < 3 ? v3Statements : [])
+        (existing < 2 ? v2Statements : []) + (existing < 3 ? v3Statements : []) + (existing < 4 ? v4Statements : [])
     }
+
+    private static let v4Statements = [
+        "ALTER TABLE workspace ADD COLUMN reminder_preferences TEXT NOT NULL DEFAULT '{}'",
+        "ALTER TABLE workspace ADD COLUMN next_first_task TEXT",
+        "ALTER TABLE workspace ADD COLUMN arrivals TEXT NOT NULL DEFAULT '[]'",
+        "ALTER TABLE workspace ADD COLUMN reminder_ledger TEXT NOT NULL DEFAULT '[]'"
+    ]
 
     private static let v3Statements = [
         "ALTER TABLE workspace ADD COLUMN day_start_hour INTEGER NOT NULL DEFAULT 4 CHECK(day_start_hour BETWEEN 0 AND 6)"

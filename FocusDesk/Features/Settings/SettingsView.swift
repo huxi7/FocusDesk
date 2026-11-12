@@ -1,8 +1,9 @@
 /**
- * [INPUT]: 依赖共享卡片、EditorSheet、备份、工作台导航与 Platform 的 LoginItemSetting。
+ * [INPUT]: 依赖 ReminderSettings、共享卡片、EditorSheet、备份、工作台导航与 LoginItemSetting。
  *          ViewState 复用系统 State，避开 SDK 27 同名宏。
- * [OUTPUT]: 提供 12 点内边距与系统细线分隔的设置卡片；通用卡片含登录时打开与一天开始于；备份采用 24 小时制。
- * [POS]: 编辑时锁定工作台页面；导入校验后才暂停，保护成功后才确认替换。登录项状态每次从系统回读；日界经控制器提交。
+ * [OUTPUT]: 恢复通用、分类、备份和关于卡片；菜单栏与提醒按需展开。
+ * [POS]: 编辑时锁定工作台页面；导入校验后才暂停，保护成功后才确认替换。备份文件操作在后台执行，期间禁用导出和恢复。
+ *        登录项状态每次从系统回读；日界经控制器提交，失败重建控件回读当前值。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
@@ -17,7 +18,11 @@ struct SettingsView: View {
     @ViewState private var categoryTarget: CategoryEditorTarget?
     @ViewState private var preparedImport: PreparedImport?
     @ViewState private var showArchived = false
+    @ViewState var showsReminderSettings = false
     @ViewState private var transferMessage: String?
+    /// 导出或读取备份在后台进行时为真，防止重复触发。
+    @ViewState private var transferring = false
+    @ViewState private var failedDayStartSaveCount = 0
 
     private var activeCategories: [CategoryRecord] {
         controller.snapshot.categories.filter { !$0.isArchived }
@@ -29,23 +34,31 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: FocusDesign.Space.section) {
-                generalSection
-                categoriesSection
-                backupSection
-                if controller.errorMessage != nil { ControllerErrorNotice(controller: controller) }
-                GroupBox {
-                    VStack(spacing: FocusDesign.Space.control) {
-                        EditorRow(AppIdentity.current.displayName) { Text(appVersion).foregroundStyle(.secondary) }
-                        Divider()
-                        EditorRow("统计时区") { Text(controller.snapshot.timeZoneIdentifier).foregroundStyle(.secondary) }
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: FocusDesign.Space.section) {
+                    generalSection
+                    DisclosureGroup(isExpanded: $showsReminderSettings) {
+                        ReminderSettings(controller: controller, editGoal: { navigation.showGoalEditor(on: .settings) })
+                            .padding(.top, FocusDesign.Space.row)
+                    } label: {
+                        Text("菜单栏与提醒").font(FocusDesign.sectionTitle)
                     }
-                } label: { Text("关于") }
+                    .disclosureGroupStyle(RowDisclosureStyle())
+                    .accessibilityIdentifier("settings.reminderOptions")
+                    categoriesSection
+                    backupSection
+                    aboutSection
+                }
+                .frame(maxWidth: FocusDesign.pageWidth)
+                .padding(FocusDesign.Space.page)
+                .frame(maxWidth: .infinity)
             }
-            .frame(maxWidth: FocusDesign.pageWidth)
-            .padding(FocusDesign.Space.page)
-            .frame(maxWidth: .infinity)
+            if controller.errorMessage != nil {
+                ControllerErrorNotice(controller: controller)
+                    .padding(.horizontal, FocusDesign.Space.page)
+                    .padding(.bottom, FocusDesign.Space.row)
+            }
         }
         .groupBoxStyle(FocusGroupBoxStyle())
         // 用户可能在系统设置中改过登录项：出现和重新激活时回读。
@@ -89,13 +102,14 @@ struct SettingsView: View {
                 Divider()
                 EditorRow("一天开始于") {
                     Picker("一天开始于", selection: Binding(get: { controller.snapshot.dayStartHour }, set: { hour in
-                        _ = controller.perform { try controller.saveDayStartHour(hour) }
+                        if !controller.perform({ try controller.saveDayStartHour(hour) }) { failedDayStartSaveCount += 1 }
                     })) {
                         ForEach(DayBoundary.startHours, id: \.self) { hour in
                             Text(String(format: "%02d:00", hour)).monospacedDigit().tag(hour)
                         }
                     }
                     .pickerStyle(.menu).labelsHidden().fixedSize()
+                    .id(failedDayStartSaveCount)
                     .accessibilityIdentifier("settings.dayStartHour")
                 }
             }
@@ -153,7 +167,8 @@ struct SettingsView: View {
                     Button("从备份恢复…", systemImage: "arrow.counterclockwise", action: prepareImport)
                         .accessibilityIdentifier("settings.import")
                     Spacer(minLength: 0)
-                }.buttonStyle(.bordered)
+                }
+                .buttonStyle(.bordered).disabled(transferring)
                 Text("每日备份按日保留 7 份、按周 4 份、按月 12 份。恢复前自动保存当前数据。")
                     .font(.caption).foregroundStyle(.secondary)
                 if let transferMessage {
@@ -163,6 +178,16 @@ struct SettingsView: View {
                 }
             }
         } label: { Text("本机备份") }
+    }
+
+    private var aboutSection: some View {
+        GroupBox {
+            VStack(spacing: FocusDesign.Space.control) {
+                EditorRow(AppIdentity.current.displayName) { Text(appVersion).foregroundStyle(.secondary) }
+                Divider()
+                EditorRow("统计时区") { Text(controller.snapshot.timeZoneIdentifier).foregroundStyle(.secondary) }
+            }
+        } label: { Text("关于") }
     }
 
     private func categoryRows(_ categories: [CategoryRecord]) -> some View {
@@ -207,10 +232,16 @@ struct SettingsView: View {
         panel.nameFieldStringValue = "\(AppIdentity.current.dataDirectoryName)-\(exportDate).json"
         NSApp.activate(ignoringOtherApps: true)
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        let accessed = url.startAccessingSecurityScopedResource()
-        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
-        if controller.perform({ try backup.export(controller.snapshot, to: url, now: controller.now) }) {
-            transferMessage = "已导出到 \(url.lastPathComponent)。"
+        let snapshot = controller.snapshot
+        let now = controller.now
+        transferring = true
+        Task {
+            let accessed = url.startAccessingSecurityScopedResource()
+            defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+            if await controller.performAsync({ try await backup.export(snapshot, to: url, now: now) }) {
+                transferMessage = "已导出到 \(url.lastPathComponent)。"
+            }
+            transferring = false
         }
     }
 
@@ -233,14 +264,20 @@ struct SettingsView: View {
         panel.canChooseFiles = true
         NSApp.activate(ignoringOtherApps: true)
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        let accessed = url.startAccessingSecurityScopedResource()
-        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
-        _ = controller.perform {
-            let candidate = try backup.read(from: url, now: controller.now)
-            if controller.currentSession?.status == .running { try controller.pause() }
-            let protection = try backup.protect(controller.snapshot, now: controller.now)
-            preparedImport = PreparedImport(candidate: candidate, original: controller.snapshot,
-                                            protectionURL: protection, fileName: url.lastPathComponent)
+        transferring = true
+        Task {
+            let accessed = url.startAccessingSecurityScopedResource()
+            defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+            _ = await controller.performAsync {
+                let candidate = try await backup.read(from: url, now: controller.now)
+                if controller.currentSession?.status == .running { try controller.pause() }
+                // 保护的就是确认页比较的原始数据；等待期间若有新提交，确认页会重新保护。
+                let original = controller.snapshot
+                let protection = try await backup.protect(original, now: controller.now)
+                preparedImport = PreparedImport(candidate: candidate, original: original,
+                                                protectionURL: protection, fileName: url.lastPathComponent)
+            }
+            transferring = false
         }
     }
 }

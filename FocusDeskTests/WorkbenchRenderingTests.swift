@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖真实 SwiftUI 视图、AppKit 离屏渲染和隔离测试快照。
- * [OUTPUT]: 检查周期切换、工具栏、弹层与时间轴滚动条边距。
+ * [OUTPUT]: 检查工作台、旧版设置卡片及提醒展开布局；截图只取测试视图。
  * [POS]: 隔离快照覆盖窄窗、开发预览、长字段与固定详情操作区与收敛后的计划动作；动画需实机验证。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -12,6 +12,57 @@ import Testing
 @Suite("原生布局快照", .serialized)
 @MainActor
 struct WorkbenchRenderingTests {
+    @Test("旧版设置卡片与提醒展开区的浅深色窄窗布局", .enabled(if: ProcessInfo.processInfo.environment["FOCUSDESK_RENDER_DIR"] != nil))
+    func renderSingleSettings() async throws {
+        let output = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["FOCUSDESK_RENDER_DIR"]))
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        let now = testDate("2026-11-02T07:25:00Z")
+        let controller = try SessionController(store: MemorySessionStore(snapshot: sample(now: now)), clock: TestClock(now: now))
+        let backup = try BackupService(directory: output.appendingPathComponent("Backups"))
+        for scheme in [ColorScheme.light, .dark] {
+            let page = SettingsView(controller: controller, backup: backup, navigation: WorkbenchNavigation())
+            let name = "settings-single-\(scheme == .light ? "light" : "dark").png"
+            try await render(page, size: NSSize(width: 560, height: 720), scheme: scheme, at: output.appendingPathComponent(name))
+            let expanded = SettingsView(controller: controller, backup: backup, navigation: WorkbenchNavigation(),
+                                        showsReminderSettings: true)
+            try await render(expanded, size: NSSize(width: 460, height: 1350), scheme: scheme,
+                             at: output.appendingPathComponent("settings-expanded-\(scheme == .light ? "light" : "dark").png"))
+        }
+    }
+
+    @Test("V4 提醒设置、停用目标与到达摘要", .enabled(if: ProcessInfo.processInfo.environment["FOCUSDESK_RENDER_DIR"] != nil))
+    func renderReminderSettings() async throws {
+        let directory = try #require(ProcessInfo.processInfo.environment["FOCUSDESK_RENDER_DIR"])
+        let output = URL(fileURLWithPath: directory, isDirectory: true)
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        let now = testDate("2026-11-02T07:25:00Z")
+        var snapshot = sample(now: now)
+        snapshot.dailyGoal?.floorSeconds = 2700
+        snapshot.dailyGoal?.endOfDayMinutes = 1355
+        snapshot.dailyGoal?.isEnabled = false
+        snapshot.arrivals = [ArrivalRecord(day: DayBoundary(snapshot).day(containing: now), arrivedAt: now.addingTimeInterval(-7200))]
+        let controller = try SessionController(store: MemorySessionStore(snapshot: snapshot), clock: TestClock(now: now))
+        let plan = FocusPlanController(workspace: controller.workspace, now: { now })
+        for manual in [false, true] {
+            var preferences = controller.snapshot.reminderPreferences
+            preferences.paceMode = manual ? .manual : .automatic
+            try controller.savePreferences(preferences)
+            let content = VStack(spacing: FocusDesign.Space.section) {
+                ReminderSettings(controller: controller, showsPaceDetails: true)
+            }.groupBoxStyle(FocusGroupBoxStyle()).padding(FocusDesign.Space.page)
+            try await render(content, size: NSSize(width: 460, height: 950), scheme: .light,
+                             at: output.appendingPathComponent(manual ? "reminders-manual.png" : "reminders-automatic.png"))
+        }
+        try await render(DailyGoalEditor(controller: controller, plan: plan),
+                         size: NSSize(width: FocusDesign.editorWidth, height: 540), scheme: .light,
+                         at: output.appendingPathComponent("goal-disabled-v4.png"), contentSized: true)
+        let timeline = ReviewDayTimeline(snapshot: snapshot, date: now, filter: .all, now: now,
+                                        selectedSessionID: nil, isRecovering: false,
+                                        select: { _ in }, edit: { _ in }, delete: { _ in })
+        try await render(timeline, size: NSSize(width: 280, height: 400), scheme: .light,
+                         at: output.appendingPathComponent("arrival-v4.png"))
+    }
+
     @Test("渲染工作台的代表状态", .enabled(if: ProcessInfo.processInfo.environment["FOCUSDESK_RENDER_DIR"] != nil))
     func renderWorkbench() async throws {
         guard let directory = ProcessInfo.processInfo.environment["FOCUSDESK_RENDER_DIR"] else { return }
@@ -27,7 +78,7 @@ struct WorkbenchRenderingTests {
         navigation.selectedDate = now
         let plan = FocusPlanController(workspace: controller.workspace, now: { controller.now })
         let backup = try BackupService(directory: output.appendingPathComponent("Backups"))
-        try backup.backup(snapshot, now: now)
+        try await backup.backup(snapshot, now: now)
         func workbench(_ value: SessionController) -> WorkbenchView {
             WorkbenchView(controller: value,
                           plan: FocusPlanController(workspace: value.workspace, now: { value.now }),
@@ -206,7 +257,6 @@ struct WorkbenchRenderingTests {
         let snapshot = sample(now: now)
         let controller = try SessionController(store: MemorySessionStore(snapshot: snapshot), clock: TestClock(now: now))
         let plan = FocusPlanController(workspace: controller.workspace, now: { controller.now })
-        let zone = TimeZone(identifier: "Asia/Shanghai")!
         let boundary = DayBoundary(snapshot)
         func capture<Content: View>(_ content: Content, name: String, width: CGFloat, scheme: ColorScheme) async throws {
             try await render(content, size: NSSize(width: width, height: 540), scheme: scheme,

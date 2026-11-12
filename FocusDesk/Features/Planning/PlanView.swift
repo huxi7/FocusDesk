@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 FocusDesign、计划快照、倒计时列表与统一导航。
- * [OUTPUT]: 提供每日目标灰卡、标题行编辑入口与倒计时卡片列表。
+ * [OUTPUT]: 展示目标、保底和收工摘要，提供编辑入口与倒计时列表。
  * [POS]: 工作台计划页只组合摘要；目标内容留在卡内，编辑入口悬在标题行；列表预览注入不提交业务数据。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -55,6 +55,13 @@ struct PlanView: View {
                                     .font(FocusDesign.detail).foregroundStyle(.secondary).lineLimit(2)
                             }
                         }
+                        if let goal = controller.snapshot.dailyGoal {
+                            Text("保底 \(FocusPresentation.shortDuration(goal.floorSeconds))")
+                                .font(FocusDesign.detail).foregroundStyle(.secondary)
+                        }
+                        Text(String(format: "收工 %02d:%02d", controller.snapshot.endOfDayMinutes / 60,
+                                    controller.snapshot.endOfDayMinutes % 60))
+                            .font(FocusDesign.detail).foregroundStyle(.secondary).monospacedDigit()
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     if let goal = controller.snapshot.dailyGoal, goal.isEnabled {

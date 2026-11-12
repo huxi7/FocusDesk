@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖控制器、AppIdentity、显示时间与 TimeMath。
- * [OUTPUT]: 提供单文本状态标签；开发版始终带 Dev 前缀。
- * [POS]: App 驱动刷新；标签不创建定时器或嵌套动态容器。
+ * [INPUT]: 依赖控制器、AppIdentity 与 TimeMath 的时长和统计日总量。
+ * [OUTPUT]: 提供系统菜单栏标签与悬停原因；显示偏好与提示等级，开发版带 Dev 前缀。
+ * [POS]: 读取提醒引擎的呈现值；未装配引擎时使用计时状态快照。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -9,15 +9,44 @@ import SwiftUI
 struct MenuBarLabel: View {
     let controller: SessionController
     let now: Date
+    var presentation: MenuBarPresentation? = nil
 
     var body: some View {
-        Text(AppIdentity.current == .development ? "Dev · \(labelText)" : labelText)
+        let presentation = presentation ?? LegacyMenuBarPresentation.make(controller: controller, now: now)
+        label(presentation)
             .monospacedDigit()
-            .accessibilityLabel(accessibilityText)
+            .help(presentation.accessibilityText)
+            .accessibilityLabel(presentation.accessibilityText)
             .accessibilityIdentifier("menubar.status")
     }
 
-    private var labelText: String {
+    private func label(_ presentation: MenuBarPresentation) -> Text {
+        let prefix = Text(AppIdentity.current == .production ? "" : "Dev · ")
+        let color: Color = switch presentation.severity {
+        case .normal: .primary
+        case .attention: .orange
+        case .critical: .red
+        }
+        let title = Text(presentation.text)
+        if presentation.severity == .normal { return Text("\(prefix)\(title)") }
+        if presentation.style == .dot && presentation.severity != .normal {
+            let dot = Text("● ").font(.system(size: 8)).foregroundColor(color).baselineOffset(2)
+            return Text("\(prefix)\(dot)\(title)")
+        }
+        return Text("\(prefix)\(title.foregroundColor(color))")
+    }
+
+}
+
+/// 引擎装配前的常色兼容逻辑；不推断提醒等级。
+@MainActor
+enum LegacyMenuBarPresentation {
+    static func make(controller: SessionController, now: Date) -> MenuBarPresentation {
+        MenuBarPresentation(text: labelText(controller: controller, now: now), severity: .normal,
+                            style: .coloredText, accessibilityText: accessibilityText(controller: controller, now: now))
+    }
+
+    private static func labelText(controller: SessionController, now: Date) -> String {
         if controller.isRecovering { return "待确认" }
         if let session = controller.currentSession {
             let title = session.title.components(separatedBy: .newlines).joined(separator: " ")
@@ -30,7 +59,7 @@ struct MenuBarLabel: View {
         return total > 0 ? "今日 \(TimeMath.formatDuration(total))" : "FocusDesk"
     }
 
-    private var accessibilityText: String {
+    private static func accessibilityText(controller: SessionController, now: Date) -> String {
         let name = AppIdentity.current.displayName
         if controller.isRecovering { return "\(name)，有时间待确认" }
         guard let session = controller.currentSession else { return "\(name)，未开始专注" }

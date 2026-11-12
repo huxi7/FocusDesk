@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 Foundation 公历、TimeMath.calendar 与工作区快照的统计时区和日界小时。
- * [OUTPUT]: 提供公历日期 CalendarDay 与统计日界 DayBoundary：时刻所属统计日、统计日区间与起点。
+ * [OUTPUT]: 提供公历日期、统计日归属和区间，以及精确到分钟的墙上钟点反解。
  * [POS]: Domain 唯一的“天”定义。统计、目标、倒计时、记录导航与备份文件名都经由它求统计日；钟点计算仍用 TimeMath.calendar。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -90,24 +90,26 @@ struct DayBoundary: Sendable {
     /// 统计日起点：该公历日期的 H:00；该时刻不存在时取其后第一个有效时刻。
     func start(of day: CalendarDay) -> Date { instant(hour: startHour, on: day) }
 
-    /// 公历日期上墙上时间首次到达 hour:00 的时刻：跳过的时刻取跳变瞬间，重复的时刻取第一次。
+    /// 公历日期上墙上时间首次到达 hour:minute 的时刻；缺口取跳变瞬间，重复钟点取第一次。
+    /// minute 默认 0，统计日界继续沿用整点调用。
     /// 不用 bySettingHour：半小时跳时下它会返回次日同一钟点。
-    func instant(hour: Int, on day: CalendarDay) -> Date {
+    func instant(hour: Int, minute: Int = 0, on day: CalendarDay) -> Date {
         // 正午在各时区都存在；由它求当日零点，避开在午夜切换夏令时的时区。
         let noon = calendar.date(from: DateComponents(year: day.year, month: day.month, day: day.day, hour: 12))
             ?? day.date(in: timeZone)
         let midnight = calendar.startOfDay(for: noon)
-        guard hour > 0 else { return midnight }
+        guard hour != 0 || minute != 0 else { return midnight }
         let nextMidnight = calendar.startOfDay(for: noon.addingTimeInterval(24 * 3600))
         // 把钟点按 UTC 记作墙上时间，用当日可能出现的偏移逐一反解，只保留偏移自洽的时刻。
-        let wall = Self.utc.date(from: DateComponents(year: day.year, month: day.month, day: day.day, hour: hour)) ?? noon
+        let wall = Self.utc.date(from: DateComponents(year: day.year, month: day.month, day: day.day, hour: hour, minute: minute)) ?? noon
         let offsets = Set([midnight, noon, nextMidnight.addingTimeInterval(-1)].map(timeZone.secondsFromGMT(for:)))
         let solutions = offsets.compactMap { offset -> Date? in
             let candidate = wall.addingTimeInterval(-TimeInterval(offset))
             return timeZone.secondsFromGMT(for: candidate) == offset ? candidate : nil
         }
         // 无自洽解说明该钟点落在跳时缺口内；缺口结束的跳变瞬间就是其后第一个有效时刻。
-        return solutions.min() ?? timeZone.nextDaylightSavingTimeTransition(after: midnight) ?? wall
+        // 午夜本身处在缺口末端时，也纳入该跳变，覆盖 00:mm 的缺失钟点。
+        return solutions.min() ?? timeZone.nextDaylightSavingTimeTransition(after: midnight.addingTimeInterval(-1)) ?? wall
     }
 
     private static let utc: Calendar = {

@@ -7,7 +7,7 @@ Preview/: 用隔离示例呈现真实组件，支持内容、宽度与外观切�
 MenuBar/: 呈现状态入口与日常计时面板。
 History/: 浏览聚合概览与每日时间轴；按日期和分类定位原始记录。
 Planning/: 组合每日目标与倒计时；编辑表单在工作台弹层保留草稿。
-Settings/: 维护分类，导出与替换本机快照。
+Settings/: 编辑通用与提醒偏好、分类，导出与替换本机快照。
 
 View 通过 SessionController 或 FocusPlanController 提交动作。
 复杂草稿留在普通窗口或控制器中。

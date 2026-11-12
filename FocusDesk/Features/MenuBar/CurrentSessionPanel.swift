@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖浮窗独立间距、计时状态、校准显示时钟与结束回调。
- * [OUTPUT]: 提供暂停、继续及结束按钮；暂停与继续共用 Command-Shift-P。
- * [POS]: 结束成功交回浮窗；计时动作不占用 Return 默认动作。
+ * [INPUT]: 依赖浮窗间距、计时状态、显示时钟与动作成功回调。
+ * [OUTPUT]: 提供原计时按钮与 MenuSessionActions；成功提交后才回报提醒动作。
+ * [POS]: 暂停与继续共用 Command-Shift-P；动作回报不要求集成方再次提交。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -9,6 +9,7 @@ import SwiftUI
 struct CurrentSessionPanel: View {
     @Bindable var controller: SessionController
     var onEnd: (SessionRecord) -> Void
+    var onReminderAction: (ReminderAction) -> Void = { _ in }
 
     var body: some View {
         SessionTimeView(controller: controller) { now in
@@ -44,7 +45,7 @@ struct CurrentSessionPanel: View {
                             .accessibilityIdentifier("session.pause")
                         } else {
                             Button {
-                                _ = controller.perform { try controller.resume() }
+                                MenuSessionActions.resume(controller, onSuccess: onReminderAction)
                             } label: {
                                 Label("继续", systemImage: "play.fill").frame(maxWidth: .infinity)
                             }
@@ -54,7 +55,7 @@ struct CurrentSessionPanel: View {
                             .accessibilityIdentifier("session.resume")
                         }
                         Button("结束专注", systemImage: "stop.fill") {
-                            if controller.perform({ try controller.end() }) { onEnd(session) }
+                            MenuSessionActions.end(controller, onEnd: onEnd, onSuccess: onReminderAction)
                         }
                         .buttonStyle(.glass).fixedSize()
                         .help("结束专注").accessibilityIdentifier("session.end")
@@ -63,6 +64,31 @@ struct CurrentSessionPanel: View {
                     .buttonBorderShape(.capsule)
                 }
             }
+        }
+    }
+}
+
+/// 原按钮与测试共用保存边界；失败只更新控制器错误，不发送动作。
+@MainActor
+enum MenuSessionActions {
+    @discardableResult
+    static func start(_ controller: SessionController, onSuccess: (ReminderAction) -> Void) -> Bool {
+        guard controller.perform({ try controller.start(title: controller.draftTitle, categoryID: controller.draftCategoryID) }),
+              let session = controller.currentSession else { return false }
+        onSuccess(.start(title: session.title))
+        return true
+    }
+
+    static func resume(_ controller: SessionController, onSuccess: (ReminderAction) -> Void) {
+        if controller.perform({ try controller.resume() }) { onSuccess(.resume) }
+    }
+
+    static func end(_ controller: SessionController, onEnd: (SessionRecord) -> Void,
+                    onSuccess: (ReminderAction) -> Void) {
+        guard let session = controller.currentSession else { return }
+        if controller.perform({ try controller.end() }) {
+            onEnd(session)
+            onSuccess(.end)
         }
     }
 }

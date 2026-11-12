@@ -1,0 +1,141 @@
+/**
+ * [INPUT]: 依赖快照片段、每日目标、TimeMath 时长格式与 ReminderContract 的菜单栏值。
+ * [OUTPUT]: 提供日内贡献缓存、菜单栏事实和提示原因。关闭配速不切换保底文案。
+ * [POS]: 引擎的只读呈现层。关闭片段缓存，开放片段按 now 延伸；不写计时记录。
+ * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+ */
+import Foundation
+
+struct ReminderDayFacts: Sendable {
+    var closedTotal: TimeInterval = 0
+    var closedGoal: TimeInterval = 0
+    var open: [(start: Date, end: Date, included: Bool)] = []
+    var active: SessionRecord?
+    var latestTitle: String?
+    var hasConfirmedWork = false
+
+    init(snapshot: WorkspaceSnapshot, now: Date) {
+        let boundary = DayBoundary(snapshot)
+        let interval = boundary.interval(containing: now)
+        active = snapshot.sessions.first { $0.status != .ended }
+        latestTitle = snapshot.sessions.filter { !$0.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            .max { Self.latest($0) < Self.latest($1) }?.title
+        for session in snapshot.sessions {
+            if session.segments.contains(where: {
+                $0.startedAt <= now && $0.startedAt < interval.end
+                    && ($0.endedAt ?? now) >= interval.start
+                    && ($0.startedAt >= interval.start || ($0.endedAt ?? now) > interval.start)
+            }) { hasConfirmedWork = true }
+            let included = snapshot.dailyGoal?.categoryIDs.map { ids in
+                session.categoryID.map(ids.contains) ?? false
+            } ?? true
+            var closed = session
+            closed.segments = session.segments.filter {
+                guard let end = $0.endedAt else { return false }
+                return end.timeIntervalSinceReferenceDate.isFinite && $0.startedAt.timeIntervalSinceReferenceDate.isFinite
+                    && end >= $0.startedAt
+            }
+            let seconds = TimeMath.contribution(of: closed, on: now, boundary: boundary, now: now)
+            closedTotal += seconds
+            if included { closedGoal += seconds }
+            for segment in session.segments where segment.endedAt == nil {
+                guard segment.startedAt.timeIntervalSinceReferenceDate.isFinite else { continue }
+                open.append((max(segment.startedAt, interval.start), interval.end, included))
+            }
+        }
+    }
+
+    func totals(at now: Date) -> (today: TimeInterval, goal: TimeInterval) {
+        open.reduce((closedTotal, closedGoal)) { result, span in
+            let seconds = max(0, min(now, span.end).timeIntervalSince(span.start))
+            return (result.0 + seconds, result.1 + (span.included ? seconds : 0))
+        }
+    }
+
+    static func pauseStart(_ session: SessionRecord) -> Date {
+        session.segments.compactMap(\.endedAt).max() ?? session.createdAt
+    }
+
+    private static func latest(_ session: SessionRecord) -> Date {
+        session.segments.map { $0.endedAt ?? $0.startedAt }.max() ?? session.createdAt
+    }
+}
+
+enum ReminderPresentation {
+    static func pace(goal: DailyGoal?, contribution: TimeInterval, remainingTime: TimeInterval,
+                     thresholds: PaceThresholds) -> ReminderSeverity {
+        guard let goal, goal.isEnabled, goal.targetSeconds.isFinite, goal.targetSeconds > 0,
+              contribution.isFinite, remainingTime.isFinite, remainingTime > 0 else { return .normal }
+        let remaining = max(0, goal.targetSeconds - contribution)
+        guard remaining > 0 else { return .normal }
+        let ratio = remaining / remainingTime
+        if ratio > thresholds.critical { return .critical }
+        return ratio >= thresholds.attention ? .attention : .normal
+    }
+
+    static func menu(snapshot: WorkspaceSnapshot, facts: ReminderDayFacts, now: Date, cutoff: Date,
+                     thresholds: PaceThresholds, reminderSeverity: ReminderSeverity,
+                     cachedPaceSeverity: ReminderSeverity? = nil, reminderHint: String? = nil) -> MenuBarPresentation {
+        let preferences = snapshot.reminderPreferences
+        var hint: String?
+        func result(_ text: String, _ severity: ReminderSeverity, _ accessibility: String) -> MenuBarPresentation {
+            MenuBarPresentation(text: text, severity: severity, style: preferences.alertStyle,
+                                accessibilityText: accessibility + (hint.map { "，" + $0 } ?? ""), hint: hint)
+        }
+        if snapshot.recovery?.isPending == true {
+            return result("待确认", .normal, "FocusDesk，计时待确认")
+        }
+        let totals = facts.totals(at: now)
+        let paceSeverity = preferences.paceColorEnabled
+            ? (cachedPaceSeverity ?? pace(goal: snapshot.dailyGoal, contribution: totals.goal,
+                                          remainingTime: cutoff.timeIntervalSince(now), thresholds: thresholds)) : .normal
+        let floorReached = snapshot.dailyGoal.map { totals.goal >= $0.floorSeconds } ?? false
+        let effectivePace = paceSeverity == .critical && floorReached ? .normal : paceSeverity
+        var severity = max(effectivePace, reminderSeverity)
+        if now <= cutoff {
+            if effectivePace != .normal {
+                hint = effectivePace == .critical ? "配速紧张 · 优先完成保底目标" : "配速偏紧 · 留意目标剩余时间"
+            }
+            if let reminderHint { hint = [hint, reminderHint].compactMap { $0 }.joined(separator: "；") }
+        } else { severity = .normal }
+        if let session = facts.active {
+            let title = preferences.showsTitle ? String(session.title.prefix(10)) + " " : ""
+            let duration = TimeMath.duration(of: session, at: now)
+            if session.status == .running {
+                hint = reminderHint
+                return result(title + TimeMath.clockDuration(duration), .normal,
+                              "正在专注，\(session.title)，累计\(TimeMath.formatDuration(duration))")
+            }
+            let elapsed = max(0, now.timeIntervalSince(ReminderDayFacts.pauseStart(session)))
+            let seconds = preferences.pausedDisplay == .pauseElapsed ? elapsed : duration
+            let text = title + "暂停 " + TimeMath.clockDuration(seconds)
+            return result(text, severity, "\(session.title)，已暂停\(TimeMath.formatDuration(elapsed))，累计专注\(TimeMath.formatDuration(duration))")
+        }
+        let today = "今日" + TimeMath.formatDuration(totals.today)
+        if preferences.idleDisplay == .remaining, now < cutoff,
+           let goal = snapshot.dailyGoal, goal.isEnabled, goal.targetSeconds.isFinite,
+           goal.targetSeconds > totals.goal {
+            let remaining = goal.targetSeconds - totals.goal
+            let floorRemaining = max(0, goal.floorSeconds - totals.goal)
+            if paceSeverity == .critical, floorRemaining > 0, goal.floorSeconds.isFinite {
+                let text = "保底还差" + TimeMath.formatDuration(floorRemaining)
+                return result(text, severity, text + "，目标还差" + TimeMath.formatDuration(remaining) + "，参考配速紧张")
+            }
+            // 超过历史红线后按保底判断；保底已达则展示事实。
+            if floorRemaining == 0, paceSeverity == .critical {
+                return result(today, reminderSeverity, "今日专注\(TimeMath.formatDuration(totals.today))，保底已达成")
+            }
+            let text = "还差" + TimeMath.formatDuration(remaining)
+            return result(text, severity, "每日目标" + text + "，今日专注" + TimeMath.formatDuration(totals.today))
+        }
+        if snapshot.dailyGoal == nil, totals.today == 0 {
+            return result("FocusDesk", severity, "FocusDesk，今日尚无专注记录")
+        }
+        return result(today, severity, "今日专注" + TimeMath.formatDuration(totals.today))
+    }
+
+    static func clock(_ date: Date, boundary: DayBoundary) -> String {
+        let parts = boundary.calendar.dateComponents([.hour, .minute], from: date)
+        return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
+    }
+}
