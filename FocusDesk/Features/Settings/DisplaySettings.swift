@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 SettingsForm 的偏好绑定与行内失败、MenuBarPreview、PaceSettings、LoginItemSetting 的系统登录项状态与共享设置控件。
  * [OUTPUT]: 提供 DisplaySettings：菜单栏卡片含预览、显示内容、提示样式与配速；启动卡片含登录时打开。
- * [POS]: 设置的显示分区。预览位于菜单栏卡片首行，下方字段的修改立即反映在预览中。
+ * [POS]: 设置的显示分区。菜单栏卡片首行显示通用暂停示例，反映暂停时长口径和提示样式。
  *        登录项以系统状态为准；开关失败后回读系统状态，并在本行标红。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */

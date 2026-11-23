@@ -165,14 +165,16 @@ struct ReminderSettingsTests {
         #expect(form.failures.isEmpty)
     }
 
-    @Test("菜单栏预览使用固定示例，文案与样式随显示偏好变化")
+    @Test("菜单栏预览固定隐藏事项名称，仍响应暂停显示和提示样式")
     func menuBarPreviewFollowsPreferences() {
         var preferences = ReminderPreferences()
+        preferences.showsTitle = true
         let initial = MenuBarPreview.presentation(preferences)
-        #expect(initial.text == "英语阅读 暂停 12:07")
+        #expect(initial.text == "暂停 05:20")
         #expect(initial.severity == .attention && initial.style == .coloredText)
         #expect(MenuBarPreview.presentation(preferences) == initial, "示例不随真实时间变化")
         preferences.showsTitle = false
+        #expect(MenuBarPreview.presentation(preferences) == initial, "预览与实际菜单栏的事项显示偏好无关")
         preferences.pausedDisplay = .sessionTotal
         preferences.alertStyle = .dot
         let changed = MenuBarPreview.presentation(preferences)

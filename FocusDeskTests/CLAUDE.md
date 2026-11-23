@@ -43,7 +43,7 @@ StatusItemTests.swift: 验证模式切换、开始事项预填与重置、菜单
 StatusItemNativeTests.swift: 验证提醒外壳不创建或改写系统状态项；隔离验证主动提醒的完整玻璃轮廓、尺寸与焦点，合成截图必须取得真实 key 状态。
 StatusItemLocatorTests.swift: 验证主副屏坐标换算、分数点、主屏变化与非法矩形。不读取真实 AX 树。
 ReminderDataTests.swift: 验证提醒字段默认值、完整往返、非法输入与提交回滚；旧备份里的“明天第一件事”键被忽略。
-ReminderSettingsTests.swift: 验证设置回读、按字段记录失败、目标草稿、到达摘要与导入预览；确认设置模块不含分类与目标编辑。
+ReminderSettingsTests.swift: 验证设置回读、按字段记录失败、目标草稿、到达摘要与导入预览。验证菜单栏示例省略事项名称，仍响应暂停显示和提示样式。确认设置模块不含分类与目标编辑。
 ReminderCoordinatorTests.swift: 验证无点击逐秒刷新、离场延期、动作去重和工作区替换后的账本恢复。
 ReminderEngineTests.swift: 用可控时间验证开工、暂停、收工的三级提醒与在场计时；覆盖提醒内容的计数起点、代价事实与颜色等级。
 ReminderEngineBoundaryTests.swift: 验证收工、日界、设置改变与异常时间下的提醒边界。
