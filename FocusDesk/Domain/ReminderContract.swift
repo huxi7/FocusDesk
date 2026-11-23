@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 Foundation 与 ReminderPreferences 的提示样式。
- * [OUTPUT]: 提供在场事件、菜单栏呈现、提醒内容与动作，以及在场来源、系统通知、菜单栏外壳三个协议。
+ * [OUTPUT]: 提供在场事件、菜单栏呈现（含今日目标进度）、提醒内容与动作，以及在场来源、系统通知、菜单栏外壳三个协议。
  * [POS]: 第一阶段各模块之间的唯一接口。提醒引擎只产出这些值；外壳、在场服务与通知服务只产生或消费这些值，彼此不直接依赖。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -45,6 +45,9 @@ struct MenuBarPresentation: Equatable, Sendable {
     var accessibilityText: String
     /// 菜单栏提示的实际原因。普通浮窗和辅助功能共用，不从颜色反推业务。
     var hint: String? = nil
+    /// 今日目标进度，取 0 至 1；目标停用、未设置或计时待确认时为 nil，外壳不画目标环。
+    /// 进度按目标的分类范围计算，达到 1 时目标环变为实心。
+    var goalProgress: Double? = nil
 }
 
 // MARK: - 提醒
@@ -66,10 +69,6 @@ enum ReminderAction: Equatable, Sendable {
     case start(title: String)
     /// 稍后：在场 30 分钟后开新一轮开工提醒。
     case snooze
-    /// 请求输入明天第一件事。
-    case writeNextFirstTask
-    /// 保存输入的明天第一件事。
-    case saveNextFirstTask(title: String)
     /// 点开通知本体：以普通模式打开浮窗。
     case open
     /// 关闭提醒浮窗或清除通知；本轮记为已忽略。
@@ -86,6 +85,12 @@ struct ReminderPrompt: Identifiable, Equatable, Sendable {
     /// 例：12:07 起 · 第 2 次提醒
     var detail: String
     var actions: [ReminderAction]
+    /// 浮窗逐秒计数的起点：开工取到达时刻，暂停取暂停时刻。收工提醒不计数，为 nil。
+    var since: Date? = nil
+    /// 不开始专注的代价，例：今日目标还差2时0分 · 距收工5时40分。没有可陈述的事实时为 nil。
+    var stakes: String? = nil
+    /// 浮窗计数的颜色等级。提醒至少为橙色；配速越过红线且保底未达时为红色。
+    var severity: ReminderSeverity = .attention
 }
 
 /// 第②级的送达通道。
@@ -109,8 +114,6 @@ protocol StatusPresenting: AnyObject {
     /// 提醒模式：不抢焦点，点别处不收起，停留到用户点按钮或关闭。顶部显示提醒事实与额外动作。
     func presentReminder(_ prompt: ReminderPrompt)
     func dismissReminder(_ id: UUID)
-    /// 用户选择明日输入后直接进入编辑；此入口不再次回报输入请求。
-    func beginNextFirstTask(_ prompt: ReminderPrompt)
     /// 原计时按钮成功提交后回报开始、继续和结束；其余动作表示待执行请求。
     var onReminderAction: ((UUID, ReminderAction) -> Void)? { get set }
 }

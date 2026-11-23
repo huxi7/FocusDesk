@@ -49,9 +49,6 @@ enum SQLitePlanStorage {
         if old?.reminderPreferences != new.reminderPreferences {
             try connection.execute("UPDATE workspace SET reminder_preferences = ? WHERE id = 1", [.text(try encode(new.reminderPreferences))])
         }
-        if old?.nextFirstTask != new.nextFirstTask {
-            try connection.execute("UPDATE workspace SET next_first_task = ? WHERE id = 1", [.optionalText(try new.nextFirstTask.map { try encode($0) })])
-        }
         if old?.arrivals != new.arrivals {
             try connection.execute("UPDATE workspace SET arrivals = ? WHERE id = 1", [.text(try encode(new.arrivals))])
         }

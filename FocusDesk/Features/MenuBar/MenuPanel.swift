@@ -1,8 +1,12 @@
 /**
  * [INPUT]: 依赖计时控制器、工作区替换标识、结束草稿、提醒外壳回调与 CategoryMenuLabel 的色点选项。
- * [OUTPUT]: 提供即时计时、提醒事实、明日草稿与备注；普通浮窗只显示计时和今日摘要。
- *           分类选择与最近事项的菜单选项带分类色点。
+ * [OUTPUT]: 提供即时计时、提醒主体与备注；普通浮窗显示计时、今日摘要与倒计时。
+ *           分类选择与最近事项的菜单选项带分类色点。把外壳给出的收束动作转交今日目标卡。
  * [POS]: 原按钮成功后回报动作；替换工作区后清除旧草稿，窗口模式交回外壳。
+ *        提醒模式是聚焦形态：只留提醒主体与计时动作，收起今日摘要、倒计时与页脚。
+ *        提醒与开始表单同页，提醒到开工之间没有多余的一步；有建议事项时主按钮写出事项名。
+ *        收束动作默认为空，入口不出现；浮窗不呈现仪式，先收起自己，再转交意图。
+ *        每次打开都把键盘焦点交给事项名称；请求晚一轮主循环发出，避开系统对旧焦点状态的清理。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
@@ -18,16 +22,27 @@ struct MenuPanel: View {
     var onReminderAction: (ReminderAction) -> Void = { _ in }
     var openWorkbenchAction: (() -> Void)? = nil
     var closePanelAction: (() -> Void)? = nil
+    /// 今日目标卡“收束今天”的动作；nil 时入口不出现。
+    var wrapUpTodayAction: (() -> Void)? = nil
     @ViewState private var panelWindow = WindowReference()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var titleFocused: Bool
+
+    /// 提醒模式下的提醒内容；普通模式为 nil。
+    private var reminder: ReminderPrompt? { statusState?.visiblePrompt }
+
+    /// 提醒模式且已有事项名时，主按钮写出事项名：一眼确认，一击开工。
+    private var startTitle: String {
+        let title = controller.draftTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        return reminder == nil || title.isEmpty ? "开始专注" : "开始「\(title)」"
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: FocusDesign.PanelSpace.group) {
-                    if let statusState, let prompt = statusState.visiblePrompt {
-                        MenuReminderHeader(state: statusState, prompt: prompt, action: onReminderAction)
+                    if let reminder {
+                        MenuReminderHeader(prompt: reminder, action: onReminderAction)
                         Divider()
                     }
                     if controller.isRecovering { recoveryNotice }
@@ -40,34 +55,41 @@ struct MenuPanel: View {
                         if completion.sessionID != nil { completionReceipt }
                     }
                     ControllerErrorNotice(controller: controller)
-                    Divider()
-                    TodayGoalPanel(controller: controller, editGoal: {
-                        navigation.showGoalEditor()
-                        openWorkbench()
-                    }, openToday: {
-                        navigation.showDay(controller.now, filter: .all)
-                        openWorkbench()
-                    })
-                    if controller.snapshot.countdowns.contains(where: { $0.isPinned && !$0.isArchived }) {
+                    if reminder == nil {
                         Divider()
-                        CountdownPreview(controller: controller, navigation: navigation, openDates: openWorkbench)
+                        TodayGoalPanel(controller: controller, editGoal: {
+                            navigation.showGoalEditor()
+                            openWorkbench()
+                        }, openToday: {
+                            navigation.showDay(controller.now, filter: .all)
+                            openWorkbench()
+                        }, wrapUpToday: wrapUpTodayAction.map { action in
+                            // 仪式面板不与日常浮窗叠放：先收起浮窗，再交出收束意图。
+                            { closePanel(); action() }
+                        })
+                        if controller.snapshot.countdowns.contains(where: { $0.isPinned && !$0.isArchived }) {
+                            Divider()
+                            CountdownPreview(controller: controller, navigation: navigation, openDates: openWorkbench)
+                        }
                     }
                 }
                 .padding(.horizontal, FocusDesign.PanelSpace.edge)
                 .padding(.top, FocusDesign.PanelSpace.edge)
-                .padding(.bottom, FocusDesign.PanelSpace.group)
+                .padding(.bottom, reminder == nil ? FocusDesign.PanelSpace.group : FocusDesign.PanelSpace.edge)
             }
             .scrollBounceBehavior(.basedOnSize)
             .frame(maxHeight: min(600, max(300, (NSScreen.main?.visibleFrame.height ?? 900) - 150)))
             .fixedSize(horizontal: false, vertical: true)
-            footer
+            if reminder == nil { footer }
         }
         .frame(width: 360)
         .background(WindowAttachment { panelWindow.window = $0 })
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: completion.isEditing)
         .onAppear {
             prefillReminderTitle()
-            focusStartTitle()
+            // 再次打开时，焦点状态还停在上次的 true，系统在本轮出现结束后才清掉它。
+            // 请求放到下一轮主循环，才是一次真正的变化，输入框每次打开都取得焦点。
+            Task { @MainActor in focusStartTitle() }
         }
         .onChange(of: controller.currentSession?.id) { _, id in
             if id == nil { focusStartTitle() }
@@ -107,12 +129,13 @@ struct MenuPanel: View {
                 recentMenu
             }.font(.callout)
             Button(action: start) {
-                Label("开始专注", systemImage: "play.fill").frame(maxWidth: .infinity)
+                Label(startTitle, systemImage: "play.fill").lineLimit(1).truncationMode(.middle)
+                    .frame(maxWidth: .infinity)
             }
             .buttonStyle(.glassProminent)
             .controlSize(.large).buttonBorderShape(.capsule)
             .disabled(controller.draftTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            .keyboardShortcut(statusState?.isEditingNextFirstTask == true && statusState?.mode == .reminder ? nil : .defaultAction)
+            .keyboardShortcut(.defaultAction)
             .accessibilityIdentifier("session.start")
         }
     }
@@ -201,9 +224,13 @@ struct MenuPanel: View {
         titleFocused = true
     }
 
-    private func openWorkbench() {
+    private func closePanel() {
         if let closePanelAction { closePanelAction() }
         else { panelWindow.window?.orderOut(nil); dismiss() }
+    }
+
+    private func openWorkbench() {
+        closePanel()
         if let openWorkbenchAction { openWorkbenchAction() }
         else { openWindow(id: "workbench") }
         NSApp.activate(ignoringOtherApps: true)

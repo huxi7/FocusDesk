@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖业务快照、计划校验、ReminderLedgerValidation 和校验时刻。
- * [OUTPUT]: 校验引用、状态、日界、分类颜色、提醒范围、到达和提醒账本。
+ * [OUTPUT]: 校验引用、状态、日界、分类颜色、提醒范围、到达、提醒账本和仪式账本的日期。
  * [POS]: 写入与导入的共同防线；到达时刻必须落在所标统计日的左闭右开区间。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -119,11 +119,8 @@ enum SnapshotValidator {
               preferences.manualAttentionPercent < preferences.manualCriticalPercent else {
             throw invalid("配速分界应满足 0 < 橙线 < 红线 ≤ 100%。")
         }
-        if let task = snapshot.nextFirstTask {
-            guard task.day.isValid else { throw invalid("明天第一件事的日期不存在。") }
-            guard !task.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                throw invalid("明天第一件事不能为空。")
-            }
+        for day in [snapshot.ritualState.lastRitualDay, snapshot.ritualState.lastCelebratedDay].compactMap({ $0 }) {
+            guard day.isValid else { throw invalid("仪式账本的日期不存在。") }
         }
         let boundary = DayBoundary(snapshot)
         var previousDay: CalendarDay?

@@ -130,52 +130,17 @@ struct StatusItemTests {
         #expect(state.prefillingStartTitle("") == "下一次开始")
     }
 
-    @Test("切换模式和重复提醒保留明日草稿，编辑由用户触发")
-    func nextTaskDraft() {
-        let state = StatusPanelState()
-        let value = prompt(actions: [.writeNextFirstTask])
-        state.present(value)
-        #expect(!state.isEditingNextFirstTask)
-        #expect(state.focusRequest == 0)
-        state.editNextFirstTask()
-        state.nextFirstTaskTitle = "检查导出结果"
-        state.present(value)
-        #expect(state.isEditingNextFirstTask)
-        #expect(state.focusRequest == 1)
-        state.open()
-        state.hide()
-        state.present(prompt(actions: [.writeNextFirstTask]))
-        #expect(state.nextFirstTaskTitle == "检查导出结果")
-    }
-
-    @Test("通知直接进入明日输入，同一 ID 从普通模式恢复且保留草稿")
-    func notificationNextTask() {
-        let state = StatusPanelState()
-        let value = prompt(actions: [.writeNextFirstTask])
-        state.present(value)
-        state.nextFirstTaskTitle = "检查导出结果"
-        state.open()
-        state.beginNextFirstTask(value)
-        #expect(state.mode == .reminder)
-        #expect(state.visiblePrompt == value)
-        #expect(state.isEditingNextFirstTask)
-        #expect(state.nextFirstTaskTitle == "检查导出结果")
-        #expect(state.focusRequest == 2)
-    }
-
-    @Test("工作区替换清除草稿和预填标记，保留外壳模式与提醒身份")
+    @Test("工作区替换清除编辑标记和预填标记，保留外壳模式与提醒身份")
     func replacementDrafts() {
         let state = StatusPanelState()
-        let value = prompt(actions: [.start(title: "读第二章"), .writeNextFirstTask])
+        let value = prompt(actions: [.start(title: "读第二章"), .snooze])
         state.present(value)
         #expect(state.prefillingStartTitle("") == "读第二章")
         state.markStartTitleEdited()
-        state.editNextFirstTask()
-        state.nextFirstTaskTitle = "旧工作区草稿"
+        // 同一 ID 已预填过，且用户动过草稿：替换前不再预填。
+        #expect(state.prefillingStartTitle("") == "")
         let focusRequest = state.focusRequest
         state.resetWorkspaceDrafts()
-        #expect(state.nextFirstTaskTitle.isEmpty)
-        #expect(!state.isEditingNextFirstTask)
         #expect(state.mode == .reminder)
         #expect(state.prompt == value)
         #expect(state.focusRequest == focusRequest)
@@ -278,6 +243,28 @@ struct StatusItemTests {
         #expect(visible.contains(tall))
         #expect(short.maxY == tall.maxY)
         #expect(short.maxX == visible.maxX)
+    }
+
+    @Test("状态项位置只在菜单栏内可信；否则由日常浮窗的位置反推，浮窗不贴菜单栏时放弃")
+    func trustedStatusItemAnchor() {
+        // 1728×1117 的屏幕，菜单栏高 33 点。
+        let screens = [(frame: NSRect(x: 0, y: 0, width: 1728, height: 1117),
+                        visibleFrame: NSRect(x: 0, y: 0, width: 1728, height: 1084))]
+        #expect(StatusItemController.liesInMenuBar(NSRect(x: 1300, y: 1088, width: 90, height: 24), screens: screens))
+        // 实测：系统托管状态项时，本进程的按钮窗口落在屏幕左侧中部。
+        #expect(!StatusItemController.liesInMenuBar(NSRect(x: 0, y: 436, width: 64, height: 64), screens: screens))
+        #expect(!StatusItemController.liesInMenuBar(.zero, screens: screens))
+        #expect(!StatusItemController.liesInMenuBar(NSRect(x: -3000, y: 1088, width: 90, height: 24), screens: screens))
+
+        let panel = NSRect(x: 1134, y: 682, width: 360, height: 400)
+        let anchor = StatusItemController.anchor(abovePanel: panel, screens: screens)
+        #expect(anchor == NSRect(x: 1314, y: 1086, width: 0, height: 0))
+        // 由反推的锚点定位的面板，与日常浮窗同一水平位置、同一上缘。
+        let ritual = StatusItemController.anchoredFrame(contentSize: NSSize(width: 360, height: 244), anchor: anchor!,
+                                                        visibleFrame: screens[0].visibleFrame)
+        #expect(ritual.minX == panel.minX && ritual.maxY == panel.maxY)
+        #expect(StatusItemController.anchor(abovePanel: NSRect(x: 400, y: 300, width: 360, height: 400), screens: screens) == nil)
+        #expect(StatusItemController.anchor(abovePanel: .zero, screens: screens) == nil)
     }
 
     private func presentation(_ severity: ReminderSeverity, style: ReminderPreferences.AlertStyle = .coloredText) -> MenuBarPresentation {

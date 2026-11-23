@@ -1,7 +1,9 @@
 /**
- * [INPUT]: 依赖 PreviewWorkspace、SessionIdentityFields、真实计划页、时间轴、编辑弹层、DayBoundary 与 CategoryLabel。
+ * [INPUT]: 依赖 PreviewWorkspace、SessionIdentityFields、真实计划页、时间轴、编辑弹层、DayBoundary、CategoryLabel、OverviewPreview、ReminderPreview 与 FeedbackPreview。
  * [OUTPUT]: 提供开发版界面预览；切换内容、宽度、外观并打开真实表单。分类颜色区列出示例分类与未分类的色点。
- * [POS]: 工作台内的组件验收页；所有操作只提交到隔离示例工作区。
+ *           概览区装入真实概览内容，可切换有记录与两种空状态。
+ *           主动提醒、达成庆祝与日结束仪式各占一区，复用真实内容并提供真实宿主试播。
+ * [POS]: 工作台内的组件验收页；区块按需载入，所有操作只提交到隔离示例工作区。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -26,7 +28,7 @@ struct InterfacePreviewView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: FocusDesign.Space.section) {
+            LazyVStack(alignment: .leading, spacing: FocusDesign.Space.section) {
                 VStack(alignment: .leading, spacing: FocusDesign.Space.control) {
                     Text("界面预览").font(.title2.weight(.semibold))
                     Text("示例数据 · 改动只在本页生效")
@@ -126,12 +128,13 @@ private struct PreviewGallery: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: FocusDesign.Space.section) {
+        LazyVStack(alignment: .leading, spacing: FocusDesign.Space.section) {
             section("计划") {
                 PlanView(controller: workspace.controller, plan: workspace.plan, navigation: workspace.navigation)
                     .frame(height: 370).padding(FocusDesign.Space.control)
                     .overlay { RoundedRectangle(cornerRadius: FocusDesign.cornerRadius).strokeBorder(.separator) }
             }
+            section("概览") { OverviewPreview(workspace: workspace) }
             section("当天时间轴") {
                 ReviewDayTimeline(snapshot: workspace.controller.snapshot, date: workspace.referenceDate, filter: .all,
                                   now: workspace.controller.now, selectedSessionID: selectedSessionID,
@@ -153,6 +156,8 @@ private struct PreviewGallery: View {
                 }
                 .accessibilityIdentifier("preview.categoryColors")
             }
+            ReminderPreview(workspace: workspace)
+            FeedbackPreview(workspace: workspace)
             section("字段与输入") {
                 FocusSurface {
                     VStack(alignment: .leading, spacing: FocusDesign.Space.group) {

@@ -2,6 +2,7 @@
  * [INPUT]: 依赖 AppServices、系统 MenuBarExtra 与 SwiftUI 工作台 Scene。
  *          ViewState 复用系统 State，避开 SDK 27 同名宏。
  * [OUTPUT]: 装配系统菜单栏、唯一工作台和验收窗口；命令打开工作台与设置。
+ *           标签读取呈现值、脉冲帧与菜单展开态；浮窗的收束入口交给装配根；工作台注入真实宿主试播；提醒试播另建外壳并绑定示例工作区。
  * [POS]: 日常浮窗交给系统绘制；AppKit 保留主动提醒与通知操作。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -18,7 +19,8 @@ struct FocusDeskApp: App {
         MenuBarExtra {
             if let controller = services.controller {
                 MenuPanel(controller: controller, navigation: services.navigation, completion: services.completion,
-                          onReminderAction: { services.statusItem?.reportReminderAction($0) })
+                          onReminderAction: { services.statusItem?.reportReminderAction($0) },
+                          wrapUpTodayAction: { services.wrapUpToday() })
                     .background(WindowAttachment { services.statusItem?.attachNativePanel($0) })
                     .onAppear { services.statusItem?.nativePanelDidOpen() }
                     .onDisappear { services.statusItem?.nativePanelDidClose() }
@@ -26,7 +28,9 @@ struct FocusDeskApp: App {
         } label: {
             if let controller = services.controller {
                 MenuBarLabel(controller: controller, now: menuBarTicker.now,
-                             presentation: services.statusItem?.state.menuBarPresentation)
+                             presentation: services.statusItem?.state.menuBarPresentation,
+                             pulseFrame: services.statusItem?.state.goalPulseFrame,
+                             highlighted: services.statusItem?.state.mode == .ordinary)
             } else {
                 Label("\(AppIdentity.current.displayName) · 数据未打开", systemImage: "exclamationmark.circle")
             }
@@ -36,6 +40,7 @@ struct FocusDeskApp: App {
         Window(AppIdentity.current.displayName, id: "workbench") {
             if let controller = services.controller, let plan = services.plan, let backup = services.backup {
                 WorkbenchView(controller: controller, plan: plan, backup: backup, navigation: services.navigation)
+                    .environment(\.previewFeedback, services.previewFeedbackActions)
             } else { StartupFailureView(services: services) }
         }
         .defaultSize(width: 980, height: 650)
@@ -98,8 +103,23 @@ extension AppServices {
 
     func stopStatusItem() {
         stopReminders()
+        reminderTrial?.stop()
+        reminderTrial = nil
         statusItem?.stop()
         statusItem = nil
+    }
+
+    /// 开发预览的提醒试播。每次新建一个提醒外壳：同样的窗口、锚点与非激活行为，
+    /// 内容绑定示例工作区。它不接提醒协调器：不经引擎，不占额度，计时动作不进入业务工作区。
+    func presentReminderTrial(_ prompt: ReminderPrompt, controller: SessionController, navigation: WorkbenchNavigation) {
+        reminderTrial?.stop()
+        let shell = StatusItemController(usesNativeMenuBar: true)
+        reminderTrial = shell
+        shell.setContent(MenuPanel(controller: controller, navigation: navigation, statusState: shell.state,
+                                   onReminderAction: { [weak shell] in shell?.reportReminderAction($0) },
+                                   openWorkbenchAction: {},
+                                   closePanelAction: { [weak shell] in shell?.closePanel() }))
+        shell.presentReminder(prompt)
     }
 }
 
@@ -114,7 +134,8 @@ private struct StatusItemContent: View {
                       statusState: status.state,
                       onReminderAction: { [weak status] in status?.reportReminderAction($0) },
                       openWorkbenchAction: services.openWorkbenchWindow,
-                      closePanelAction: { [weak status] in status?.closePanel() })
+                      closePanelAction: { [weak status] in status?.closePanel() },
+                      wrapUpTodayAction: { services.wrapUpToday() })
         } else {
             StartupFailureView(services: services)
         }

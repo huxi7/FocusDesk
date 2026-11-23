@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖控制器保存边界、用户草稿、快照校验与 DayBoundary 的日界范围。
- * [OUTPUT]: 提供记录修正、分类与颜色、日界、提醒偏好、首件事项、到达、提醒账本与替换恢复。
+ * [OUTPUT]: 提供记录修正、分类与颜色、日界、提醒偏好、首件事项、到达、提醒账本、仪式账本与替换恢复。
  * [POS]: 每次从当前快照经 WorkspaceState 提交；保存失败不发布。日界变化按原时刻归日并取每日最早到达。
  *        备注核对字段基线；恢复核对完整保护基线，成功后发布工作区替换标识。
  *        账本合并到达后一起落盘；新增到达刷新备份，纯账本只保存检查点。
@@ -174,18 +174,24 @@ extension SessionController {
         try commit(next, at: reading, kind: hasArrivalChanges ? .change : .checkpoint)
     }
 
-    func saveNextFirstTask(_ title: String, for day: CalendarDay) throws {
-        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+    // MARK: - 仪式账本
+
+    /// 收束一个统计日。账本只前进不后退。
+    func completeRitual(for day: CalendarDay) throws {
+        let reading = try checkedReading()
         var next = snapshot
-        next.nextFirstTask = title.isEmpty ? nil : NextFirstTask(day: day, title: title)
-        try commit(next, at: try checkedReading())
+        if next.ritualState.lastRitualDay.map({ $0 < day }) ?? true { next.ritualState.lastRitualDay = day }
+        guard next != snapshot else { return }
+        try commit(next, at: reading)
     }
 
-    func clearNextFirstTask() throws {
-        guard snapshot.nextFirstTask != nil else { return }
+    /// 登记当天已经庆祝。先保存再呈现，重启后不重复庆祝。
+    func markCelebrated(_ day: CalendarDay) throws {
+        guard snapshot.ritualState.lastCelebratedDay.map({ $0 < day }) ?? true else { return }
+        let reading = try checkedReading()
         var next = snapshot
-        next.nextFirstTask = nil
-        try commit(next, at: try checkedReading())
+        next.ritualState.lastCelebratedDay = day
+        try commit(next, at: reading)
     }
 
     func recordArrival(_ arrival: ArrivalRecord) throws {

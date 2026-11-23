@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 ReminderEngine 的纯值接口与独立快照，不连接通知、应用或数据库。
- * [OUTPUT]: 验证在场升级、离开回归、到达、稍后与动作提交；提供提醒测试时间驱动器。
+ * [OUTPUT]: 验证在场升级、离开回归、到达、稍后与动作提交，以及提醒内容的计数起点、代价事实与颜色等级；提供提醒测试时间驱动器。
  * [POS]: C 线状态机验收。按分钟驱动已知在场，用显式跳时验证未知区间。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -190,19 +190,86 @@ struct ReminderEngineTests {
         #expect(rig.engine.statistics.ignoredRounds == 1)
     }
 
-    @Test("开始建议依次采用当日第一件事、最近记录、打开表单")
+    @Test("开始建议采用最近记录，没有记录时打开表单")
     func suggestedTitle() throws {
-        for mode in 0..<3 {
+        for hasRecord in [true, false] {
             var rig = ReminderEngineHarness(paused: false)
-            let day = DayBoundary(rig.snapshot).day(containing: rig.now)
-            rig.snapshot.nextFirstTask = NextFirstTask(day: mode == 0 ? day : day.adding(days: 1), title: "读第八章")
-            if mode < 2 {
+            if hasRecord {
                 rig.snapshot.sessions = [endedSession(title: "最近事项", start: rig.now.addingTimeInterval(-86400), end: rig.now.addingTimeInterval(-86000))]
             }
             rig.evaluate()
             let prompt = try #require(rig.advance(35 * 60).flatMap(\.notifications).first)
-            #expect(prompt.actions.first == (mode == 0 ? .start(title: "读第八章") : mode == 1 ? .start(title: "最近事项") : .open))
+            #expect(prompt.actions == (hasRecord ? [.start(title: "最近事项"), .snooze] : [.open, .snooze]))
         }
+    }
+
+    // MARK: - 聚焦浮窗的计数起点、代价事实与颜色等级
+
+    @Test("开工提醒从到达时刻计数，代价事实写目标差额与距收工")
+    func startPromptStakesWithGoal() throws {
+        var rig = ReminderEngineHarness(paused: false)
+        let arrivedAt = rig.now
+        rig.snapshot.dailyGoal = DailyGoal(targetSeconds: 6 * 3600)
+        #expect(rig.evaluate().arrivals.first?.arrivedAt == arrivedAt)
+        let prompt = try #require(rig.advance(35 * 60).flatMap(\.notifications).first)
+        #expect(prompt.kind == .start)
+        #expect(prompt.since == arrivedAt)
+        let stakes = try #require(prompt.stakes)
+        #expect(stakes.hasPrefix("今日目标还差"))
+        #expect(stakes.contains(" · 距收工"))
+        #expect(stakes == "今日目标还差6时0分 · 距收工13时55分")
+        #expect(prompt.severity == .attention)
+    }
+
+    @Test("没有每日目标时代价事实只写距收工")
+    func startPromptStakesWithoutGoal() throws {
+        var rig = ReminderEngineHarness(paused: false)
+        rig.evaluate()
+        let prompt = try #require(rig.advance(35 * 60).flatMap(\.notifications).first)
+        let stakes = try #require(prompt.stakes)
+        #expect(stakes.hasPrefix("距收工"))
+        #expect(!stakes.contains("目标") && !stakes.contains(" · "))
+        #expect(prompt.severity == .attention)
+    }
+
+    @Test("暂停提醒从暂停时刻计数")
+    func pausePromptCountsFromPause() throws {
+        var rig = ReminderEngineHarness()
+        let pausedAt = rig.now
+        rig.evaluate()
+        let prompt = try #require(rig.advance(900).flatMap(\.notifications).first)
+        #expect(prompt.kind == .pause)
+        #expect(prompt.since == pausedAt)
+        #expect(prompt.severity == .attention)
+    }
+
+    @Test("收工提醒不计数，没有动作与代价事实")
+    func wrapUpPromptStatesFactsOnly() throws {
+        var rig = ReminderEngineHarness(at: "2026-11-09T19:20:00Z", paused: false)
+        rig.snapshot.dailyGoal = DailyGoal(endOfDayMinutes: 20 * 60)
+        rig.snapshot.reminderPreferences.wrapUpEnabled = true
+        rig.evaluate()
+        let prompt = try #require(rig.advance(15 * 60).flatMap(\.notifications).first)
+        #expect(prompt.kind == .wrapUp)
+        #expect(prompt.since == nil)
+        #expect(prompt.actions == [])
+        #expect(prompt.stakes == nil)
+        #expect(prompt.severity == .attention)
+    }
+
+    @Test("配速越过红线且保底未达时，提醒改报保底并升为红色")
+    func criticalPaceReportsFloor() throws {
+        var rig = ReminderEngineHarness(at: "2026-11-09T10:00:00Z", paused: false)
+        rig.snapshot.dailyGoal = DailyGoal(targetSeconds: 7 * 3600, endOfDayMinutes: 20 * 60)
+        rig.snapshot.reminderPreferences.paceMode = .manual
+        rig.snapshot.reminderPreferences.paceColorEnabled = true
+        #expect(rig.evaluate().presentation.severity == .critical)
+        let prompt = try #require(rig.advance(35 * 60).flatMap(\.notifications).first)
+        #expect(prompt.kind == .start)
+        #expect(prompt.severity == .critical)
+        let stakes = try #require(prompt.stakes)
+        #expect(stakes.hasPrefix("保底还差"))
+        #expect(stakes == "保底还差2时0分 · 距收工9时25分")
     }
 
     @Test("恢复与结束只在快照提交后撤回，失败不记执行")

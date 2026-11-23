@@ -111,7 +111,6 @@ struct PlanPersistenceTests {
         expected.reminderPreferences.wrapUpEnabled = false
         expected.reminderPreferences.wrapUpLeadMinutes = 0
         let day = DayBoundary(expected).day(containing: expected.exportedAt)
-        expected.nextFirstTask = NextFirstTask(day: day.adding(days: 1), title: "继续复习")
         expected.arrivals = [ArrivalRecord(day: day, arrivedAt: expected.exportedAt.addingTimeInterval(-7200))]
         try write(expected, at: url)
         #expect(try SQLiteSessionStore(url: url).load() == expected)
@@ -243,7 +242,6 @@ struct PlanPersistenceTests {
         next.dailyGoal = DailyGoal()
         next.sessions[0].segments[0].startedAt.addTimeInterval(1)
         next.reminderPreferences.pauseReminderMinutes = 20
-        next.nextFirstTask = NextFirstTask(day: DayBoundary(next).day(containing: next.exportedAt), title: "复习")
         next.arrivals = [ArrivalRecord(day: DayBoundary(next).day(containing: next.exportedAt), arrivedAt: next.exportedAt)]
         try SQLiteTestAccess.execute("CREATE TRIGGER abort_arrival BEFORE UPDATE OF arrivals ON workspace BEGIN SELECT RAISE(ABORT, 'test'); END", at: url)
         #expect(throws: FocusDeskError.self) { try store.save(next) }

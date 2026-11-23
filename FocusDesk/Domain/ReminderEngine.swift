@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖工作区快照、注入时间、PresenceEvent 与 ReminderPace 的历史分界。
- * [OUTPUT]: 提供 ReminderEngine、ReminderOutput 与 ReminderStatistics。输出呈现、送达、撤回、到达与第一件事提交意图。
+ * [OUTPUT]: 提供 ReminderEngine、ReminderOutput 与 ReminderStatistics。输出呈现、送达、撤回与到达提交意图。
  * [POS]: 提醒的纯值状态机。外壳执行副作用，WorkspaceState 提交记录；引擎从新快照确认业务动作。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -15,8 +15,6 @@ struct ReminderOutput: Equatable, Sendable {
     var withdrawIDs: [UUID] = []
     /// 每个到达只输出一次；调用方负责可靠提交与失败重试。
     var arrivals: [ArrivalRecord] = []
-    /// 每次保存动作输出一次；调用方经 WorkspaceState 提交并可靠重试。
-    var nextFirstTask: NextFirstTask?
     /// 完整账本快照。调用方保存成功后再交付本次系统副作用。
     var ledger: [ReminderDayLedger] = []
 }
@@ -50,8 +48,6 @@ struct ReminderEngine: Sendable {
     private var delivered: [UUID: ReminderPrompt] = [:]
     private var shownPanel: ReminderPrompt?
     private var pendingActions: [UUID: ReminderAction] = [:]
-    private var pendingFirstTask: NextFirstTask?
-    private var firstTaskEmitted = false
     var pendingWithdrawals: Set<UUID> = []
     var ledgerHistory: [CalendarDay: ReminderDayLedger] = [:]
     var restoredSnoozeSeconds: TimeInterval = 0
@@ -159,10 +155,6 @@ struct ReminderEngine: Sendable {
             }
         }
         var output = ReminderOutput(presentation: lastPresentation)
-        if let pendingFirstTask, snapshot.nextFirstTask == pendingFirstTask {
-            countExecuted()
-            retireWrapUp()
-        }
         confirmArrivals(snapshot: snapshot, boundary: boundary, now: now, output: &output)
         let arrival = snapshot.arrivals.filter {
             $0.arrivedAt.timeIntervalSinceReferenceDate.isFinite && $0.arrivedAt <= now
@@ -217,8 +209,8 @@ struct ReminderEngine: Sendable {
         if var active = round {
             advanceRound(&active, preferences: preferences, now: now)
             if let level = active.level {
-                let prompt = makePrompt(round: active, level: level, snapshot: snapshot,
-                                        facts: facts, arrival: arrival, now: now, boundary: boundary)
+                let prompt = makePrompt(round: active, level: level, snapshot: snapshot, facts: facts,
+                                        arrival: arrival, now: now, cutoff: cutoff, boundary: boundary)
                 emit(&active, prompt: prompt, notificationsAvailable: notificationsAvailable, output: &output)
             } else { withdraw(active.id) }
             round = active
@@ -243,13 +235,9 @@ struct ReminderEngine: Sendable {
                 wrapUp = active
             }
         }
-        if pendingFirstTask != nil, !firstTaskEmitted {
-            output.nextFirstTask = pendingFirstTask
-            firstTaskEmitted = true
-        }
         let reminderSeverity: ReminderSeverity = round?.level == nil && wrapUp?.level == nil ? .normal : .attention
         let reminderHint: String?
-        if wrapUp?.level != nil { reminderHint = "临近收工 · 可以安排明天第一件事" }
+        if wrapUp?.level != nil { reminderHint = "临近收工" }
         else if round?.level != nil {
             reminderHint = round?.context.kind == .pause ? "暂停已有一段时间 · 可以继续专注" : "来到电脑前还未开始专注"
         } else { reminderHint = nil }
@@ -265,7 +253,7 @@ struct ReminderEngine: Sendable {
     }
 
     /// 业务动作只登记意图；只有后续快照改变计时状态，才结束回合并计为已执行。
-    /// dismiss/snooze 是本地动作；第一件事从输出提交，成功快照确认执行。
+    /// dismiss/snooze 是本地动作。收工提醒只陈述事实，唯一动作是关闭。
     mutating func handle(action: ReminderAction, for id: UUID, now: Date) {
         guard now.timeIntervalSinceReferenceDate.isFinite else { return }
         presence.advance(to: now)
@@ -289,17 +277,9 @@ struct ReminderEngine: Sendable {
             default: break
             }
         } else if wrapUp?.id == id {
-            switch action {
-            case .dismiss:
+            if action == .dismiss {
                 countIgnored()
                 retireWrapUp()
-            case .saveNextFirstTask(let title):
-                let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !trimmed.isEmpty, let statisticalDay {
-                    pendingFirstTask = NextFirstTask(day: statisticalDay.adding(days: 1), title: trimmed)
-                    firstTaskEmitted = false
-                }
-            default: break
             }
         }
     }
@@ -410,10 +390,11 @@ struct ReminderEngine: Sendable {
     }
 
     private func makePrompt(round: Round, level: ReminderLevel, snapshot: WorkspaceSnapshot,
-                            facts: ReminderDayFacts, arrival: ArrivalRecord?, now: Date,
+                            facts: ReminderDayFacts, arrival: ArrivalRecord?, now: Date, cutoff: Date,
                             boundary: DayBoundary) -> ReminderPrompt {
         let title: String
         let actions: [ReminderAction]
+        var since = round.context.date
         if round.context.kind == .pause {
             let name = facts.active?.title ?? "当前事项"
             let elapsed = TimeMath.formatDuration(max(0, now.timeIntervalSince(round.context.date)))
@@ -421,15 +402,36 @@ struct ReminderEngine: Sendable {
             actions = [.resume, .end]
         } else {
             let date = arrival?.arrivedAt ?? round.context.date
+            since = date
             title = "\(ReminderPresentation.clock(date, boundary: boundary))到电脑前，已过\(TimeMath.formatDuration(max(0, now.timeIntervalSince(date))))"
-            let next = snapshot.nextFirstTask.flatMap { $0.day == boundary.day(containing: now) ? $0.title : nil }
-            let suggestion = [next, facts.latestTitle].compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
-                .first { !$0.isEmpty }
+            let suggestion = facts.latestTitle.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .flatMap { $0.isEmpty ? nil : $0 }
             actions = suggestion.map { [.start(title: $0), .snooze] } ?? [.open, .snooze]
         }
+        let stakes = makeStakes(snapshot: snapshot, facts: facts, now: now, cutoff: cutoff)
         return ReminderPrompt(id: round.id, kind: round.context.kind, level: level, title: title,
                               detail: "\(ReminderPresentation.clock(round.context.date, boundary: boundary))起 · 第\(level.rawValue)次提醒",
-                              actions: actions)
+                              actions: actions, since: since, stakes: stakes.text, severity: stakes.severity)
+    }
+
+    /// 只陈述事实：目标或保底还差多少，距收工还有多久。
+    /// 配速越过红线且保底未达时改报保底，与菜单栏的保底文案同一口径。
+    private func makeStakes(snapshot: WorkspaceSnapshot, facts: ReminderDayFacts, now: Date,
+                            cutoff: Date) -> (text: String?, severity: ReminderSeverity) {
+        let measured = facts.totals(at: now).goal
+        var parts: [String] = []
+        var severity = ReminderSeverity.attention
+        if let goal = snapshot.dailyGoal, goal.isEnabled, goal.targetSeconds.isFinite, goal.targetSeconds > measured {
+            let floorRemaining = goal.floorSeconds.isFinite ? max(0, goal.floorSeconds - measured) : 0
+            if snapshot.reminderPreferences.paceColorEnabled, menuPaceSeverity == .critical, floorRemaining > 0 {
+                severity = .critical
+                parts.append("保底还差" + TimeMath.formatDuration(floorRemaining))
+            } else {
+                parts.append("今日目标还差" + TimeMath.formatDuration(goal.targetSeconds - measured))
+            }
+        }
+        if cutoff > now { parts.append("距收工" + TimeMath.formatDuration(cutoff.timeIntervalSince(now))) }
+        return (parts.isEmpty ? nil : parts.joined(separator: " · "), severity)
     }
 
     private func makeWrapUp(snapshot: WorkspaceSnapshot, facts: ReminderDayFacts, now: Date, cutoff: Date,
@@ -449,7 +451,7 @@ struct ReminderEngine: Sendable {
         details.append("已忽略\(statistics.ignoredRounds)轮")
         details.append("\(ReminderPresentation.clock(cutoff, boundary: boundary))收工")
         return ReminderPrompt(id: id, kind: .wrapUp, level: level, title: title,
-                              detail: details.joined(separator: " · "), actions: [.writeNextFirstTask])
+                              detail: details.joined(separator: " · "), actions: [])
     }
 
     // MARK: - 副作用去重与额度
@@ -542,8 +544,6 @@ struct ReminderEngine: Sendable {
     mutating func retireWrapUp() {
         if let wrapUp { withdraw(wrapUp.id) }
         wrapUp = nil
-        pendingFirstTask = nil
-        firstTaskEmitted = false
     }
 
     private mutating func countExecuted() {
@@ -600,7 +600,6 @@ struct ReminderEngine: Sendable {
         let endMinutes: Int
         let preferences: ReminderPreferences
         let goal: DailyGoal?
-        let nextFirstTask: NextFirstTask?
 
         init(_ snapshot: WorkspaceSnapshot) {
             timeZone = snapshot.timeZoneIdentifier
@@ -608,7 +607,6 @@ struct ReminderEngine: Sendable {
             endMinutes = snapshot.endOfDayMinutes
             preferences = snapshot.reminderPreferences
             goal = snapshot.dailyGoal
-            nextFirstTask = snapshot.nextFirstTask
         }
 
         func wrapUpChanged(from other: Self) -> Bool {

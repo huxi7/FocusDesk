@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖真实工作台、AppKit 布局与隔离的长期记录。
- * [OUTPUT]: 验证格式器复用、原生侧栏按钮位置与动画连续可见；显式测量交互耗时。
- * [POS]: 性能回归入口；同机同配置比较主线程耗时。
+ * [OUTPUT]: 验证格式器复用、原生侧栏按钮与动画；显式测量首屏、主线程延迟与交互耗时。
+ * [POS]: 性能回归入口；所有窗口固定在屏幕外，不激活应用。同机同配置比较主线程耗时。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
@@ -12,6 +12,125 @@ import Testing
 @Suite("回顾交互性能", .serialized)
 @MainActor
 struct ReviewPerformanceTests {
+    /// 原生窗口仍参与布局与排序，所有尺寸变化都保持在显示器之外。
+    private static let offscreenOrigin = NSPoint(x: -40_000, y: -40_000)
+
+    @Test("隔离宿主取消自动回屏，且不能取得用户焦点")
+    func offscreenHostStaysIsolated() {
+        _ = NSApplication.shared
+        let window = ReviewPerformanceWindow(contentRect: NSRect(origin: Self.offscreenOrigin, size: NSSize(width: 980, height: 680)),
+                                             styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        for width in [780.0, 980.0, 1200.0] {
+            window.setFrame(NSRect(origin: Self.offscreenOrigin, size: NSSize(width: width, height: 700)), display: false)
+            #expect(window.frame.origin == Self.offscreenOrigin)
+            #expect(NSScreen.screens.allSatisfy { !$0.frame.intersects(window.frame) })
+        }
+        #expect(!window.canBecomeKey && !window.canBecomeMain)
+    }
+
+    @Test("屏幕外原生窗口连续缩放与侧栏动画采样", .enabled(if: ProcessInfo.processInfo.environment["FOCUSDESK_LIVE_RESIZE"] != nil))
+    func liveWindowResize() async throws {
+        let app = NSApplication.shared
+        app.setActivationPolicy(.accessory)
+        let workspace = try PreviewWorkspace()
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let navigation = workspace.navigation
+        let content = WorkbenchView(controller: workspace.controller, plan: workspace.plan,
+                                    backup: try BackupService(directory: directory), navigation: navigation)
+        let window = ReviewPerformanceWindow(contentRect: NSRect(origin: Self.offscreenOrigin, size: NSSize(width: 980, height: 680)),
+                              styleMask: [.titled, .closable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.toolbarStyle = .unified
+        let hosting = NSHostingController(rootView: content)
+        window.contentViewController = hosting
+        try #require(NSScreen.screens.allSatisfy { !$0.frame.intersects(window.frame) }, "隔离失败时禁止呈现")
+        window.orderFrontRegardless()
+        defer { window.contentViewController = nil; window.close() }
+        hosting.view.layoutSubtreeIfNeeded()
+        let split = try #require(splitView(in: hosting.view))
+        let controller = try #require(split.delegate as? NSSplitViewController)
+        let sidebar = try #require(controller.splitViewItems.first { $0.behavior == .sidebar })
+        print("LIVE pid=\(ProcessInfo.processInfo.processIdentifier)")
+        for (name, page) in [("overview", WorkbenchPage.overview), ("preview", .preview), ("settings", .settings)] {
+            navigation.page = page
+            try await Task.sleep(for: .milliseconds(300))
+            var resizeTimes: [Double] = []
+            var intervals: [Double] = []
+            var previous = Date()
+            for index in 0..<150 {
+                let phase = Double(index % 75) / 74
+                let width = index < 75 ? 780 + phase * 420 : 1200 - phase * 420
+                let start = Date()
+                intervals.append(start.timeIntervalSince(previous) * 1000)
+                previous = start
+                window.setFrame(NSRect(origin: Self.offscreenOrigin, size: NSSize(width: width, height: 700)), display: true)
+                hosting.view.layoutSubtreeIfNeeded()
+                window.displayIfNeeded()
+                resizeTimes.append(Date().timeIntervalSince(start) * 1000)
+                try await Task.sleep(for: .milliseconds(8))
+            }
+            reportPerformance("live-\(name)-resize", samples: resizeTimes)
+            reportPerformance("live-\(name)-interval", samples: Array(intervals.dropFirst()))
+            let p95 = resizeTimes.sorted()[Int(Double(resizeTimes.count - 1) * 0.95)]
+            #expect(p95 < 1_000 / 60, "原生窗口布局 P95 应在 60 Hz 的一帧预算内：\(name) \(p95)ms")
+            #expect(NSScreen.screens.allSatisfy { !$0.frame.intersects(window.frame) }, "测试窗口不得进入任何显示器")
+            window.setContentSize(NSSize(width: 980, height: 680))
+            for cycle in 0..<4 {
+                var frameGaps: [Double] = []
+                var widths: [CGFloat] = []
+                var last = Date()
+                controller.toggleSidebar(nil)
+                let start = Date()
+                while Date().timeIntervalSince(start) < 0.65 {
+                    try await Task.sleep(for: .milliseconds(8))
+                    let now = Date()
+                    frameGaps.append(now.timeIntervalSince(last) * 1000)
+                    last = now
+                    widths.append(split.arrangedSubviews[0].frame.width)
+                }
+                reportPerformance("live-\(name)-sidebar-\(cycle)", samples: frameGaps)
+                print("LIVE widths=\(Set(widths.map { Int($0) }).count) collapsed=\(sidebar.isCollapsed)")
+            }
+        }
+    }
+
+    @Test("概览与预览的首屏和主线程响应基准", .enabled(if: ProcessInfo.processInfo.environment["FOCUSDESK_PERFORMANCE"] != nil))
+    func pageEntry() async throws {
+        _ = NSApplication.shared
+        let workspace = try PreviewWorkspace()
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let navigation = workspace.navigation
+        navigation.page = .settings
+        let content = WorkbenchView(controller: workspace.controller, plan: workspace.plan,
+                                    backup: try BackupService(directory: directory), navigation: navigation)
+        let window = ReviewPerformanceWindow(contentRect: NSRect(origin: Self.offscreenOrigin, size: NSSize(width: 980, height: 650)),
+                              styleMask: [.titled, .closable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let hosting = NSHostingController(rootView: content)
+        window.contentViewController = hosting
+        defer { window.contentViewController = nil; window.close() }
+        hosting.view.layoutSubtreeIfNeeded()
+        for page in [WorkbenchPage.overview, .preview, .overview, .preview] {
+            let entry = measureMilliseconds {
+                navigation.page = page
+                hosting.view.layoutSubtreeIfNeeded()
+                window.displayIfNeeded()
+            }
+            var latency: [Double] = []
+            for _ in 0..<50 {
+                let start = Date()
+                try await Task.sleep(for: .milliseconds(10))
+                latency.append(max(0, Date().timeIntervalSince(start) * 1000 - 10))
+            }
+            print("ENTRY \(page) first-layout=\(entry)ms")
+            reportPerformance("\(page)-main-thread-delay", samples: latency)
+        }
+    }
+
     @Test("复用格式器保留日期格式与时区隔离")
     func dateFormatsRemainIndependent() throws {
         let date = testDate("2026-11-01T07:30:00Z")
@@ -40,7 +159,7 @@ struct ReviewPerformanceTests {
         let content = WorkbenchView(controller: rig.controller,
                                     plan: FocusPlanController(workspace: rig.controller.workspace, now: { rig.clock.read().wall }),
                                     backup: try BackupService(directory: directory), navigation: navigation)
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 650),
+        let window = ReviewPerformanceWindow(contentRect: NSRect(origin: Self.offscreenOrigin, size: NSSize(width: 900, height: 650)),
                               styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
                               backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -97,7 +216,11 @@ struct ReviewPerformanceTests {
                         #expect(frame.minX >= sidebarFrame.minX)
                         #expect(frame.maxX <= sidebarFrame.maxX, "展开后按钮必须位于侧栏内部")
                     }
-                    #expect(Set(animationWidths.map { Int($0.rounded()) }).count > 2, "过渡期间保留侧栏宽度动画")
+                    // 屏幕外窗口可被系统跳过动画帧；只在真实可见时验证逐帧宽度。
+                    // 无论是否取动画帧，按钮身份、约束动画配置与收放终态都必须成立。
+                    if window.occlusionState.contains(.visible) {
+                        #expect(Set(animationWidths.map { Int($0.rounded()) }).count > 2, "过渡期间保留侧栏宽度动画")
+                    }
                 }
                 print("Toolbar identity verified page=\(page) width=\(width) category=\(categoryWidth)")
             }
@@ -134,7 +257,7 @@ struct ReviewPerformanceTests {
         let content = WorkbenchView(controller: controller,
                                     plan: FocusPlanController(workspace: controller.workspace, now: { now }),
                                     backup: backup, navigation: navigation)
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 980, height: 720),
+        let window = ReviewPerformanceWindow(contentRect: NSRect(origin: Self.offscreenOrigin, size: NSSize(width: 980, height: 720)),
                               styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
                               backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -199,4 +322,18 @@ struct ReviewPerformanceTests {
         if let split = view as? NSSplitView { return split }
         return view.subviews.lazy.compactMap { splitView(in: $0) }.first
     }
+}
+
+/// macOS 默认把普通窗口拉回可见屏幕。隔离宿主只取消这条自动定位规则。
+private final class ReviewPerformanceWindow: NSWindow {
+    private static let origin = NSPoint(x: -40_000, y: -40_000)
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
+        NSRect(origin: Self.origin, size: frameRect.size)
+    }
+    override func setFrame(_ frameRect: NSRect, display flag: Bool) {
+        super.setFrame(NSRect(origin: Self.origin, size: frameRect.size), display: flag)
+    }
+    override func setFrameOrigin(_ point: NSPoint) { super.setFrameOrigin(Self.origin) }
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
 }

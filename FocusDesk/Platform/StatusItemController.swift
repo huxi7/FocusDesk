@@ -1,18 +1,57 @@
 /**
- * [INPUT]: 依赖系统菜单栏按钮、MenuBarExtra 窗口与主动提醒面板。
- * [OUTPUT]: 实现 StatusPresenting；发布菜单栏值，主动提醒保持非激活。
+ * [INPUT]: 依赖系统菜单栏按钮、MenuBarExtra 窗口、共享圆角玻璃提醒宿主与 GoalRing 的脉冲帧数。
+ * [OUTPUT]: 实现 StatusPresenting 与 GoalPulsePresenting；发布菜单栏值与脉冲帧，主动提醒保持非激活。
+ *           向其他浮窗宿主公开状态项的屏幕位置与浮窗可见性变化。
  * [POS]: 正式装配不创建第二个状态项。独立测试可创建自己的状态项和宿主。
+ *        脉冲连续三拍、共两秒；只推进状态帧，不写呈现值。主线程串行执行刷新，同一时刻只有一个序列。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
 import SwiftUI
 
 @MainActor
-final class StatusItemController: NSObject, StatusPresenting {
+final class StatusItemController: NSObject, StatusPresenting, GoalPulsePresenting {
+    /// 一次达成脉冲的总时长。
+    static let pulseDuration: Duration = .seconds(2)
     let state = StatusPanelState()
     let panel = StatusPanel()
     let statusItem: NSStatusItem?
     var onReminderAction: ((UUID, ReminderAction) -> Void)?
+    /// 日常浮窗或提醒浮窗的可见性变化。仪式面板据此让位与恢复，不与它们叠放。
+    var onPanelVisibilityChange: (() -> Void)?
+    /// 日常浮窗或提醒浮窗正在显示。
+    var isPanelVisible: Bool { nativePanel?.isVisible == true || panel.isVisible }
+    /// 状态项在屏幕上的位置；其他浮窗宿主据此锚定。位置不可信时为 nil，调用方退到屏幕右上角。
+    /// 实测 macOS 27.2：MenuBarExtra 的状态项不由本进程的窗口承载，按钮窗口的位置不在菜单栏内。
+    /// 因此系统菜单栏装配下先核对按钮确实位于菜单栏，否则取日常浮窗上次出现的位置：它由系统锚在状态项下方。
+    var statusButtonScreenFrame: NSRect? {
+        if let button = statusButton, let window = button.window {
+            let frame = window.convertToScreen(button.convert(button.bounds, to: nil))
+            if !usesNativeMenuBar || Self.liesInMenuBar(frame, screens: NSScreen.screens.map { ($0.frame, $0.visibleFrame) }) {
+                return frame
+            }
+        }
+        guard let nativePanel else { return nil }
+        return Self.anchor(abovePanel: nativePanel.frame, screens: NSScreen.screens.map { ($0.frame, $0.visibleFrame) })
+    }
+
+    /// 浮窗上缘与菜单栏下缘的最大距离。超过它说明浮窗不在状态项下方。
+    static let panelAnchorTolerance: CGFloat = 16
+
+    /// 状态项位于某块屏幕的菜单栏内：中心在屏幕范围内，且不低于可见区域的上缘。
+    static func liesInMenuBar(_ frame: NSRect, screens: [(frame: NSRect, visibleFrame: NSRect)]) -> Bool {
+        guard !frame.isEmpty else { return false }
+        let center = NSPoint(x: frame.midX, y: frame.midY)
+        return screens.contains { $0.frame.contains(center) && $0.frame.maxY > $0.visibleFrame.maxY && center.y >= $0.visibleFrame.maxY }
+    }
+
+    /// 由日常浮窗的位置反推状态项的锚点：水平居中，上缘留出 anchoredFrame 使用的 4 点间隙。
+    /// 浮窗上缘不贴近菜单栏下缘时返回 nil。
+    static func anchor(abovePanel panel: NSRect, screens: [(frame: NSRect, visibleFrame: NSRect)]) -> NSRect? {
+        guard !panel.isEmpty, let screen = screens.first(where: { $0.frame.contains(NSPoint(x: panel.midX, y: panel.midY)) }),
+              abs(screen.visibleFrame.maxY - panel.maxY) <= panelAnchorTolerance else { return nil }
+        return NSRect(x: panel.midX, y: panel.maxY + 4, width: 0, height: 0)
+    }
     private let identity: AppIdentity
     private let statusBar: NSStatusBar
     private let usesNativeMenuBar: Bool
@@ -33,11 +72,19 @@ final class StatusItemController: NSObject, StatusPresenting {
     private var contrastObserver: NSObjectProtocol?
     private var resizing = false
     private var updatingTitle = false
+    private let pulseDuration: Duration
+    private let reducesMotion: () -> Bool
+    private var pulseTask: Task<Void, Never>?
+    private var goalAccessibilityValue: String?
 
-    init(identity: AppIdentity = .current, statusBar: NSStatusBar = .system, usesNativeMenuBar: Bool = false) {
+    init(identity: AppIdentity = .current, statusBar: NSStatusBar = .system, usesNativeMenuBar: Bool = false,
+         pulseDuration: Duration = StatusItemController.pulseDuration,
+         reducesMotion: @escaping () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }) {
         self.identity = identity
         self.statusBar = statusBar
         self.usesNativeMenuBar = usesNativeMenuBar
+        self.pulseDuration = pulseDuration
+        self.reducesMotion = reducesMotion
         statusItem = usesNativeMenuBar ? nil : statusBar.statusItem(withLength: NSStatusItem.variableLength)
         super.init()
         statusItem?.autosaveName = StatusItemTitle.autosaveName(identity: identity)
@@ -106,6 +153,27 @@ final class StatusItemController: NSObject, StatusPresenting {
         updateTitle()
     }
 
+    /// 重复调用从第 0 帧重新开始。“减少动态效果”开启时只保持静态强调帧。
+    func pulseGoalAchieved() {
+        pulseTask?.cancel()
+        let frames = reducesMotion() ? [GoalRing.staticPulseFrame]
+            : (0..<GoalRing.pulseBeatCount).flatMap { _ in Array(0..<GoalRing.pulseFrameCount) }
+        let hold = pulseDuration / frames.count
+        showPulseFrame(frames[0])
+        pulseTask = Task { [weak self] in
+            for next in frames.dropFirst().map(Optional.some) + [nil] {
+                // 被新的脉冲或 stop 取消后不再写帧，避免两个序列交错。
+                guard (try? await Task.sleep(for: hold)) != nil, !Task.isCancelled else { return }
+                self?.showPulseFrame(next)
+            }
+        }
+    }
+
+    private func showPulseFrame(_ frame: Int?) {
+        state.goalPulseFrame = frame
+        updateTitle()
+    }
+
     func openPanel() {
         nativePanel?.orderOut(nil)
         state.open()
@@ -129,13 +197,6 @@ final class StatusItemController: NSObject, StatusPresenting {
         if state.mode == .hidden { hidePanel() }
     }
 
-    /// 通知按钮已经表达输入意图；直接展开输入，不再回报一次相同动作。
-    func beginNextFirstTask(_ prompt: ReminderPrompt) {
-        state.beginNextFirstTask(prompt)
-        showPanel()
-        panel.requestInput()
-    }
-
     func closePanel() {
         let id = state.visiblePrompt?.id
         state.hide()
@@ -147,21 +208,14 @@ final class StatusItemController: NSObject, StatusPresenting {
     /// 计时动作已由原按钮成功提交，调用方只能消费回报，不能再次 start/end。
     func reportReminderAction(_ action: ReminderAction) {
         guard let id = state.prompt?.id else { return }
-        switch action {
-        case .writeNextFirstTask:
-            state.editNextFirstTask()
-            panel.requestInput()
-            onReminderAction?(id, action)
-        case .saveNextFirstTask:
-            // 保存属于集成方；成功后调用 dismissReminder，失败仍显示输入和统一错误。
-            onReminderAction?(id, action)
-        default:
-            dismissReminder(id)
-            onReminderAction?(id, action)
-        }
+        dismissReminder(id)
+        onReminderAction?(id, action)
     }
 
     func stop() {
+        pulseTask?.cancel()
+        pulseTask = nil
+        state.goalPulseFrame = nil
         removeClickMonitors()
         observers.forEach(NotificationCenter.default.removeObserver)
         observers.removeAll()
@@ -178,10 +232,13 @@ final class StatusItemController: NSObject, StatusPresenting {
     func nativePanelDidOpen() {
         hidePanel()
         state.open()
+        onPanelVisibilityChange?()
     }
 
     func nativePanelDidClose() {
         if state.mode == .ordinary { state.hide() }
+        // 系统在回调之后才撤下窗口；下一轮主循环再通知，读到的可见性才是关闭后的值。
+        Task { @MainActor [weak self] in self?.onPanelVisibilityChange?() }
     }
 
     private static func statusButton(in view: NSView) -> NSStatusBarButton? {
@@ -199,13 +256,16 @@ final class StatusItemController: NSObject, StatusPresenting {
         panel.orderFrontRegardless()
         installClickMonitors()
         updateTitle()
+        onPanelVisibilityChange?()
     }
 
     private func hidePanel() {
+        let wasVisible = panel.isVisible
         panel.orderOut(nil)
         panel.allowsInput = false
         removeClickMonitors()
         updateTitle()
+        if wasVisible { onPanelVisibilityChange?() }
     }
 
     private func updateTitle() {
@@ -215,14 +275,20 @@ final class StatusItemController: NSObject, StatusPresenting {
         let highlighted = state.mode != .hidden
         if button.isHighlighted != highlighted { button.highlight(highlighted) }
         button.effectiveAppearance.performAsCurrentDrawingAppearance {
-            let title = StatusItemTitle.make(presentation, identity: identity, highlighted: highlighted)
-            let alternateTitle = StatusItemTitle.make(presentation, identity: identity, highlighted: true)
+            let frame = state.goalPulseFrame
+            let title = StatusItemTitle.make(presentation, identity: identity, highlighted: highlighted, pulseFrame: frame)
+            let alternateTitle = StatusItemTitle.make(presentation, identity: identity, highlighted: true, pulseFrame: frame)
             if !button.attributedTitle.isEqual(to: title) { button.attributedTitle = title }
             if !button.attributedAlternateTitle.isEqual(to: alternateTitle) { button.attributedAlternateTitle = alternateTitle }
         }
         let label = StatusItemTitle.accessibilityLabel(presentation, identity: identity)
         if button.accessibilityLabel() != label { button.setAccessibilityLabel(label) }
         if button.toolTip != presentation.accessibilityText { button.toolTip = presentation.accessibilityText }
+        let value = presentation.goalProgress.map(GoalRing.accessibilityValue(progress:))
+        if goalAccessibilityValue != value {
+            goalAccessibilityValue = value
+            button.setAccessibilityValue(value)
+        }
     }
 
     private func resizeAndAnchor() {
@@ -233,9 +299,7 @@ final class StatusItemController: NSObject, StatusPresenting {
         let available = screen.visibleFrame
         let size = container.hosting.sizeThatFits(in: NSSize(width: 360, height: max(100, available.height - 8)))
         let anchor = window.convertToScreen(button.convert(button.bounds, to: nil))
-        let visible = Self.anchoredFrame(contentSize: size, anchor: anchor, visibleFrame: available)
-        let inset = StatusPanelContainer.drawingInset
-        let frame = visible.insetBy(dx: -inset, dy: -inset)
+        let frame = Self.anchoredFrame(contentSize: size, anchor: anchor, visibleFrame: available)
         if panel.frame != frame {
             panel.setFrame(frame, display: panel.isVisible)
             panel.contentView?.layoutSubtreeIfNeeded()

@@ -1,59 +1,78 @@
 /**
- * [INPUT]: 依赖 ReminderPrompt、StatusPanelState 草稿与 FocusDesign 间距。
- * [OUTPUT]: 显示提醒事实、关闭、稍后和明天第一件事编辑入口。
- * [POS]: 不复制原计时按钮；保存只发送标题，数据提交与错误由集成方负责。
+ * [INPUT]: 依赖 ReminderPrompt 的计数起点、代价事实与颜色等级，HeroDuration 的大号时长，FocusDesign 的浮窗间距。
+ * [OUTPUT]: 提供提醒浮窗的主体 MenuReminderHeader 与等级色 ReminderSeverity.tint。
+ * [POS]: 提醒模式下浮窗的视觉中心。逐秒计数未专注或暂停的时长，随后是代价事实与来历。
+ *        只陈述事实：紧迫感来自正在走的数字，不来自评价。
+ *        不复制计时按钮；“稍后”是唯一的额外动作。收工提醒没有计数，只写标题与事实。
+ *        只接收值与一个动作回调，开发预览直接装入。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
 
+extension ReminderSeverity {
+    /// 与菜单栏提示同一组系统语义色。
+    var tint: Color {
+        switch self {
+        case .normal: .primary
+        case .attention: .orange
+        case .critical: .red
+        }
+    }
+}
+
 struct MenuReminderHeader: View {
-    @Bindable var state: StatusPanelState
     let prompt: ReminderPrompt
     let action: (ReminderAction) -> Void
-    @FocusState private var focused: Bool
+
+    /// 计数的刷新间隔，秒。
+    private static let tick: TimeInterval = 1
 
     var body: some View {
-        VStack(alignment: .leading, spacing: FocusDesign.PanelSpace.row) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: FocusDesign.Space.tight) {
-                    Text(prompt.title).font(.headline).fixedSize(horizontal: false, vertical: true)
-                    Text(prompt.detail).font(.callout).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+        VStack(alignment: .leading, spacing: FocusDesign.Space.control) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(Self.caption(prompt.kind)).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("reminder.caption")
                 Spacer(minLength: FocusDesign.Space.control)
                 Button("关闭提醒", systemImage: "xmark") { action(.dismiss) }
                     .labelStyle(.iconOnly).buttonStyle(.borderless)
                     .accessibilityIdentifier("reminder.dismiss")
             }
-            if state.isEditingNextFirstTask {
-                TextField("明天第一件事", text: $state.nextFirstTaskTitle)
-                    .textFieldStyle(.roundedBorder).focused($focused)
-                    .accessibilityLabel("明天第一件事").accessibilityIdentifier("reminder.nextFirstTask")
-                    .onSubmit(save)
-                    .onAppear { focused = true }
-                HStack {
-                    Spacer()
-                    Button("保存", action: save)
-                        .disabled(state.nextFirstTaskTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        .accessibilityIdentifier("reminder.saveNextFirstTask")
+            if let since = prompt.since {
+                TimelineView(.periodic(from: .now, by: Self.tick)) { context in
+                    let elapsed = TimeMath.clockDuration(context.date.timeIntervalSince(since))
+                    Text(HeroDuration.styled(elapsed)).foregroundStyle(prompt.severity.tint)
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                        .accessibilityLabel(Self.caption(prompt.kind)).accessibilityValue(elapsed)
+                        .accessibilityIdentifier("reminder.elapsed")
                 }
-            } else if prompt.actions.contains(.snooze) || prompt.actions.contains(.writeNextFirstTask) {
-                HStack(spacing: FocusDesign.PanelSpace.row) {
-                    if prompt.actions.contains(.snooze) {
-                        Button("稍后") { action(.snooze) }.accessibilityIdentifier("reminder.snooze")
-                    }
-                    if prompt.actions.contains(.writeNextFirstTask) {
-                        Button("明天第一件事") { action(.writeNextFirstTask) }
-                            .accessibilityIdentifier("reminder.writeNextFirstTask")
-                    }
+            } else {
+                Text(prompt.title).font(FocusDesign.title).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("reminder.title")
+            }
+            if let stakes = prompt.stakes {
+                Text(stakes).font(.callout.weight(.medium)).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("reminder.stakes")
+            }
+            HStack(alignment: .firstTextBaseline, spacing: FocusDesign.PanelSpace.row) {
+                Text(prompt.detail).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("reminder.detail")
+                Spacer(minLength: 0)
+                if prompt.actions.contains(.snooze) {
+                    Button("30 分钟后再提醒") { action(.snooze) }
+                        .font(.caption).buttonStyle(.borderless).fixedSize()
+                        .help("在场满 30 分钟后重新提醒")
+                        .accessibilityIdentifier("reminder.snooze")
                 }
             }
         }
     }
 
-    private func save() {
-        let title = state.nextFirstTaskTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !title.isEmpty else { return }
-        action(.saveNextFirstTask(title: title))
+    static func caption(_ kind: ReminderKind) -> String {
+        switch kind {
+        case .start: "还没开始专注"
+        case .pause: "暂停已持续"
+        case .wrapUp: "临近收工"
+        }
     }
 }

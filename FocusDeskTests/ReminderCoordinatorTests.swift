@@ -144,7 +144,7 @@ struct ReminderCoordinatorTests {
         } else {
             #expect(rig.controller.currentSession?.status == .running)
             #expect(rig.controller.currentSession?.segments.count == (actionName == "start" ? 1 : 2))
-            #expect(after.sessions.count == 1)
+            #expect(after.sessions.count == (actionName == "start" ? 2 : 1), "开工在昨天的种子记录之外新建一条")
         }
     }
 
@@ -216,51 +216,28 @@ struct ReminderCoordinatorTests {
         #expect(rig.store.snapshot == rig.controller.snapshot)
     }
 
-    @Test("明日输入固定原统计日的明天，跨收工和日界后保存或关闭恢复被挡浮窗", arguments: [false, true])
-    func writingSurvivesCutoffAndDayBoundary(_ close: Bool) throws {
+    @Test("收工提醒没有动作，只有关闭撤回它并记一轮忽略")
+    func wrapUpOnlyAcceptsDismiss() throws {
         let rig = try CoordinatorRig(now: testDate("2026-11-02T23:00:00Z"), wrapUp: true)
         defer { rig.coordinator.stop() }
         rig.coordinator.start()
         rig.advance(minutes: 1)
         let wrap = try #require(rig.notifications.delivered.first?.prompt)
-        #expect(wrap.kind == .wrapUp)
-        rig.notifications.onAction?(wrap.id, .writeNextFirstTask)
-        #expect(rig.presenter.writing.last?.id == wrap.id)
-        let originalDay = DayBoundary(rig.controller.snapshot).day(containing: rig.controller.now)
-        let nextMorning = testDate("2026-11-03T04:01:00Z")
-        rig.clock.advance(nextMorning.timeIntervalSince(rig.clock.read().wall))
-        rig.coordinator.refresh()
-        #expect(!rig.presenter.dismissed.contains(wrap.id))
-        try rig.controller.recordArrival(ArrivalRecord(day: originalDay.adding(days: 1), arrivedAt: nextMorning))
-        rig.coordinator.refresh()
-        rig.advance(minutes: 6)
-        let next = try #require(rig.notifications.delivered.last?.prompt)
-        #expect(next.kind == .start && next.id != wrap.id)
-        // 关闭另一轮通知不能收走仍在输入的旧收工草稿。
-        rig.notifications.onAction?(next.id, .dismiss)
-        #expect(!rig.presenter.dismissed.contains(wrap.id))
-        try rig.controller.start(title: "早晨事项", categoryID: nil)
-        rig.clock.advance(60)
-        try rig.controller.pause()
-        rig.coordinator.refresh()
-        rig.advance(minutes: 3)
-        let blocked = try #require(rig.notifications.delivered.last?.prompt)
-        #expect(blocked.kind == .pause)
-        #expect(!rig.presenter.panels.contains { $0.prompt.id == blocked.id })
-        if close { rig.presenter.onReminderAction?(wrap.id, .dismiss) }
-        else {
-            let before = rig.controller.snapshot
-            rig.store.failSaves = true
-            rig.presenter.onReminderAction?(wrap.id, .saveNextFirstTask(title: "明日复习"))
-            #expect(rig.controller.snapshot == before)
-            #expect(!rig.presenter.dismissed.contains(wrap.id))
-            #expect(!rig.presenter.panels.contains { $0.prompt.id == blocked.id })
-            rig.store.failSaves = false
-            rig.presenter.onReminderAction?(wrap.id, .saveNextFirstTask(title: "  明日复习  "))
-            #expect(rig.controller.snapshot.nextFirstTask == NextFirstTask(day: originalDay.adding(days: 1), title: "明日复习"))
-        }
-        #expect(rig.presenter.panels.last?.prompt.id == blocked.id)
+        #expect(wrap.kind == .wrapUp && wrap.actions.isEmpty && wrap.since == nil)
+        let sessions = rig.controller.snapshot.sessions
+        // 稍后只属于开工提醒；点开通知本体只打开普通浮窗。两者都不结束收工轮次。
+        rig.notifications.onAction?(wrap.id, .snooze)
+        rig.notifications.onAction?(wrap.id, .open)
+        #expect(rig.presenter.opened == 1)
+        #expect(rig.controller.snapshot.sessions == sessions && rig.controller.currentSession == nil)
+        #expect(!rig.notifications.withdrawn.contains(wrap.id))
+        #expect(rig.controller.snapshot.reminderLedger.first?.ignoredRounds == 0)
+        #expect(rig.controller.snapshot.reminderLedger.first?.executedRounds == 0)
+        rig.notifications.onAction?(wrap.id, .dismiss)
+        #expect(rig.notifications.withdrawn.contains(wrap.id))
         #expect(rig.presenter.dismissed.contains(wrap.id))
+        #expect(rig.controller.snapshot.reminderLedger.first?.ignoredRounds == 1)
+        #expect(rig.store.snapshot == rig.controller.snapshot)
     }
 
     @Test("隔离模式只呈现，不提交、启动系统来源或接触通知授权")
@@ -273,12 +250,12 @@ struct ReminderCoordinatorTests {
         rig.advance(minutes: 10)
         rig.presence.emit(PresenceEvent(date: rig.clock.read().wall, state: .away))
         rig.notifications.onAction?(UUID(), .start(title: "不应开始"))
-        rig.presenter.onReminderAction?(UUID(), .saveNextFirstTask(title: "不应保存"))
+        rig.presenter.onReminderAction?(UUID(), .dismiss)
         #expect(!rig.presenter.rendered.isEmpty)
         #expect(rig.store.saveAttempts == attempts && rig.controller.snapshot == original)
         #expect(rig.presence.starts == 0 && rig.notifications.availabilityReads == 0)
         #expect(rig.notifications.delivered.isEmpty && rig.notifications.withdrawn.isEmpty)
-        #expect(rig.presenter.panels.isEmpty && rig.presenter.writing.isEmpty && rig.presenter.opened == 0)
+        #expect(rig.presenter.panels.isEmpty && rig.presenter.dismissed.isEmpty && rig.presenter.opened == 0)
     }
 
     @Test("在场账本每分钟保存，退出强制检查点保存不足一分钟余数")
@@ -411,24 +388,23 @@ struct ReminderCoordinatorTests {
         #expect(rig.notifications.delivered.isEmpty && rig.presenter.panels.isEmpty)
     }
 
-    @Test("恢复备份收起旧收工草稿，旧保存回调不能覆盖导入的首件事项")
-    func replacementInvalidatesOldFirstTaskDraft() throws {
+    @Test("恢复备份收起旧收工提醒，旧浮窗回调不能改写导入的工作区")
+    func replacementInvalidatesOldWrapUpPrompt() throws {
         let rig = try CoordinatorRig(now: testDate("2026-11-02T23:00:00Z"), wrapUp: true)
         defer { rig.coordinator.stop() }
         rig.coordinator.start()
         rig.advance(minutes: 1)
         let prompt = try #require(rig.notifications.delivered.first?.prompt)
-        rig.notifications.onAction?(prompt.id, .writeNextFirstTask)
-        #expect(rig.presenter.writing.last?.id == prompt.id)
-        var incoming = WorkspaceSnapshot.empty(now: rig.controller.now, timeZone: TimeZone(secondsFromGMT: 0)!)
-        incoming.nextFirstTask = NextFirstTask(day: DayBoundary(incoming).day(containing: rig.controller.now).adding(days: 1),
-                                              title: "从备份恢复的安排")
+        #expect(prompt.kind == .wrapUp)
+        let incoming = WorkspaceSnapshot.empty(now: rig.controller.now, timeZone: TimeZone(secondsFromGMT: 0)!)
         try rig.controller.replace(with: incoming)
         // 旧浮窗的回调先于观察刷新到达，也不能写进新的工作区。
-        rig.presenter.onReminderAction?(prompt.id, .saveNextFirstTask(title: "旧草稿"))
+        rig.presenter.onReminderAction?(prompt.id, .dismiss)
         #expect(rig.presenter.dismissed.contains(prompt.id))
-        #expect(rig.controller.snapshot.nextFirstTask == incoming.nextFirstTask)
+        #expect(rig.notifications.withdrawn.contains(prompt.id))
+        #expect(rig.controller.snapshot.sessions.isEmpty)
         #expect(rig.controller.snapshot.arrivals.isEmpty)
+        #expect(rig.controller.snapshot.reminderLedger.allSatisfy { $0.ignoredRounds == 0 })
     }
 
     @Test("替换保存失败保留原提醒轮次和替换标识")
@@ -566,8 +542,10 @@ private final class CoordinatorRig {
             initial.reminderPreferences.wrapUpEnabled = wrapUp
             initial.reminderPreferences.paceColorEnabled = false
             let day = DayBoundary(initial).day(containing: now)
-            initial.nextFirstTask = NextFirstTask(day: day, title: "继续复习")
             if arrived { initial.arrivals = [ArrivalRecord(day: day, arrivedAt: now)] }
+            // 开工建议只取最近记录：种一条昨天的同名记录，不计入今日专注。
+            initial.sessions = [endedSession(title: "继续复习", start: now.addingTimeInterval(-86400),
+                                             end: now.addingTimeInterval(-86100))]
             if paused {
                 var session = endedSession(title: "原事项", start: now.addingTimeInterval(-60), end: now)
                 session.status = .paused
@@ -626,7 +604,6 @@ private final class CoordinatorPresenter: StatusPresenting {
     var onReminderAction: ((UUID, ReminderAction) -> Void)?
     var rendered: [MenuBarPresentation] = []
     var panels: [CoordinatorDelivery] = []
-    var writing: [ReminderPrompt] = []
     var dismissed: [UUID] = []
     var opened = 0
     init(store: MemorySessionStore) { self.store = store }
@@ -634,5 +611,4 @@ private final class CoordinatorPresenter: StatusPresenting {
     func openPanel() { opened += 1 }
     func presentReminder(_ prompt: ReminderPrompt) { panels.append(CoordinatorDelivery(prompt: prompt, snapshot: store.snapshot)) }
     func dismissReminder(_ id: UUID) { dismissed.append(id) }
-    func beginNextFirstTask(_ prompt: ReminderPrompt) { writing.append(prompt) }
 }

@@ -96,7 +96,7 @@ struct ReminderEngineDeliveryTests {
         #expect(prompt.kind == .wrapUp)
         #expect(prompt.title == "今日专注25分 · 目标6时0分")
         #expect(prompt.detail == "保底还差1时35分 · 已忽略0轮 · 20:00收工")
-        #expect(prompt.actions == [.writeNextFirstTask])
+        #expect(prompt.actions == [])
         #expect(rig.evaluate().presentation.severity == .normal)
         let after = rig.advance(31 * 60)
         #expect(after.flatMap(\.notifications).isEmpty)
@@ -154,7 +154,7 @@ struct ReminderEngineDeliveryTests {
         #expect(outputs.flatMap(\.arrivals).isEmpty)
     }
 
-    @Test("只有显式关闭才计忽略，收工如实列出轮数")
+    @Test("只有显式关闭才计忽略，收工如实列出轮数；收工轮次只认关闭")
     func ignoredRoundSummary() throws {
         var rig = ReminderEngineHarness(at: "2026-11-09T22:00:00Z")
         rig.snapshot.reminderPreferences.wrapUpEnabled = true
@@ -166,18 +166,17 @@ struct ReminderEngineDeliveryTests {
         #expect(rig.engine.statistics.ignoredRounds == 1)
         let wrap = try #require(rig.advance(45 * 60).flatMap(\.notifications).first)
         #expect(wrap.detail.contains("已忽略1轮"))
-        rig.engine.handle(action: .writeNextFirstTask, for: wrap.id, now: rig.now)
+        // 收工提醒没有业务动作：关闭以外的动作不计数，也不退役轮次。
+        for action in [ReminderAction.snooze, .resume, .end, .start(title: "明天阅读"), .open] {
+            rig.engine.handle(action: action, for: wrap.id, now: rig.now)
+        }
+        #expect(!rig.evaluate().withdrawIDs.contains(wrap.id))
         #expect(rig.engine.statistics.executedRounds == 0)
-        rig.engine.handle(action: .saveNextFirstTask(title: "明天阅读"), for: wrap.id, now: rig.now)
-        let intent = try #require(rig.evaluate().nextFirstTask)
-        #expect(intent.day == DayBoundary(rig.snapshot).day(containing: rig.now).adding(days: 1))
+        #expect(rig.engine.statistics.ignoredRounds == 1)
+        rig.engine.handle(action: .dismiss, for: wrap.id, now: rig.now)
+        #expect(rig.evaluate().withdrawIDs.contains(wrap.id))
         #expect(rig.engine.statistics.executedRounds == 0)
-        #expect(rig.evaluate().nextFirstTask == nil)
-        #expect(rig.snapshot.nextFirstTask == nil)
-        rig.snapshot.nextFirstTask = intent
-        let committed = rig.evaluate()
-        #expect(rig.engine.statistics.executedRounds == 1)
-        #expect(committed.withdrawIDs.contains(wrap.id))
+        #expect(rig.engine.statistics.ignoredRounds == 2)
     }
 
     @Test("时钟按统计时区书写")

@@ -33,7 +33,6 @@ final class ReminderCoordinator {
     private var pendingNotifications: [UUID: ReminderPrompt] = [:]
     private var pendingPanel: ReminderPrompt?
     private var prompts: [UUID: PromptContext] = [:]
-    private var writingContext: PromptContext?
     private var initialArrivalDay: CalendarDay?
 
     init(controller: SessionController, presence: any PresenceSource,
@@ -99,7 +98,6 @@ final class ReminderCoordinator {
         prompts.removeAll()
         pendingNotifications.removeAll()
         pendingPanel = nil
-        writingContext = nil
     }
 
     /// 在场事件和用户动作立即求值；标签时钟负责低频定时求值。
@@ -117,11 +115,8 @@ final class ReminderCoordinator {
             pendingNotifications[id] = nil
             if pendingPanel?.id == id { pendingPanel = nil }
             notifications.withdraw(id)
-            // 用户已经主动输入时，收工和日界不收走这份草稿。
-            if writingContext?.prompt.id != id {
-                presenter.dismissReminder(id)
-                prompts[id] = nil
-            }
+            presenter.dismissReminder(id)
+            prompts[id] = nil
         }
         for prompt in output.notifications {
             remember(prompt)
@@ -238,7 +233,7 @@ final class ReminderCoordinator {
         guard presence.current.state == .present else { return }
         for prompt in pendingNotifications.values { notifications.deliver(prompt) }
         pendingNotifications.removeAll()
-        if writingContext == nil, let prompt = pendingPanel {
+        if let prompt = pendingPanel {
             presenter.presentReminder(prompt)
             pendingPanel = nil
         }
@@ -256,7 +251,7 @@ final class ReminderCoordinator {
         // 系统通知可能来自旧状态，先撤回已经失效的提醒。
         // 浮窗的原计时按钮已经提交，必须先确认动作再读新快照。
         if source == .notification { refresh() }
-        guard let context = writingContext?.prompt.id == id ? writingContext : prompts[id] else { return }
+        guard let context = prompts[id] else { return }
 
         switch action {
         case .resume, .end, .start:
@@ -273,31 +268,11 @@ final class ReminderCoordinator {
             engine.handle(action: action, for: id, now: controller.now)
         case .dismiss:
             engine.handle(action: action, for: id, now: controller.now)
-            if writingContext?.prompt.id == id { writingContext = nil }
             notifications.withdraw(id)
             presenter.dismissReminder(id)
             prompts[id] = nil
         case .open:
             presenter.openPanel()
-        case .writeNextFirstTask:
-            guard context.prompt.kind == .wrapUp else { return }
-            if let writingContext, writingContext.prompt.id != id {
-                presenter.beginNextFirstTask(writingContext.prompt)
-                return
-            }
-            writingContext = context
-            if source == .notification { presenter.beginNextFirstTask(context.prompt) }
-        case .saveNextFirstTask(let title):
-            guard context.prompt.kind == .wrapUp,
-                  !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-            guard controller.perform({
-                try controller.saveNextFirstTask(title, for: context.day.adding(days: 1))
-            }) else { return }
-            engine.handle(action: action, for: id, now: controller.now)
-            writingContext = nil
-            notifications.withdraw(id)
-            presenter.dismissReminder(id)
-            prompts[id] = nil
         }
         refresh()
     }

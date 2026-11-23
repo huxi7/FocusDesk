@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖快照片段、每日目标、TimeMath 时长格式与 ReminderContract 的菜单栏值。
- * [OUTPUT]: 提供日内贡献缓存、菜单栏事实和提示原因。关闭配速不切换保底文案。
+ * [OUTPUT]: 提供日内贡献缓存、菜单栏事实、提示原因与今日目标进度。关闭配速不切换保底文案。
  * [POS]: 引擎的只读呈现层。关闭片段缓存，开放片段按 now 延伸；不写计时记录。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -78,14 +78,20 @@ enum ReminderPresentation {
                      cachedPaceSeverity: ReminderSeverity? = nil, reminderHint: String? = nil) -> MenuBarPresentation {
         let preferences = snapshot.reminderPreferences
         var hint: String?
+        var goalProgress: Double?
         func result(_ text: String, _ severity: ReminderSeverity, _ accessibility: String) -> MenuBarPresentation {
             MenuBarPresentation(text: text, severity: severity, style: preferences.alertStyle,
-                                accessibilityText: accessibility + (hint.map { "，" + $0 } ?? ""), hint: hint)
+                                accessibilityText: accessibility + (hint.map { "，" + $0 } ?? ""), hint: hint,
+                                goalProgress: goalProgress)
         }
         if snapshot.recovery?.isPending == true {
             return result("待确认", .normal, "FocusDesk，计时待确认")
         }
         let totals = facts.totals(at: now)
+        // 目标环在计时、暂停与空闲时都显示；进度不受收工钟点影响。
+        if let goal = snapshot.dailyGoal, goal.isEnabled, goal.targetSeconds.isFinite, goal.targetSeconds > 0 {
+            goalProgress = min(1, max(0, totals.goal / goal.targetSeconds))
+        }
         let paceSeverity = preferences.paceColorEnabled
             ? (cachedPaceSeverity ?? pace(goal: snapshot.dailyGoal, contribution: totals.goal,
                                           remainingTime: cutoff.timeIntervalSince(now), thresholds: thresholds)) : .normal

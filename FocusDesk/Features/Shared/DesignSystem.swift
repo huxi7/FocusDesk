@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖系统语义颜色、字体、原生 GroupBox 与 SwiftUI 布局。
- * [OUTPUT]: 提供单层 12 点卡片边距；字段沿用控件固有高度。
+ * [OUTPUT]: 提供共享边距、字体与紧凑达成小卡的尺寸、圆章几何和系统强调色；字段沿用控件固有高度。
  * [POS]: 工作台与设置共用卡片；浮窗四边外边距共用 16 点常量。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -23,6 +23,29 @@ enum FocusDesign {
         static let group: CGFloat = 16
         static let edge: CGFloat = 16
         static let cornerRadius: CGFloat = 20
+    }
+
+    // MARK: - 达成庆祝
+    enum CelebrationStyle {
+        static let width: CGFloat = 224
+        static let height: CGFloat = 96
+        /// 圆章的画布。四周各留 8 点给波纹。
+        static let symbolSide: CGFloat = 64
+        /// 圆章外径。圆章到卡片左、上、下三边的可见留白同为 24 点。
+        static let sealDiameter: CGFloat = 48
+        /// 画环阶段的线宽。满环后向内加粗，直到成为实心圆章。
+        static let ringLineWidth: CGFloat = 4
+        static let checkSide: CGFloat = 28
+        static let checkLineWidth: CGFloat = 3.5
+        static let accent = Color.accentColor
+        /// 圆章下方的同色软影：不透明度、模糊半径与下移量。
+        static let sealShadowOpacity = 0.25
+        static let sealShadowRadius: CGFloat = 4
+        static let sealShadowOffset: CGFloat = 2
+        /// 实心圆章上的对勾，与系统强调色按钮上的文字同色。
+        static let onAccent = Color.white
+        static let titleFont = FocusDesign.title
+        static let detailFont = Font.callout
     }
 
     static let cornerRadius: CGFloat = 12

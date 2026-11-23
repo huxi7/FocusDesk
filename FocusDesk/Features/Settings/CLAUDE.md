@@ -5,10 +5,10 @@ SettingsView.swift: 设置页外壳。工具栏分段控件切换显示、提醒
 SettingsForm.swift: 唯一保存边界。按字段提交并记录失败，偏好绑定始终回读快照；失败文案归属字段行。
 SettingsControls.swift: 分区滚动页、唯一字段行、开关、数值步进与参数停用修饰。数值回车或失焦后提交。
 DisplaySettings.swift: 显示分区。菜单栏卡片首行是预览，其后为显示内容、提示样式与配速；启动卡片含登录时打开。
-MenuBarPreview.swift: 以固定暂停示例喂给 MenuBarLabel，文案经 ReminderPresentation.menu 生成；不读取用户记录。
+MenuBarPreview.swift: 以固定暂停示例喂给 MenuBarLabel，文案经 ReminderPresentation.menu 生成；示例带一小时目标，预览显示目标环；不读取用户记录。
 PaceSettings.swift: 配速提示开关与默认折叠的配速分界。自动与手动共用两行分界，自动时只读。
 ReminderSettings.swift: 提醒分区。开工、暂停、收工的开关与分钟数同排；收工时间只读并跳到计划页；提醒间隔。
-TimeSettings.swift: 时间分区。一天开始于可选 00:00 至 06:00；统计时区与仪式触发时刻只读。
+TimeSettings.swift: 时间分区。一天开始于可选 00:00 至 06:00；统计时区与仪式触发时刻只读，仪式触发时刻取收工钟点。
 DataSettings.swift: 数据分区。最近成功备份、导出与恢复入口、信息图标内的保留规则、版本与统计时区合并行。
 BackupTransfer.swift: 导出与导入的文件面板和后台动作。先读取校验，再暂停并保护，保护成功才发布待确认导入。
 ImportReview.swift: 展示目标、保底、收工、偏好、首件事项和到达影响；替换时核对完整保护基线。
@@ -25,7 +25,7 @@ ImportReview.swift: 展示目标、保底、收工、偏好、首件事项和到
 切换自动与手动分界不移动布局；手动分界限定橙线小于红线。
 菜单栏预览不写解释文案；修改显示偏好后立即变化。
 设置页不编辑分类，也不编辑目标。分类在分类页，目标与收工钟点在计划页。
-仪式触发时刻固定显示 23:00；本阶段不实现仪式逻辑。
+仪式触发时刻显示收工钟点，不单独配置；收工钟点在计划页修改。
 登录项状态在页面出现和应用激活时从系统回读；需要批准时提供打开登录项设置。
 偏好保存在 SQLite 快照，不另存 UserDefaults。
 备份动作的状态由设置页持有；切换分区不中断后台动作。

@@ -60,7 +60,7 @@ final class SystemReminderNotificationCenter: ReminderNotificationCenter {
 // MARK: - 动作与跨隔离区数据
 
 enum ReminderNotificationButton: String, CaseIterable, Sendable {
-    case resume, end, start, snooze, writeNextFirstTask
+    case resume, end, start, snooze
 
     var title: String {
         switch self {
@@ -68,7 +68,6 @@ enum ReminderNotificationButton: String, CaseIterable, Sendable {
         case .end: "结束"
         case .start: "开始"
         case .snooze: "稍后"
-        case .writeNextFirstTask: "写下明天第一件事"
         }
     }
 
@@ -76,7 +75,7 @@ enum ReminderNotificationButton: String, CaseIterable, Sendable {
         switch kind {
         case .pause: [.resume, .end]
         case .start: [.start, .snooze]
-        case .wrapUp: [.writeNextFirstTask]
+        case .wrapUp: []
         }
     }
 
@@ -85,7 +84,6 @@ enum ReminderNotificationButton: String, CaseIterable, Sendable {
         case .resume: .resume
         case .end: .end
         case .snooze: .snooze
-        case .writeNextFirstTask: .writeNextFirstTask
         case .start:
             if let startTitle, !startTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 .start(title: startTitle)

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 Foundation 与 DayBoundary 的公历统计日、日界和分钟钟点反解。
- * [OUTPUT]: 提供菜单栏与提醒偏好 ReminderPreferences、明天第一件事 NextFirstTask、到达记录 ArrivalRecord，以及统计日收工时刻 DayBoundary.endOfDay。
+ * [OUTPUT]: 提供菜单栏与提醒偏好 ReminderPreferences、到达记录 ArrivalRecord，以及统计日收工时刻 DayBoundary.endOfDay。
  * [POS]: 第一阶段的数据契约，随 WorkspaceSnapshot 保存。范围常量供界面与 SnapshotValidator 共用；持久化与版本由 Persistence 负责。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -70,12 +70,6 @@ extension ReminderPreferences {
         wrapUpEnabled = try read(.wrapUpEnabled, fallback.wrapUpEnabled)
         wrapUpLeadMinutes = try read(.wrapUpLeadMinutes, fallback.wrapUpLeadMinutes)
     }
-}
-
-/// 收工时写下的“明天第一件事”。只在 day 这个统计日预填开始表单和开工提醒。
-struct NextFirstTask: Codable, Equatable, Sendable {
-    var day: CalendarDay
-    var title: String
 }
 
 /// 统计日内第一次“离开 ≥ 3 小时后回来”的时刻；每个统计日至多一条。

@@ -75,12 +75,11 @@ struct WorkspaceSnapshot: Codable, Equatable, Sendable {
     var dailyGoal: DailyGoal?
     var countdowns: [CountdownRecord] = []
     var reminderPreferences = ReminderPreferences()
-    var nextFirstTask: NextFirstTask?
     /// 按统计日升序，每日至多一条；修改日界按原始到达时刻重新归日。
     var arrivals: [ArrivalRecord] = []
     /// 实际统计日的额度历史；切换日界不重归日账本。
     var reminderLedger: [ReminderDayLedger] = []
-    /// V5 引入。第二阶段读取；本阶段只迁移与往返。
+    /// V5 引入。RitualRule 读取，completeRitual 与 markCelebrated 写入。
     var ritualState = RitualState()
 
     /// 收工钟点；没有目标配置时取默认值。目标停用时仍然有效。
@@ -122,7 +121,7 @@ struct DailySummary {
 extension WorkspaceSnapshot {
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, exportedAt, timeZoneIdentifier, dayStartHour, categories, sessions, recovery, dailyGoal, countdowns
-        case reminderPreferences, nextFirstTask, arrivals, reminderLedger, ritualState
+        case reminderPreferences, arrivals, reminderLedger, ritualState
     }
 
     init(from decoder: Decoder) throws {
@@ -145,7 +144,7 @@ extension WorkspaceSnapshot {
         countdowns = version == 1 ? [] : try values.decode([CountdownRecord].self, forKey: .countdowns)
         // 旧备份补齐默认值；存在的字段仍须通过完整校验。
         reminderPreferences = try values.decodeIfPresent(ReminderPreferences.self, forKey: .reminderPreferences) ?? ReminderPreferences()
-        nextFirstTask = try values.decodeIfPresent(NextFirstTask.self, forKey: .nextFirstTask)
+        // 旧备份里的 nextFirstTask 键不再读取：日结束仪式只收束当天。
         arrivals = try values.decodeIfPresent([ArrivalRecord].self, forKey: .arrivals) ?? []
         reminderLedger = try values.decodeIfPresent([ReminderDayLedger].self, forKey: .reminderLedger) ?? []
         ritualState = try values.decodeIfPresent(RitualState.self, forKey: .ritualState) ?? RitualState()

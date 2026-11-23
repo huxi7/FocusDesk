@@ -135,7 +135,6 @@ final class SQLiteSessionStore: SessionStore {
                                          sessions: sessionRecords, recovery: checkpoint,
                                          dailyGoal: try SQLitePlanStorage.decodeGoal(metadata.optionalText(4)), countdowns: countdowns,
                                          reminderPreferences: try SQLitePlanStorage.decode(ReminderPreferences.self, from: metadata.text(6)),
-                                         nextFirstTask: try metadata.optionalText(7).map { try SQLitePlanStorage.decode(NextFirstTask.self, from: $0) },
                                          arrivals: try SQLitePlanStorage.decode([ArrivalRecord].self, from: metadata.text(8)),
                                          reminderLedger: try SQLitePlanStorage.decode([ReminderDayLedger].self, from: metadata.text(9)),
                                          ritualState: try SQLitePlanStorage.decode(RitualState.self, from: metadata.text(10)))

@@ -210,8 +210,9 @@ struct ReminderNotificationsTests {
             (.start, [.start(title: " \n "), .snooze], ["稍后"]),
             (.start, [.snooze], ["稍后"]),
             (.start, [], []),
-            (.wrapUp, [.writeNextFirstTask], ["写下明天第一件事"]),
-            (.wrapUp, [.saveNextFirstTask(title: "阅读"), .resume], [])
+            // 收工提醒只陈述事实：没有候选按钮，混入别类动作也不展示。
+            (.wrapUp, [], []),
+            (.wrapUp, [.resume, .snooze], [])
         ]
         for (kind, actions, titles) in cases {
             let prompt = notificationPrompt(kind: kind, actions: actions)
@@ -234,7 +235,7 @@ struct ReminderNotificationsTests {
         let cases: [(ReminderKind, String, ReminderAction)] = [
             (.pause, "resume", .resume), (.pause, "end", .end),
             (.start, "start", .start(title: "阅读：第一章")), (.start, "snooze", .snooze),
-            (.wrapUp, "writeNextFirstTask", .writeNextFirstTask),
+            (.wrapUp, UNNotificationDismissActionIdentifier, .dismiss),
             (.pause, UNNotificationDefaultActionIdentifier, .open),
             (.pause, UNNotificationDismissActionIdentifier, .dismiss)
         ]

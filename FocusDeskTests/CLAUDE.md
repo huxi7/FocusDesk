@@ -2,6 +2,7 @@
 > L2 | 父级: ../CLAUDE.md
 
 TestSupport.swift: 可控双时钟、失败存储、独立快照与基准计时，隔离真实用户数据；TestRig 可指定日界。
+PanelChromeCapture.swift: 为仪式、提醒与庆祝捕获同一灰色背景上的真实合成。保留系统阴影，检测四角之外沿矩形出现的亮度锐边。
 AppIdentityTests.swift: 验证日常原库保留、开发记录隔离与同日备份互不覆盖。
 SessionControllerTests.swift: 计时闭环、重复动作、正常退出与失败重试。
 SessionCompletionTests.swift: 验证结束反馈、备注基线冲突、明确重新载入与失败重试。
@@ -12,13 +13,22 @@ EditingTests.swift: 补记、跨日修正、分类归属与非法草稿拒绝。
 CategoryPaletteTests.swift: 验证颜色令牌分配、相近色错开、回绕、合法性、按创建顺序补色与 V4 备份导入。
 CategoryTotalsTests.swift: 验证分类累计投入的统计日裁切与窗口过滤，以及有记录或被每日目标统计的分类禁止删除。
 CategoryColorRenderingTests.swift: 验证令牌映射、按分类 ID 取令牌，以及时间轴、今日目标卡、分类选择、计划页与分配区的色点数量；从离屏位图识别圆形色块。
+FocusHistoryTests.swift: 验证逐日历史、档位、连续天数、单日名次与概览目标可比范围；覆盖仪式、庆祝、菜单栏进度与一年规模基准。
+FeedbackCoordinatorTests.swift: 验证先登记后庆祝、启动与改目标时只登记、失败重试、仪式到期与让位、补做、手动收束、工作区替换，以及运行中不派生全量历史。试播零写入、保护与恢复，替换工作区丢弃让位中的旧仪式；试播中真实达成与登记失败重试。
+CelebrationCardTests.swift: 验证非激活、退场重播隔离、紧凑尺寸、轻弹与静态完成态。静默验证音效时序、取消、双声道 PCM、峰值、首尾过渡和单声道兼容；可输出浅深色关键帧。
+RitualPanelTests.swift: 验证非激活呈现、状态身份、让位、收束、定位与试播隔离；面板没有输入。默认校验正文占满窗口、单层玻璃与系统阴影；显式合成覆盖浅深色的未激活、取得焦点、调高和重开，检测矩形锐边。默认面板使用屏幕外区域。
+GoalRingTests.swift: 验证进度量化与图像缓存、扇形起点与填充比例、模板与提示色、标题附件位置、无进度时与加环前一致，以及两秒三拍的帧序、重入、减少动态效果与停止。验证固定宽度、强调色圆心与高亮内描边像素。
+ReviewDailyChartTests.swift: 验证纵轴容纳目标、标签避让、柱位命中、悬停气泡尺寸与位置、读屏达标说明、本期卡的同期比较与天数文案、对照横条比例与空时段文案；可渲染浅深色悬停态。
+ReviewRhythmTests.swift: 验证节奏片段几何：比例、最小宽度、指针距离、最近片段吸附与气泡避让。
+ReminderPanelTests.swift: 验证提醒样本、大号时长排版、提醒小标题与试播前的示例计时调整。提醒模式的聚焦形态未做离屏断言，留给实机。
+ReviewPeriodFactsTests.swift: 验证相同输入与仅账本变化不重算，全部统计输入和分钟推进后重新派生；结果与直接片段派生一致。验证“筛选之外是否有记录”只在所选分类为空而全部分类有投入时成立。
 SnapshotCodecTests.swift: JSON 往返、运行副本冻结与替换事务失败。
 SerializationPrecisionTests.swift: 小数 Date 往返、即时文件恢复与未来时间拒绝。
 SQLiteTestAccess.swift: 独立 SQLite3 连接注入 trigger 故障并读取落盘证据。
 PersistenceTests.swift: SQLite 回滚、差量写入、回拨证据、精确重开和坏库保留。
 FocusPlanTests.swift: 验证计划交错提交、日期边界和分类摘要范围。
 ReviewInsightsTests.swift: 验证事项聚合、日时间轴、小时交集、回拨一致与夏令时边界；显式设日界 0。
-ReviewPerformanceTests.swift: 验证格式器隔离、原生侧栏按钮位置与过渡可见；显式启用交互基准。
+ReviewPerformanceTests.swift: 验证原生侧栏身份与窗口边界。窗口固定在所有显示器外，不激活应用。Release 连续缩放覆盖概览、预览与设置，布局 P95 必须低于一帧 16.7 毫秒。
 WorkbenchRenderingTests.swift: 检查工作台与设置四个分区；覆盖分段切换、行内失败不重建控件、关闭后参数占位，以及浅深色和窄窗。
 InterfacePreviewTests.swift: 验证正式身份拒绝入口、内存示例隔离与编辑保护反馈。
 WorkbenchNavigationTests.swift: 验证浮窗与设置直达计划页编辑、已有草稿保护和取消不写快照。
@@ -29,12 +39,13 @@ BackupRetentionTests.swift: 验证按日、周、月保留的并集、跨年 ISO
 LoginItemTests.swift: 注入假登录项，验证状态映射、失败回读、需要批准与错误转换。
 PresenceMonitorTests.swift: 用假系统信号验证空闲、锁屏、唤醒、时钟异常与监听释放。
 ReminderNotificationsTests.swift: 用假通知中心验证延迟授权、并发撤回、过期动作与代理完成回调。
-StatusItemTests.swift: 验证模式切换、草稿重置、菜单栏样式与低频截止时刻。
-StatusItemNativeTests.swift: 验证提醒外壳不创建或改写系统状态项；隔离验证主动提醒的玻璃、尺寸与焦点。
-ReminderDataTests.swift: 验证提醒字段默认值、完整往返、非法输入与提交回滚。
+StatusItemTests.swift: 验证模式切换、开始事项预填与重置、菜单栏样式与低频截止时刻。
+StatusItemNativeTests.swift: 验证提醒外壳不创建或改写系统状态项；隔离验证主动提醒的完整玻璃轮廓、尺寸与焦点，合成截图必须取得真实 key 状态。
+StatusItemLocatorTests.swift: 验证主副屏坐标换算、分数点、主屏变化与非法矩形。不读取真实 AX 树。
+ReminderDataTests.swift: 验证提醒字段默认值、完整往返、非法输入与提交回滚；旧备份里的“明天第一件事”键被忽略。
 ReminderSettingsTests.swift: 验证设置回读、按字段记录失败、目标草稿、到达摘要与导入预览；确认设置模块不含分类与目标编辑。
 ReminderCoordinatorTests.swift: 验证无点击逐秒刷新、离场延期、动作去重和工作区替换后的账本恢复。
-ReminderEngineTests.swift: 用可控时间验证开工、暂停、收工的三级提醒与在场计时。
+ReminderEngineTests.swift: 用可控时间验证开工、暂停、收工的三级提醒与在场计时；覆盖提醒内容的计数起点、代价事实与颜色等级。
 ReminderEngineBoundaryTests.swift: 验证收工、日界、设置改变与异常时间下的提醒边界。
 ReminderEngineDeliveryTests.swift: 验证每日投递额度、通知拒绝、撤回和操作确认。
 ReminderEnginePresentationTests.swift: 验证配速文案、提示原因和状态切换；关闭配速后清除保底文案。

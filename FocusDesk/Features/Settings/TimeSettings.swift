@@ -2,16 +2,13 @@
  * [INPUT]: 依赖 SettingsForm 的日界绑定与行内失败、DayBoundary 的可选日界小时、快照的统计时区与共享设置控件。
  * [OUTPUT]: 提供 TimeSettings：一天开始于、统计时区与仪式触发时刻。
  * [POS]: 设置的时间分区。日界经控制器提交，失败后回读当前值并在本行标红。
- *        统计时区与仪式触发时刻只读；本阶段不实现仪式逻辑。
+ *        统计时区与仪式触发时刻只读。仪式触发时刻就是收工钟点，在计划页修改。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
 
 struct TimeSettings: View {
     let form: SettingsForm
-
-    /// 日结束仪式的默认触发时刻，自午夜起的分钟数。仪式上线后改由 Domain 提供。
-    static let ritualTriggerMinutes = 23 * 60
 
     var body: some View {
         SettingsPage {
@@ -34,7 +31,8 @@ struct TimeSettings: View {
                     }
                     Divider()
                     SettingsRow("仪式触发时刻") {
-                        Text(Self.clock(Self.ritualTriggerMinutes)).monospacedDigit().foregroundStyle(.secondary)
+                        Text(Self.clock(form.controller.snapshot.endOfDayMinutes)).monospacedDigit().foregroundStyle(.secondary)
+                            .help("仪式在收工时间之后出现。收工时间在计划页修改。")
                             .accessibilityIdentifier("settings.ritualTime")
                     }
                 }

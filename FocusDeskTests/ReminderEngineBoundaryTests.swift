@@ -142,13 +142,13 @@ struct ReminderEngineBoundaryTests {
         #expect(rig.evaluate().withdrawIDs.contains(panel.id))
     }
 
-    @Test("保存明日事项撤回旧通知后，同 ID 有效浮窗重新呈现且不重复扣额度")
-    func nextFirstTaskChangeRestoresValidPanel() throws {
+    @Test("无关偏好变化撤回旧通知后，同 ID 有效浮窗重新呈现且不重复扣额度")
+    func unrelatedPreferenceChangeRestoresValidPanel() throws {
         var rig = ReminderEngineHarness()
         rig.evaluate()
         let panel = try #require(rig.advance(1200).compactMap(\.panel).first)
-        let tomorrow = DayBoundary(rig.snapshot).day(containing: rig.now).adding(days: 1)
-        rig.snapshot.nextFirstTask = NextFirstTask(day: tomorrow, title: "明日复习")
+        // 标题显示开关不影响暂停轮次是否有效，只让配置整体不等。
+        rig.snapshot.reminderPreferences.showsTitle.toggle()
         let output = rig.evaluate()
         #expect(output.withdrawIDs == [panel.id])
         #expect(output.panel?.id == panel.id)

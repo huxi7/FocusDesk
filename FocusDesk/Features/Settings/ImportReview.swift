@@ -61,11 +61,6 @@ struct ImportReview: View {
                         }
                         EditorRow("到达记录") { Text("\(prepared.candidate.arrivals.count) 天") }
                         EditorRow("提醒额度账本") { Text("\(prepared.candidate.reminderLedger.count) 天") }
-                        EditorRow("明天第一件事") {
-                            if let task = prepared.candidate.nextFirstTask {
-                                Text("\(task.day.storageValue) · \(task.title)")
-                            } else { Text("未设置") }
-                        }
                         EditorRow("记录日期") { Text(dateRange(prepared.candidate)) }
                         EditorRow("统计时区") { Text(prepared.candidate.timeZoneIdentifier) }
                         if prepared.candidate.recovery?.isPending == true {

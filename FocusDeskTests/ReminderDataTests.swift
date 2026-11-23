@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖隔离快照、可控时钟、失败存储与提醒保存入口。
- * [OUTPUT]: 验证 V4 边界、旧备份默认值、到达归属、日界重归日、保存回滚与异步保护。
+ * [OUTPUT]: 验证 V4 边界、旧备份默认值、已废弃键被忽略、到达归属、日界重归日、保存回滚与异步保护。
  * [POS]: 数据契约测试；恢复保留待确认时间，保护基线覆盖所有新增字段，磁盘仅用临时目录。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -18,7 +18,6 @@ struct ReminderDataTests {
         var object = try #require(JSONSerialization.jsonObject(with: SnapshotCodec.encode(snapshot)) as? [String: Any])
         object["schemaVersion"] = version
         object.removeValue(forKey: "reminderPreferences")
-        object.removeValue(forKey: "nextFirstTask")
         object.removeValue(forKey: "arrivals")
         if version < 3 { object.removeValue(forKey: "dayStartHour") }
         if version == 1 { object.removeValue(forKey: "countdowns") }
@@ -32,7 +31,20 @@ struct ReminderDataTests {
         #expect(decoded.dailyGoal?.floorSeconds == min(7200, target))
         #expect(decoded.endOfDayMinutes == 1410)
         #expect(decoded.reminderPreferences == ReminderPreferences())
-        #expect(decoded.nextFirstTask == nil && decoded.arrivals.isEmpty)
+        #expect(decoded.arrivals.isEmpty)
+    }
+
+    @Test("V5 备份带有已废弃的明天第一件事键仍能解码，键被忽略")
+    func retiredNextFirstTaskKeyIsIgnored() throws {
+        let snapshot = validSnapshot()
+        var object = try #require(JSONSerialization.jsonObject(with: SnapshotCodec.encode(snapshot)) as? [String: Any])
+        #expect(object["nextFirstTask"] == nil)
+        object["nextFirstTask"] = ["day": "2026-11-03", "title": "继续复习"]
+        let decoded = try SnapshotCodec.decode(JSONSerialization.data(withJSONObject: object), now: snapshot.exportedAt)
+        #expect(decoded == snapshot)
+        #expect(decoded.schemaVersion == WorkspaceSnapshot.currentVersion)
+        let exported = try #require(JSONSerialization.jsonObject(with: SnapshotCodec.encode(decoded)) as? [String: Any])
+        #expect(exported["nextFirstTask"] == nil)
     }
 
     @Test("新小目标默认保底兼容，显式非法保底不修剪")
@@ -122,15 +134,7 @@ struct ReminderDataTests {
         #expect(throws: FocusDeskError.self) { try SnapshotValidator.validate(snapshot, now: snapshot.exportedAt) }
     }
 
-    @Test("首件事项的空白与无效日期被拒绝", arguments: [false, true])
-    func invalidNextTask(_ invalidDay: Bool) throws {
-        var snapshot = validSnapshot()
-        snapshot.nextFirstTask = NextFirstTask(day: CalendarDay(year: 2026, month: 2, day: invalidDay ? 30 : 28),
-                                              title: invalidDay ? "复习" : " \n\t ")
-        #expect(throws: FocusDeskError.self) { try SnapshotValidator.validate(snapshot, now: snapshot.exportedAt) }
-    }
-
-    @Test("四个保存接口与计时、计划交错提交，不覆盖已有到达")
+    @Test("三个保存接口与计时、计划交错提交，不覆盖已有到达")
     func saveEntrypoints() throws {
         let rig = try TestRig()
         let plan = FocusPlanController(workspace: rig.controller.workspace, now: { rig.controller.now })
@@ -143,36 +147,26 @@ struct ReminderDataTests {
         preferences.startReminderMinutes = 45
         try rig.controller.savePreferences(preferences)
         try plan.saveGoal(DailyGoal(targetSeconds: 3600, endOfDayMinutes: 1380))
-        try rig.controller.saveNextFirstTask("  继续复习\n", for: today.adding(days: 1))
         try rig.controller.checkpoint()
         let saves = rig.store.successfulSaves
         try rig.controller.recordArrival(ArrivalRecord(day: today, arrivedAt: rig.controller.now))
         #expect(rig.store.successfulSaves == saves)
         #expect(rig.controller.snapshot.arrivals == [arrival])
-        #expect(rig.controller.snapshot.nextFirstTask?.title == "继续复习")
         #expect(rig.controller.snapshot.dailyGoal?.endOfDayMinutes == 1380)
         #expect(rig.controller.snapshot.reminderPreferences == preferences)
         #expect(rig.controller.currentSession?.status == .running)
-        try rig.controller.clearNextFirstTask()
-        #expect(rig.controller.snapshot.nextFirstTask == nil)
-        try rig.controller.saveNextFirstTask("新事项", for: today)
-        try rig.controller.saveNextFirstTask(" \n\t", for: today)
-        #expect(rig.controller.snapshot.nextFirstTask == nil)
         #expect(rig.store.snapshot == rig.controller.snapshot)
     }
 
-    @Test("四个接口保存失败不发布，重试提交最新快照", arguments: ["preferences", "next", "clear", "arrival"])
+    @Test("两个接口保存失败不发布，重试提交最新快照", arguments: ["preferences", "arrival"])
     func failedSaves(_ operation: String) throws {
         let rig = try TestRig()
         let today = DayBoundary(rig.controller.snapshot).day(containing: rig.controller.now)
-        try rig.controller.saveNextFirstTask("原事项", for: today)
         var preferences = ReminderPreferences()
         preferences.showsTitle = false
         func save() throws {
             switch operation {
             case "preferences": try rig.controller.savePreferences(preferences)
-            case "next": try rig.controller.saveNextFirstTask("新事项", for: today.adding(days: 1))
-            case "clear": try rig.controller.clearNextFirstTask()
             default: try rig.controller.recordArrival(ArrivalRecord(day: today, arrivedAt: rig.controller.now))
             }
         }
@@ -190,7 +184,7 @@ struct ReminderDataTests {
         #expect(rig.controller.errorMessage == nil)
     }
 
-    @Test("日界变化按原时刻重新归日，首件事项保留安排的统计日")
+    @Test("日界变化按原时刻重新归日，非法输入不改快照")
     func arrivalHistoryAndInputValidation() throws {
         let now = testDate("2026-11-02T05:00:00Z")
         let rig = try TestRig(now: now)
@@ -198,12 +192,9 @@ struct ReminderDataTests {
         let arrival = ArrivalRecord(day: day, arrivedAt: now)
         try rig.controller.recordArrival(arrival)
         try rig.controller.recordArrival(ArrivalRecord(day: day.adding(days: -1), arrivedAt: now.addingTimeInterval(-86400)))
-        let task = NextFirstTask(day: day.adding(days: 1), title: "新事项")
-        try rig.controller.saveNextFirstTask(task.title, for: task.day)
         try rig.controller.saveDayStartHour(6)
         #expect(rig.controller.snapshot.arrivals.map(\.day) == [day.adding(days: -2), day.adding(days: -1)])
         #expect(rig.controller.snapshot.arrivals.map(\.arrivedAt) == [now.addingTimeInterval(-86400), now])
-        #expect(rig.controller.snapshot.nextFirstTask == task)
         #expect(DayBoundary(rig.controller.snapshot).day(containing: now) != arrival.day)
         let snapshot = rig.controller.snapshot
         #expect(try SnapshotCodec.decode(SnapshotCodec.encode(snapshot), now: now) == snapshot)
@@ -212,9 +203,6 @@ struct ReminderDataTests {
         }
         #expect(throws: FocusDeskError.self) {
             try rig.controller.recordArrival(ArrivalRecord(day: day, arrivedAt: now))
-        }
-        #expect(throws: FocusDeskError.self) {
-            try rig.controller.saveNextFirstTask("新事项", for: CalendarDay(year: 2026, month: 2, day: 30))
         }
         var preferences = ReminderPreferences()
         preferences.manualCriticalPercent = preferences.manualAttentionPercent
@@ -264,7 +252,6 @@ struct ReminderDataTests {
         let source = try TestRig()
         let day = DayBoundary(source.controller.snapshot).day(containing: source.controller.now)
         try source.controller.recordArrival(ArrivalRecord(day: day, arrivedAt: source.controller.now))
-        try source.controller.saveNextFirstTask("复习", for: day.adding(days: 1))
         var preferences = source.controller.snapshot.reminderPreferences
         preferences.pauseReminderMinutes = 17
         try source.controller.savePreferences(preferences)
@@ -285,7 +272,6 @@ struct ReminderDataTests {
         #expect(receiver.controller.isRecovering)
         #expect(receiver.controller.snapshot.reminderPreferences == preferences)
         #expect(receiver.controller.snapshot.arrivals == incoming.arrivals)
-        #expect(receiver.controller.snapshot.nextFirstTask == incoming.nextFirstTask)
         #expect(receiver.controller.snapshot.sessions == incoming.sessions)
     }
 

@@ -1,12 +1,11 @@
 /**
- * [INPUT]: 依赖 AppKit、ScreenCaptureKit、MenuPanel 和独立内存控制器。
- * [OUTPUT]: 验证系统菜单栏归属、提醒玻璃、标题幂等与输入。
+ * [INPUT]: 依赖 AppKit、PanelChromeCapture、MenuPanel 和独立内存控制器。
+ * [OUTPUT]: 验证系统菜单栏归属、共享玻璃的完整窗口轮廓、标题幂等与输入。
  * [POS]: 归属测试使用独立系统状态项；合成验收只捕获测试窗口。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
 import SwiftUI
-import ScreenCaptureKit
 import Testing
 @testable import FocusDesk
 
@@ -41,7 +40,9 @@ struct StatusItemNativeTests {
     func renderPanelChrome() async throws {
         let output = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["FOCUSDESK_PANEL_RENDER_DIR"]))
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
-        _ = NSApplication.shared
+        let app = NSApplication.shared
+        app.setActivationPolicy(.accessory)
+        app.finishLaunching()
         let rig = try TestRig()
         try rig.controller.start(title: "高数错题复盘", categoryID: nil)
         rig.clock.advance(3207)
@@ -64,19 +65,15 @@ struct StatusItemNativeTests {
             panel.contentViewController = host
             defer { panel.contentViewController = nil; panel.close() }
             let size = host.hosting.sizeThatFits(in: NSSize(width: 360, height: 750))
-            panel.setContentSize(StatusPanelContainer.windowSize(for: size))
+            panel.setContentSize(size)
             panel.allowsInput = true
             panel.makeKeyAndOrderFront(nil)
             host.view.layoutSubtreeIfNeeded()
             try await Task.sleep(for: .milliseconds(150))
+            try #require(panel.isKeyWindow, "截图必须覆盖用户点击后的 key 窗口")
             host.view.layoutSubtreeIfNeeded()
-            let glass = host.glass
-            #expect(glass.style == .regular)
-            #expect(glass.cornerRadius == FocusDesign.PanelSpace.cornerRadius)
-            #expect(glass.layer?.masksToBounds != true)
-            #expect(glass.frame == host.view.bounds.insetBy(dx: StatusPanelContainer.drawingInset,
-                                                          dy: StatusPanelContainer.drawingInset))
-            #expect(host.hosting.view.frame.size == glass.bounds.size)
+            #expect(host.hosting.view.frame == host.view.bounds)
+            #expect(abs(panel.frame.width - 360) < 1, "窗口与正文同宽，不增加透明外框")
             #expect(host.view.hitTest(NSPoint(x: 2, y: 2)) == nil)
             let capture = try #require(panel.contentView?.superview)
             let image = try #require(capture.bitmapImageRepForCachingDisplay(in: capture.bounds))
@@ -92,7 +89,7 @@ struct StatusItemNativeTests {
             let scroll = try #require(scrollViews(in: host.view).first)
             #expect(scroll.borderType == .noBorder)
             #expect(!scroll.drawsBackground)
-            print("Panel \(name): visible \(size), window \(panel.frame.size), glass drawing inset 16pt")
+            print("Panel \(name): content \(size), window \(panel.frame.size)")
             if ProcessInfo.processInfo.environment["FOCUSDESK_PANEL_COMPOSITE"] == "1" {
                 try await captureComposite(panel, name: name, output: output)
                 if name == "dark" {
@@ -100,14 +97,14 @@ struct StatusItemNativeTests {
                     try rig.controller.end()
                     try await Task.sleep(for: .milliseconds(100))
                     let idleSize = host.hosting.sizeThatFits(in: NSSize(width: 360, height: 750))
-                    panel.setContentSize(StatusPanelContainer.windowSize(for: idleSize))
+                    panel.setContentSize(idleSize)
                     host.view.layoutSubtreeIfNeeded()
                     panel.invalidateShadow()
                     try await captureComposite(panel, name: "dark-idle-resized", output: output)
                     try rig.controller.start(title: "长事项名称检查 · 在同一浮窗中开始新的计时任务并检查底部残影", categoryID: nil)
                     try await Task.sleep(for: .milliseconds(100))
                     let runningSize = host.hosting.sizeThatFits(in: NSSize(width: 360, height: 750))
-                    panel.setContentSize(StatusPanelContainer.windowSize(for: runningSize))
+                    panel.setContentSize(runningSize)
                     host.view.layoutSubtreeIfNeeded()
                     panel.invalidateShadow()
                     try await captureComposite(panel, name: "dark-running-resized", output: output)
@@ -117,41 +114,7 @@ struct StatusItemNativeTests {
     }
 
     private func captureComposite(_ panel: NSPanel, name: String, output: URL) async throws {
-        let screen = try #require(NSScreen.main)
-        panel.setFrameOrigin(NSPoint(x: screen.visibleFrame.midX - panel.frame.width / 2,
-                                     y: screen.visibleFrame.midY - panel.frame.height / 2))
-        let backdrop = NSWindow(contentRect: panel.frame.insetBy(dx: -48, dy: -48),
-                                styleMask: .borderless, backing: .buffered, defer: false)
-        backdrop.isReleasedWhenClosed = false
-        backdrop.backgroundColor = .windowBackgroundColor
-        backdrop.contentView = NSHostingView(rootView: HStack(spacing: 0) {
-            Color(red: 0.89, green: 0.66, blue: 0.46)
-            Color(red: 0.56, green: 0.79, blue: 0.76)
-        }.frame(width: backdrop.frame.width, height: backdrop.frame.height))
-        defer { backdrop.close() }
-        backdrop.orderFrontRegardless()
-        panel.orderFrontRegardless()
-        try await Task.sleep(for: .milliseconds(250))
-        let share = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
-        let window = try #require(share.windows.first { $0.windowID == CGWindowID(panel.windowNumber) })
-        let background = try #require(share.windows.first { $0.windowID == CGWindowID(backdrop.windowNumber) })
-        let displayID = try #require(screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID)
-        let display = try #require(share.displays.first { $0.displayID == displayID })
-        let filter = SCContentFilter(display: display, including: [background, window])
-        let config = SCStreamConfiguration()
-        config.showsCursor = false
-        config.ignoreShadowsSingleWindow = false
-        config.ignoreShadowsDisplay = false
-        // 两个测试窗口的完整合成，包含玻璃以外 40 点区域。其他应用不在过滤器中。
-        let bounds = window.frame.insetBy(dx: -24, dy: -24)
-        config.sourceRect = bounds.offsetBy(dx: -display.frame.minX, dy: -display.frame.minY)
-        config.width = Int(bounds.width * screen.backingScaleFactor)
-        config.height = Int(bounds.height * screen.backingScaleFactor)
-        let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
-        let bitmap = NSBitmapImageRep(cgImage: image)
-        try #require(bitmap.representation(using: .png, properties: [:]))
-            .write(to: output.appendingPathComponent("status-panel-\(name)-composite.png"))
-        print("Composite \(name): two test windows, glass plus 40pt exterior, shadows included")
+        try await PanelChromeCapture.capture(panel, to: output.appendingPathComponent("status-panel-\(name)-composite.png"))
     }
 
     @Test("快照外观通知与重复呈现不重复写入标题",
@@ -251,7 +214,7 @@ struct StatusItemNativeTests {
         let initialKeyWindow = app.keyWindow
         let initiallyActive = app.isActive
         var prompt = ReminderPrompt(id: UUID(), kind: .start, level: .panel, title: "尚未开始专注",
-                                    detail: "已在场 30 分钟", actions: [.start(title: "阅读"), .snooze, .writeNextFirstTask])
+                                    detail: "已在场 30 分钟", actions: [.start(title: "阅读"), .snooze])
         status.presentReminder(prompt)
         try await Task.sleep(for: .milliseconds(150))
         #expect(status.panel.isVisible)
@@ -277,36 +240,27 @@ struct StatusItemNativeTests {
         NotificationCenter.default.post(name: NSApplication.didResignActiveNotification, object: app)
         #expect(status.panel.isVisible)
 
-        status.reportReminderAction(.writeNextFirstTask)
-        try await Task.sleep(for: .milliseconds(150))
-        #expect(status.panel.isKeyWindow)
-        #expect(status.state.isEditingNextFirstTask)
-        status.state.nextFirstTaskTitle = "检查第二章"
+        // 任何动作都先收起提醒，再回报；回报本身不写账本。
         let snapshot = rig.store.snapshot
-        status.reportReminderAction(.saveNextFirstTask(title: "检查第二章"))
-        #expect(actions == [.writeNextFirstTask, .saveNextFirstTask(title: "检查第二章")])
-        #expect(status.panel.isVisible)
+        status.reportReminderAction(.snooze)
+        #expect(actions == [.snooze])
+        #expect(!status.panel.isVisible)
+        #expect(status.state.mode == .hidden)
+        #expect(status.state.prompt == nil)
         #expect(rig.store.snapshot == snapshot)
+        // 提醒已收起，再次回报没有对象。
+        status.reportReminderAction(.snooze)
+        #expect(actions == [.snooze])
         status.openPanel()
         try await Task.sleep(for: .milliseconds(100))
         #expect(status.panel.isKeyWindow)
         #expect(status.panel.firstResponder != nil)
-        #expect(status.state.nextFirstTaskTitle == "检查第二章")
         #expect(rig.controller.draftTitle == "阅读")
         let canvasClick = try #require(NSEvent.mouseEvent(with: .leftMouseDown, location: NSPoint(x: 2, y: 2),
             modifierFlags: [], timestamp: 0, windowNumber: status.panel.windowNumber,
             context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
         status.panel.sendEvent(canvasClick)
         #expect(!status.panel.isVisible)
-        status.openPanel()
-        let reportedActions = actions
-        status.beginNextFirstTask(prompt)
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(status.panel.isKeyWindow)
-        #expect(status.state.visiblePrompt?.id == prompt.id)
-        #expect(status.state.isEditingNextFirstTask)
-        #expect(status.state.nextFirstTaskTitle == "检查第二章")
-        #expect(actions == reportedActions)
         status.openPanel()
         NotificationCenter.default.post(name: NSApplication.didResignActiveNotification, object: app)
         #expect(!status.panel.isVisible)
@@ -337,12 +291,10 @@ struct StatusItemNativeTests {
         completion.show(endedSession(start: rig.clock.read().wall.addingTimeInterval(-60), end: rig.clock.read().wall))
         completion.beginEditing()
         completion.note = "旧备注草稿"
-        status.state.nextFirstTaskTitle = "旧明日草稿"
         try rig.controller.replace(with: rig.controller.snapshot)
         try await Task.sleep(for: .milliseconds(100))
         #expect(completion.sessionID == nil)
         #expect(completion.note.isEmpty)
-        #expect(status.state.nextFirstTaskTitle.isEmpty)
         #expect(status.state.mode == .ordinary)
         #expect(status.panel.isVisible)
 

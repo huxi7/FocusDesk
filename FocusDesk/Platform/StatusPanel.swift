@@ -1,7 +1,8 @@
 /**
- * [INPUT]: 依赖 AppKit 非激活面板、SwiftUI 宿主、AppIdentity 名称和 FocusDesign 圆角。
- * [OUTPUT]: 提供非激活输入、关闭回调、液态玻璃与独立的透明绘制余量。
- * [POS]: 玻璃可见区域与窗口矩形分离。只有正文裁切，系统独占玻璃合成与阴影。
+ * [INPUT]: 依赖 AppKit 非激活面板、SwiftUI 原生玻璃、AppIdentity 名称和 FocusDesign 圆角。
+ * [OUTPUT]: 提供非激活输入、关闭回调与仪式、提醒、庆祝共用的单层玻璃宿主。
+ * [POS]: 正文、玻璃与窗口同尺寸。原生内容层按玻璃轮廓裁切，系统据此绘制圆角阴影。
+ *        裁切保持激活前后的窗口轮廓，不改系统框架视图；圆角外的点击不请求输入。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
@@ -15,7 +16,7 @@ final class StatusPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 
     init() {
-        super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+        super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView], backing: .buffered, defer: true)
         isReleasedWhenClosed = false
         isFloatingPanel = true
         hidesOnDeactivate = false
@@ -55,14 +56,12 @@ final class StatusPanel: NSPanel {
 }
 
 final class StatusPanelContainer: NSViewController {
-    /// NSNextStepFrame 会按窗口矩形裁切。留出玻璃外缘的合成区域。
-    static let drawingInset: CGFloat = 16
+    fileprivate static let outline = RoundedRectangle(cornerRadius: FocusDesign.PanelSpace.cornerRadius, style: .continuous)
     let hosting: NSHostingController<AnyView>
-    let glass = NSGlassEffectView()
     var onSizeChange: (() -> Void)?
 
     init(content: AnyView) {
-        hosting = NSHostingController(rootView: content)
+        hosting = NSHostingController(rootView: Self.surface(content))
         super.init(nibName: nil, bundle: nil)
         hosting.sizingOptions = [.preferredContentSize]
         // 菜单栏宿主不导入工作台标题栏或工具栏。
@@ -71,30 +70,35 @@ final class StatusPanelContainer: NSViewController {
 
     required init?(coder: NSCoder) { nil }
 
+    /// 内容替换仍经过同一外壳，重播小卡不能丢掉玻璃。
+    func setContent(_ content: AnyView) {
+        hosting.rootView = Self.surface(content)
+    }
+
+    private static func surface(_ content: AnyView) -> AnyView {
+        AnyView(content
+            .glassEffect(.regular, in: outline)
+            .environment(\.appearsActive, true))
+    }
+
     override func loadView() {
-        let canvas = StatusPanelCanvas(glass: glass)
-        glass.style = .regular
-        glass.cornerRadius = FocusDesign.PanelSpace.cornerRadius
-        // 不裁切玻璃 backing；折射和高光由系统在透明画布内合成。
+        let canvas = StatusPanelCanvas()
         addChild(hosting)
-        glass.contentView = hosting.view
+        canvas.addSubview(hosting.view)
+        // glassEffect 只定义材质形状。激活后的原生绘制仍须遵守同一轮廓。
         hosting.view.wantsLayer = true
         hosting.view.layer?.cornerRadius = FocusDesign.PanelSpace.cornerRadius
         hosting.view.layer?.cornerCurve = .continuous
         hosting.view.layer?.masksToBounds = true
         hosting.view.clipsToBounds = true
-        glass.translatesAutoresizingMaskIntoConstraints = false
+        hosting.view.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
-            glass.leadingAnchor.constraint(equalTo: canvas.leadingAnchor, constant: Self.drawingInset),
-            glass.trailingAnchor.constraint(equalTo: canvas.trailingAnchor, constant: -Self.drawingInset),
-            glass.topAnchor.constraint(equalTo: canvas.topAnchor, constant: Self.drawingInset),
-            glass.bottomAnchor.constraint(equalTo: canvas.bottomAnchor, constant: -Self.drawingInset)
+            hosting.view.leadingAnchor.constraint(equalTo: canvas.leadingAnchor),
+            hosting.view.trailingAnchor.constraint(equalTo: canvas.trailingAnchor),
+            hosting.view.topAnchor.constraint(equalTo: canvas.topAnchor),
+            hosting.view.bottomAnchor.constraint(equalTo: canvas.bottomAnchor)
         ])
         view = canvas
-    }
-
-    static func windowSize(for contentSize: NSSize) -> NSSize {
-        NSSize(width: contentSize.width + drawingInset * 2, height: contentSize.height + drawingInset * 2)
     }
 
     override func preferredContentSizeDidChange(for viewController: NSViewController) {
@@ -103,25 +107,21 @@ final class StatusPanelContainer: NSViewController {
     }
 }
 
-/// 画布不绘制颜色，不占用玻璃外围透明区域的点击。
+/// 容器不绘制颜色；命中轮廓与玻璃、内容层一致。
 private final class StatusPanelCanvas: NSView {
-    let glass: NSGlassEffectView
     override var isOpaque: Bool { false }
 
-    init(glass: NSGlassEffectView) {
-        self.glass = glass
+    init() {
         super.init(frame: .zero)
         wantsLayer = true
         layer?.backgroundColor = NSColor.clear.cgColor
-        addSubview(glass)
     }
 
     required init?(coder: NSCoder) { nil }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         let local = convert(point, from: superview)
-        let outline = CGPath(roundedRect: glass.frame, cornerWidth: glass.cornerRadius,
-                             cornerHeight: glass.cornerRadius, transform: nil)
+        let outline = StatusPanelContainer.outline.path(in: bounds)
         return outline.contains(local) ? super.hitTest(point) : nil
     }
 }

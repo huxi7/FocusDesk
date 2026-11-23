@@ -1,7 +1,11 @@
 /**
- * [INPUT]: 依赖控制器、AppIdentity 与 TimeMath 的时长和统计日总量。
- * [OUTPUT]: 提供系统菜单栏标签与悬停原因；显示偏好与提示等级，开发版带 Dev 前缀。
+ * [INPUT]: 依赖控制器、AppIdentity、TimeMath 的时长和统计日总量，以及 GoalRing 的目标环图像。
+ * [OUTPUT]: 提供系统菜单栏标签与悬停原因；显示目标环、显示偏好与提示等级，开发版带 Dev 前缀。
  * [POS]: 读取提醒引擎的呈现值；未装配引擎时使用计时状态快照。
+ *        标签是呈现值、时刻、脉冲帧的纯函数。脉冲只替换目标环图像，文字照常刷新。
+ *        MenuBarExtra 只取标签里的第一张图像和第一段文字，分别交给系统按钮的图像与纯文字标题。
+ *        因此目标环是独立图像，排在整段文字之前；行内图像在纯文字标题里只剩占位符。
+ *        脉冲保留 GoalRing 的系统强调色，高亮时增加对比描边；圆点样式的提示色由目标环承担。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -10,18 +14,41 @@ struct MenuBarLabel: View {
     let controller: SessionController
     let now: Date
     var presentation: MenuBarPresentation? = nil
+    /// 达成脉冲的当前帧；常态为 nil。
+    var pulseFrame: Int? = nil
+    /// 系统浮窗已展开。脉冲据此增加对比描边，常态模板仍由系统着色。
+    var highlighted = false
+    var identity: AppIdentity = .current
 
     var body: some View {
         let presentation = presentation ?? LegacyMenuBarPresentation.make(controller: controller, now: now)
-        label(presentation)
+        content(presentation)
             .monospacedDigit()
             .help(presentation.accessibilityText)
             .accessibilityLabel(presentation.accessibilityText)
             .accessibilityIdentifier("menubar.status")
     }
 
+    /// 没有目标进度时只有文字，与加环之前是同一个视图。
+    @ViewBuilder
+    private func content(_ presentation: MenuBarPresentation) -> some View {
+        if let progress = presentation.goalProgress {
+            // ---- 模板图像随菜单栏前景色；圆点样式的提示色画在环上 ----
+            let ring = GoalRing.image(progress: progress, tint: GoalRing.alertTint(for: presentation) ?? .template,
+                                      pulseFrame: pulseFrame, highlighted: highlighted)
+            HStack(alignment: .center, spacing: GoalRing.titleSpacing) {
+                Image(nsImage: ring).renderingMode(ring.isTemplate ? .template : .original).accessibilityHidden(true)
+                label(presentation)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityValue(GoalRing.accessibilityValue(progress: progress))
+        } else {
+            label(presentation)
+        }
+    }
+
     private func label(_ presentation: MenuBarPresentation) -> Text {
-        let prefix = Text(AppIdentity.current == .production ? "" : "Dev · ")
+        let prefix = Text(identity == .production ? "" : "Dev · ")
         let color: Color = switch presentation.severity {
         case .normal: .primary
         case .attention: .orange
@@ -30,6 +57,8 @@ struct MenuBarLabel: View {
         let title = Text(presentation.text)
         if presentation.severity == .normal { return Text("\(prefix)\(title)") }
         if presentation.style == .dot && presentation.severity != .normal {
+            // 目标环已经取提示色，不再另画圆点。
+            if presentation.goalProgress != nil { return Text("\(prefix)\(title)") }
             let dot = Text("● ").font(.system(size: 8)).foregroundColor(color).baselineOffset(2)
             return Text("\(prefix)\(dot)\(title)")
         }

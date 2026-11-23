@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 MenuBarLabel 的真实标签渲染、ReminderPresentation.menu 的菜单栏文案规则与当前 ReminderPreferences。
- * [OUTPUT]: 提供 MenuBarPreview：按当前偏好渲染一条固定的暂停示例。
+ * [OUTPUT]: 提供 MenuBarPreview：按当前偏好渲染一条固定的暂停示例，带目标环。
  * [POS]: 显示分区菜单栏卡片的预览行。示例快照与时间固定，不读取用户记录，不写入工作区。
  *        文案与颜色经由菜单栏同一套规则生成；修改事项名称、暂停显示或提示样式后立即反映。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -32,6 +32,8 @@ struct MenuBarPreview: View {
         session.segments = [SegmentRecord(sessionID: session.id, startedAt: startedAt, endedAt: pausedAt)]
         var snapshot = WorkspaceSnapshot(exportedAt: now, timeZoneIdentifier: "UTC", sessions: [session])
         snapshot.reminderPreferences = preferences
+        // 一小时的示例目标：25 分钟的专注让预览带上目标环。
+        snapshot.dailyGoal = DailyGoal(targetSeconds: 3_600, floorSeconds: 1_800)
         return ReminderPresentation.menu(snapshot: snapshot, facts: ReminderDayFacts(snapshot: snapshot, now: now),
                                          now: now, cutoff: now.addingTimeInterval(4 * 3_600),
                                          thresholds: .fallback, reminderSeverity: .attention)
