@@ -20,7 +20,7 @@ RitualPanelTests.swift: 验证非激活呈现、状态身份、让位、收束�
 GoalRingTests.swift: 验证进度量化与图像缓存、扇形起点与填充比例、模板与提示色、标题附件位置、无进度时与加环前一致，以及两秒三拍的帧序、重入、减少动态效果与停止。验证固定宽度、强调色圆心与高亮内描边像素。
 ReviewDailyChartTests.swift: 验证纵轴容纳目标、标签避让、柱位命中、悬停气泡尺寸与位置、读屏达标说明、本期卡的同期比较与天数文案、对照横条比例与空时段文案；可渲染浅深色悬停态。
 ReviewRhythmTests.swift: 验证节奏片段几何：比例、最小宽度、指针距离、最近片段吸附与气泡避让。
-ReminderPanelTests.swift: 验证提醒样本、大号时长排版、提醒小标题与试播前的示例计时调整。提醒模式的聚焦形态未做离屏断言，留给实机。
+ReminderPanelTests.swift: 验证提醒样本、大号时长排版、提醒小标题与试播前的示例计时调整。通过原生宿主测量收工小卡的内容尺寸。
 ReviewPeriodFactsTests.swift: 验证相同输入与仅账本变化不重算，全部统计输入和分钟推进后重新派生；结果与直接片段派生一致。验证“筛选之外是否有记录”只在所选分类为空而全部分类有投入时成立。
 SnapshotCodecTests.swift: JSON 往返、运行副本冻结与替换事务失败。
 SerializationPrecisionTests.swift: 小数 Date 往返、即时文件恢复与未来时间拒绝。

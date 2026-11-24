@@ -3,7 +3,7 @@
  * [OUTPUT]: 提供即时计时、提醒主体与备注；普通浮窗显示计时、今日摘要与倒计时。
  *           分类选择与最近事项的菜单选项带分类色点。把外壳给出的收束动作转交今日目标卡。
  * [POS]: 原按钮成功后回报动作；替换工作区后清除旧草稿，窗口模式交回外壳。
- *        提醒模式是聚焦形态：开工、暂停保留计时动作。收工只显示提醒主体。
+ *        开工与暂停保留计时动作。收工交给独立小卡，按内容取尺寸。
  *        提醒与开始表单同页，提醒到开工之间没有多余的一步；有建议事项时主按钮写出事项名。
  *        收束动作默认为空，入口不出现；浮窗不呈现仪式，先收起自己，再转交意图。
  *        每次打开都把键盘焦点交给事项名称；请求晚一轮主循环发出，避开系统对旧焦点状态的清理。
@@ -38,17 +38,52 @@ struct MenuPanel: View {
     }
 
     var body: some View {
+        ZStack {
+            if let reminder, reminder.kind == .wrapUp {
+                WrapUpReminderCard(prompt: reminder, close: { onReminderAction(reminder.closeAction) })
+            } else {
+                timerPanel
+            }
+        }
+        .background(WindowAttachment { panelWindow.window = $0 })
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: completion.isEditing)
+        .onAppear {
+            prefillReminderTitle()
+            // 再次打开时，焦点状态还停在上次的 true，系统在本轮出现结束后才清掉它。
+            // 请求放到下一轮主循环，才是一次真正的变化，输入框每次打开都取得焦点。
+            Task { @MainActor in focusStartTitle() }
+        }
+        .onChange(of: controller.currentSession?.id) { _, id in
+            if id == nil { focusStartTitle() }
+            else { statusState?.resetStartTitleEditing() }
+        }
+        .onChange(of: completion.isEditing) { _, editing in
+            if !editing { focusStartTitle() }
+        }
+        .onChange(of: controller.workspace.replacementID) { _, _ in
+            statusState?.resetWorkspaceDrafts()
+            completion.clear()
+        }
+        .onChange(of: statusState?.prompt) { _, _ in prefillReminderTitle() }
+        .onChange(of: statusState?.focusRequest) { _, _ in focusStartTitle() }
+        .onDisappear { completion.expire() }
+        .task(id: completion.sessionID) {
+            guard completion.sessionID != nil else { return }
+            do { try await Task.sleep(for: .seconds(8)) } catch { return }
+            completion.expire()
+        }
+    }
+
+    private var timerPanel: some View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: FocusDesign.PanelSpace.group) {
                     if let reminder {
                         MenuReminderHeader(prompt: reminder, action: onReminderAction)
-                        if reminder.kind != .wrapUp { Divider() }
+                        Divider()
                     }
-                    if reminder?.kind != .wrapUp {
-                        timerContent
-                        ControllerErrorNotice(controller: controller)
-                    }
+                    timerContent
+                    ControllerErrorNotice(controller: controller)
                     if reminder == nil {
                         Divider()
                         TodayGoalPanel(controller: controller, editGoal: {
@@ -77,33 +112,6 @@ struct MenuPanel: View {
             if reminder == nil { footer }
         }
         .frame(width: 360)
-        .background(WindowAttachment { panelWindow.window = $0 })
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: completion.isEditing)
-        .onAppear {
-            prefillReminderTitle()
-            // 再次打开时，焦点状态还停在上次的 true，系统在本轮出现结束后才清掉它。
-            // 请求放到下一轮主循环，才是一次真正的变化，输入框每次打开都取得焦点。
-            Task { @MainActor in focusStartTitle() }
-        }
-        .onChange(of: controller.currentSession?.id) { _, id in
-            if id == nil { focusStartTitle() }
-            else { statusState?.resetStartTitleEditing() }
-        }
-        .onChange(of: completion.isEditing) { _, editing in
-            if !editing { focusStartTitle() }
-        }
-        .onChange(of: controller.workspace.replacementID) { _, _ in
-            statusState?.resetWorkspaceDrafts()
-            completion.clear()
-        }
-        .onChange(of: statusState?.prompt) { _, _ in prefillReminderTitle() }
-        .onChange(of: statusState?.focusRequest) { _, _ in focusStartTitle() }
-        .onDisappear { completion.expire() }
-        .task(id: completion.sessionID) {
-            guard completion.sessionID != nil else { return }
-            do { try await Task.sleep(for: .seconds(8)) } catch { return }
-            completion.expire()
-        }
     }
 
     @ViewBuilder private var timerContent: some View {

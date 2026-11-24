@@ -1,9 +1,9 @@
 /**
  * [INPUT]: 依赖 ReminderPrompt 的计数事实、ReminderAction 的稍后时长、HeroDuration 与 FocusDesign。
- * [OUTPUT]: 提供提醒浮窗的主体 MenuReminderHeader。
- * [POS]: 以常色逐秒计数未专注或暂停的时长。暂停可附目标差额与距收工时长。
- *        开工与暂停点叉稍后，开工提供当天停用。收工显示剩余分钟与计划钟点。
- *        只接收值与一个动作回调，开发预览直接装入。
+ * [OUTPUT]: 提供开工和暂停的提醒主体，以及按内容取尺寸的 WrapUpReminderCard。
+ * [POS]: 开工与暂停以常色逐秒计数。点叉稍后，开工可停到明天。
+ *        收工小卡独立排版剩余分钟、计划钟点与关闭按钮。
+ *        实际浮窗和开发预览共用组件。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -18,13 +18,8 @@ struct MenuReminderHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: FocusDesign.Space.control) {
             HStack(alignment: .firstTextBaseline) {
-                if prompt.kind == .wrapUp {
-                    Text(prompt.title).font(.title2.weight(.semibold)).monospacedDigit()
-                        .accessibilityIdentifier("reminder.title")
-                } else {
-                    Text(Self.caption(prompt.kind)).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
-                        .accessibilityIdentifier("reminder.caption")
-                }
+                Text(Self.caption(prompt.kind)).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("reminder.caption")
                 Spacer(minLength: FocusDesign.Space.control)
                 Button(closeLabel, systemImage: "xmark") { action(prompt.closeAction) }
                     .labelStyle(.iconOnly).buttonStyle(.borderless)
@@ -39,7 +34,7 @@ struct MenuReminderHeader: View {
                         .accessibilityLabel(Self.caption(prompt.kind)).accessibilityValue(elapsed)
                         .accessibilityIdentifier("reminder.elapsed")
                 }
-            } else if prompt.kind != .wrapUp {
+            } else {
                 Text(prompt.title).font(FocusDesign.title).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("reminder.title")
             }
@@ -48,7 +43,7 @@ struct MenuReminderHeader: View {
                     .accessibilityIdentifier("reminder.stakes")
             }
             HStack(alignment: .firstTextBaseline, spacing: FocusDesign.PanelSpace.row) {
-                Text(prompt.detail).font(prompt.kind == .wrapUp ? .callout : .caption).foregroundStyle(.secondary)
+                Text(prompt.detail).font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("reminder.detail")
                 Spacer(minLength: 0)
@@ -71,5 +66,29 @@ struct MenuReminderHeader: View {
         case .pause: "暂停已持续"
         case .wrapUp: "临近收工"
         }
+    }
+}
+
+// MARK: - 收工小卡
+
+struct WrapUpReminderCard: View {
+    let prompt: ReminderPrompt
+    let close: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: FocusDesign.Space.tight) {
+            HStack(alignment: .firstTextBaseline, spacing: FocusDesign.Space.row) {
+                Text(prompt.title).font(.title2.weight(.semibold)).monospacedDigit()
+                    .accessibilityIdentifier("reminder.title")
+                Button("关闭提醒", systemImage: "xmark", action: close)
+                    .labelStyle(.iconOnly).buttonStyle(.borderless)
+                    .help("关闭提醒")
+                    .accessibilityIdentifier("reminder.dismiss")
+            }
+            Text(prompt.detail).font(.callout).foregroundStyle(.secondary).monospacedDigit()
+                .accessibilityIdentifier("reminder.detail")
+        }
+        .padding(FocusDesign.Space.card)
+        .fixedSize()
     }
 }

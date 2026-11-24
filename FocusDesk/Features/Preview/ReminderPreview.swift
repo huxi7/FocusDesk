@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 ReminderSample、默认等待时长、MenuReminderHeader 与试播环境。
+ * [INPUT]: 依赖 ReminderSample、默认等待时长、计时提醒主体、独立收工小卡与试播环境。
  * [OUTPUT]: 按场景试播主动浮窗。开工、暂停、收工各展示一张卡。
  * [POS]: 工作台内的提醒验收区。开工卡切换事项预填状态，试播使用相同样本。
  *        试播触发真实呈现宿主；计时动作只提交到隔离示例工作区。
@@ -91,12 +91,18 @@ struct ReminderPreview: View {
                 .pickerStyle(.segmented).labelsHidden().fixedSize()
                 .accessibilityIdentifier("preview.reminderOpening")
             }
-            MenuReminderHeader(prompt: sample.prompt(now: anchor, sessionTitle: ReminderSample.sessionTitle),
-                               action: { _ in })
-                .buttonStyle(.borderless)
-                .padding(FocusDesign.PanelSpace.edge)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .overlay { RoundedRectangle(cornerRadius: FocusDesign.PanelSpace.cornerRadius).strokeBorder(.separator) }
+            let prompt = sample.prompt(now: anchor, sessionTitle: ReminderSample.sessionTitle)
+            Group {
+                if sample.kind == .wrapUp {
+                    WrapUpReminderCard(prompt: prompt, close: {})
+                } else {
+                    MenuReminderHeader(prompt: prompt, action: { _ in })
+                        .buttonStyle(.borderless)
+                        .padding(FocusDesign.PanelSpace.edge)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .overlay { RoundedRectangle(cornerRadius: FocusDesign.PanelSpace.cornerRadius).strokeBorder(.separator) }
         }
         .frame(maxWidth: Self.panelWidth, alignment: .leading)
     }

@@ -1,8 +1,7 @@
 /**
- * [INPUT]: 依赖 ReminderSample 的固定提醒、HeroDuration 的大号时长排版、MenuReminderHeader 的小标题、
- *          ReminderPreview 的试播准备与 PreviewWorkspace 的内存示例控制器。
- * [OUTPUT]: 验证样本的计数、事项预填与关闭动作，以及时长排版与试播计时状态。
- * [POS]: 提醒浮窗聚焦形态的值层契约。只验证值与纯函数，不渲染 MenuPanel，不创建窗口。
+ * [INPUT]: 依赖提醒样本、时长排版、浮窗布局与内存示例控制器。
+ * [OUTPUT]: 验证样本、关闭动作、时长排版、试播计时状态和收工卡尺寸。
+ * [POS]: 尺寸检查使用原生宿主离屏测量，不显示窗口。
  *        引擎产出的提醒内容由 ReminderEngineTests 验证；浮窗的焦点与收起由 StatusItemNativeTests 验证。
  *        示例控制器使用内存 SQLite，不进入业务工作区。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -66,6 +65,25 @@ struct ReminderPanelTests {
         #expect(suggested.actions == [.start(title: "线性代数")])
         let blank = ReminderSample.startBlank.prompt(now: now, sessionTitle: "线性代数")
         #expect(blank.actions.isEmpty, "无建议事项时不带开始动作")
+    }
+
+    @Test("收工浮窗宽度随内容变化，计时浮窗仍使用固定宽度")
+    func wrapUpFitsItsContent() throws {
+        _ = NSApplication.shared
+        let workspace = try PreviewWorkspace()
+        func size(for prompt: ReminderPrompt) -> NSSize {
+            let state = StatusPanelState()
+            state.present(prompt)
+            let content = MenuPanel(controller: workspace.controller, navigation: workspace.navigation, statusState: state)
+            let host = StatusPanelContainer(content: AnyView(content))
+            return host.hosting.sizeThatFits(in: NSSize(width: 360, height: 750))
+        }
+        let singleDigit = size(for: ReminderPresentation.wrapUp(id: UUID(), clock: "23:30", remaining: 9 * 60))
+        let tripleDigit = size(for: ReminderPresentation.wrapUp(id: UUID(), clock: "23:30", remaining: 120 * 60))
+        let opening = size(for: ReminderSample.startBlank.prompt(now: now, sessionTitle: ReminderSample.sessionTitle))
+        #expect(singleDigit.width > 0 && singleDigit.width < tripleDigit.width)
+        #expect(tripleDigit.width < opening.width)
+        #expect(opening.width == 360)
     }
 
     // MARK: - 大号时长
@@ -159,9 +177,15 @@ struct ReminderRenderTests {
         let output = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["FOCUSDESK_RENDER_DIR"]))
         for sample in ReminderSample.allCases {
             for scheme in [ColorScheme.light, .dark] {
-                let header = MenuReminderHeader(prompt: sample.prompt(now: Date(), sessionTitle: ReminderSample.sessionTitle),
-                                                action: { _ in })
-                    .padding(FocusDesign.PanelSpace.edge).frame(width: 360)
+                let prompt = sample.prompt(now: .now, sessionTitle: ReminderSample.sessionTitle)
+                let header = Group {
+                    if sample.kind == .wrapUp {
+                        WrapUpReminderCard(prompt: prompt, close: {})
+                    } else {
+                        MenuReminderHeader(prompt: prompt, action: { _ in })
+                            .padding(FocusDesign.PanelSpace.edge).frame(width: 360)
+                    }
+                }
                 try await render(header, scheme: scheme,
                                  to: output.appendingPathComponent("reminder-\(sample)-\(scheme == .light ? "light" : "dark").png"))
             }
