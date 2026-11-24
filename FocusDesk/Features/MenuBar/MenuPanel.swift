@@ -3,7 +3,7 @@
  * [OUTPUT]: 提供即时计时、提醒主体与备注；普通浮窗显示计时、今日摘要与倒计时。
  *           分类选择与最近事项的菜单选项带分类色点。把外壳给出的收束动作转交今日目标卡。
  * [POS]: 原按钮成功后回报动作；替换工作区后清除旧草稿，窗口模式交回外壳。
- *        提醒模式是聚焦形态：只留提醒主体与计时动作，收起今日摘要、倒计时与页脚。
+ *        提醒模式是聚焦形态：开工、暂停保留计时动作。收工只显示提醒主体。
  *        提醒与开始表单同页，提醒到开工之间没有多余的一步；有建议事项时主按钮写出事项名。
  *        收束动作默认为空，入口不出现；浮窗不呈现仪式，先收起自己，再转交意图。
  *        每次打开都把键盘焦点交给事项名称；请求晚一轮主循环发出，避开系统对旧焦点状态的清理。
@@ -43,18 +43,12 @@ struct MenuPanel: View {
                 VStack(alignment: .leading, spacing: FocusDesign.PanelSpace.group) {
                     if let reminder {
                         MenuReminderHeader(prompt: reminder, action: onReminderAction)
-                        Divider()
+                        if reminder.kind != .wrapUp { Divider() }
                     }
-                    if controller.isRecovering { recoveryNotice }
-                    else if controller.currentSession != nil {
-                        CurrentSessionPanel(controller: controller, onEnd: completion.show, onReminderAction: onReminderAction)
-                    } else if completion.isEditing {
-                        CompletionNoteEditor(controller: controller, completion: completion)
-                    } else {
-                        startForm
-                        if completion.sessionID != nil { completionReceipt }
+                    if reminder?.kind != .wrapUp {
+                        timerContent
+                        ControllerErrorNotice(controller: controller)
                     }
-                    ControllerErrorNotice(controller: controller)
                     if reminder == nil {
                         Divider()
                         TodayGoalPanel(controller: controller, editGoal: {
@@ -109,6 +103,18 @@ struct MenuPanel: View {
             guard completion.sessionID != nil else { return }
             do { try await Task.sleep(for: .seconds(8)) } catch { return }
             completion.expire()
+        }
+    }
+
+    @ViewBuilder private var timerContent: some View {
+        if controller.isRecovering { recoveryNotice }
+        else if controller.currentSession != nil {
+            CurrentSessionPanel(controller: controller, onEnd: completion.show, onReminderAction: onReminderAction)
+        } else if completion.isEditing {
+            CompletionNoteEditor(controller: controller, completion: completion)
+        } else {
+            startForm
+            if completion.sessionID != nil { completionReceipt }
         }
     }
 

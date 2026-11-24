@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖 SQLite、后台备份、菜单栏外壳、系统提醒服务，以及仪式面板与达成小卡两个宿主。
+ * [INPUT]: 依赖 SQLite、后台备份、菜单栏外壳、主动提醒宿主，以及仪式面板与达成小卡两个宿主。
  * [OUTPUT]: 装配共享快照、计划、备注、显示时钟、唯一提醒协调器与唯一反馈协调器；
- *           提供浮窗的收束入口与开发预览的试播动作；持有提醒试播宿主。
+ *           提供收束入口与试播动作。提醒试播持有独立浮窗。
  * [POS]: 应用依赖根；系统菜单栏观察外壳与呈现值，隔离验收关闭主动系统提醒与正向反馈。
  *        各线只认识协议，具体宿主在这里接到一起。仪式面板锚在状态项下方，
  *        浮窗可见性变化恢复让位中的试播；试播结束重新求值真实仪式。
@@ -24,7 +24,6 @@ final class AppServices {
     @ObservationIgnored var reminders: ReminderCoordinator?
     @ObservationIgnored var feedback: FeedbackCoordinator?
     @ObservationIgnored var openWorkbenchAction: (() -> Void)?
-    @ObservationIgnored private var notificationService: ReminderNotifications?
     @ObservationIgnored private var ritualPanel: RitualPanelHost?
     @ObservationIgnored private var celebrationCard: CelebrationCardHost?
     /// 开发预览的提醒试播宿主。与真实提醒外壳分开，真实求值收不走它，它也不回报动作。
@@ -39,7 +38,13 @@ final class AppServices {
         return PreviewFeedbackActions(
             celebrate: { [weak self] in self?.feedback?.presentCelebration($0) },
             ritual: { [weak self] in self?.ritualPanel?.presentPreview($0) },
-            reminder: { [weak self] in self?.presentReminderTrial($0, controller: $1, navigation: $2) })
+            reminder: { [weak self] in self?.presentReminderPanelTrial($0, controller: $1, navigation: $2) },
+            stopReminder: { [weak self] in self?.stopReminderTrial() })
+    }
+
+    func stopReminderTrial() {
+        reminderTrial?.stop()
+        reminderTrial = nil
     }
 
     func openWorkbenchWindow() {
@@ -96,23 +101,19 @@ final class AppServices {
             && !arguments.contains("--test-data-directory")
             && ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil
         let presence = PresenceMonitor(clock: controller.clock, signals: SystemPresenceSignals())
-        let notifications = ReminderNotifications(center: SystemReminderNotificationCenter())
         let reminders = ReminderCoordinator(controller: controller, presence: presence,
-            notifications: notifications, presenter: statusItem, ticker: .shared, interactive: interactive)
-        notifications.onDeliveryFailure = { [weak reminders] id in reminders?.notificationDeliveryFailed(id) }
-        notificationService = notifications
+            presenter: statusItem, ticker: .shared, interactive: interactive)
         self.reminders = reminders
         reminders.start()
         startFeedback(controller: controller, statusItem: statusItem, interactive: interactive)
         MenuBarTicker.shared.start(controller: controller)
-        refreshNotificationAuthorization()
     }
 
     func stopReminders() {
+        stopReminderTrial()
         stopFeedback()
         reminders?.stop()
         reminders = nil
-        notificationService = nil
     }
 
     // MARK: - 正向反馈
@@ -129,9 +130,10 @@ final class AppServices {
         let feedback = FeedbackCoordinator(controller: controller, ticker: .shared, pulse: statusItem,
                                            celebration: celebrationCard, ritual: ritualPanel, interactive: interactive)
         // 仪式面板不与日常浮窗、提醒浮窗叠放；它们开合后重新求值，面板随之让位或恢复。
-        statusItem.onPanelVisibilityChange = { [weak feedback, weak ritualPanel] in
+        statusItem.onPanelVisibilityChange = { [weak self, weak feedback, weak ritualPanel] in
             ritualPanel?.refreshPreviewVisibility()
             feedback?.refresh()
+            Task { @MainActor in self?.reminders?.refresh() }
         }
         ritualPanel.onPreviewEnd = { [weak feedback] in feedback?.refresh() }
         self.ritualPanel = ritualPanel
@@ -149,13 +151,5 @@ final class AppServices {
         celebrationCard = nil
         ritualPanel?.stop()
         ritualPanel = nil
-    }
-
-    func refreshNotificationAuthorization() {
-        guard let notificationService else { return }
-        Task { [weak self, weak notificationService] in
-            await notificationService?.refreshAuthorization()
-            self?.reminders?.refresh()
-        }
     }
 }

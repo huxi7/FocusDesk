@@ -1,19 +1,41 @@
 /**
- * [INPUT]: 依赖 MenuBarLabel 的真实标签渲染、ReminderPresentation.menu 的菜单栏文案规则与当前 ReminderPreferences。
- * [OUTPUT]: 提供 MenuBarPreview：默认显示“暂停 05:20”与目标环。
- * [POS]: 显示分区菜单栏卡片的预览行。示例快照与时间固定，不读取用户记录，不写入工作区。
- *        文案与颜色复用菜单栏规则。预览固定隐藏事项名，仍反映暂停显示和提示样式。
+ * [INPUT]: 依赖 MenuBarLabel、ReminderPresentation.menu、ViewState 与当前 ReminderPreferences。
+ * [OUTPUT]: 同行展示空闲与暂停胶囊。暂停示例从 05:20 起走秒，本次累计固定为 13:14。
+ * [POS]: 菜单栏设置卡的首行内容。胶囊沿用菜单栏读屏文案。
+ *        预览省略事项名。它只从示例快照派生文案与目标环。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
 
 struct MenuBarPreview: View {
-    /// MenuBarLabel 要求传入控制器；presentation 已给出，标签不读取它。
+    enum Sample { case idle, paused }
+
     let controller: SessionController
     let preferences: ReminderPreferences
+    @ViewState private var startedAt: Date?
 
     var body: some View {
-        MenuBarLabel(controller: controller, now: Self.now, presentation: Self.presentation(preferences))
+        HStack(alignment: .firstTextBaseline, spacing: FocusDesign.Space.group) {
+            badge(.idle)
+            pausedBadge
+        }
+        .onAppear { startedAt = .now }
+    }
+
+    @ViewBuilder private var pausedBadge: some View {
+        if preferences.pausedDisplay == .pauseElapsed, let startedAt {
+            TimelineView(.periodic(from: startedAt, by: 1)) { context in
+                badge(.paused, elapsed: context.date.timeIntervalSince(startedAt))
+            }
+            .transaction { $0.animation = nil }
+        } else {
+            badge(.paused)
+        }
+    }
+
+    private func badge(_ sample: Sample, elapsed: TimeInterval = 0) -> some View {
+        MenuBarLabel(controller: controller, now: Self.referenceDate,
+                     presentation: Self.presentation(preferences, sample: sample, elapsed: elapsed))
             .padding(.horizontal, FocusDesign.Space.control)
             .padding(.vertical, FocusDesign.Space.tight)
             .background(.quaternary, in: Capsule())
@@ -21,23 +43,29 @@ struct MenuBarPreview: View {
 
     // MARK: - 固定示例
 
-    /// 任意固定时刻。只用于推算示例时长，不显示日期。
-    static let now = Date(timeIntervalSinceReferenceDate: 815_000_000)
+    private static let referenceDate = Date(timeIntervalSinceReferenceDate: 815_000_000)
+    private static let idleSample = example(status: .ended)
+    private static let pausedSample = example(status: .paused)
 
-    /// 示例：专注 25 分钟后暂停 5 分 20 秒，处于第①级暂停提醒。
-    static func presentation(_ preferences: ReminderPreferences) -> MenuBarPresentation {
-        let pauseDuration: TimeInterval = 5 * 60 + 20
-        let pausedAt = now.addingTimeInterval(-pauseDuration)
-        let startedAt = pausedAt.addingTimeInterval(-1_500)
-        var session = SessionRecord(title: "专注", status: .paused, createdAt: startedAt, updatedAt: pausedAt)
-        session.segments = [SegmentRecord(sessionID: session.id, startedAt: startedAt, endedAt: pausedAt)]
-        var snapshot = WorkspaceSnapshot(exportedAt: now, timeZoneIdentifier: "UTC", sessions: [session])
+    private static func example(status: SessionStatus) -> (snapshot: WorkspaceSnapshot, facts: ReminderDayFacts) {
+        let segmentEnd = referenceDate.addingTimeInterval(-(5 * 60 + 20))
+        let segmentStart = segmentEnd.addingTimeInterval(-(13 * 60 + 14))
+        var session = SessionRecord(title: "专注", status: status, createdAt: segmentStart,
+                                    endedAt: status == .ended ? segmentEnd : nil, updatedAt: segmentEnd)
+        session.segments = [SegmentRecord(sessionID: session.id, startedAt: segmentStart, endedAt: segmentEnd)]
+        var snapshot = WorkspaceSnapshot(exportedAt: referenceDate, timeZoneIdentifier: "UTC", sessions: [session])
+        snapshot.dailyGoal = DailyGoal(targetSeconds: 3_600, floorSeconds: 1_800)
+        return (snapshot, ReminderDayFacts(snapshot: snapshot, now: referenceDate))
+    }
+
+    static func presentation(_ preferences: ReminderPreferences, sample: Sample, elapsed: TimeInterval = 0) -> MenuBarPresentation {
+        let example = sample == .idle ? idleSample : pausedSample
+        var snapshot = example.snapshot
         snapshot.reminderPreferences = preferences
         snapshot.reminderPreferences.showsTitle = false
-        // 一小时的示例目标：25 分钟的专注让预览带上目标环。
-        snapshot.dailyGoal = DailyGoal(targetSeconds: 3_600, floorSeconds: 1_800)
-        return ReminderPresentation.menu(snapshot: snapshot, facts: ReminderDayFacts(snapshot: snapshot, now: now),
-                                         now: now, cutoff: now.addingTimeInterval(4 * 3_600),
-                                         thresholds: .fallback, reminderSeverity: .attention)
+        let advances = sample == .paused && preferences.pausedDisplay == .pauseElapsed
+        let now = referenceDate.addingTimeInterval(advances ? max(0, elapsed.rounded(.down)) : 0)
+        return ReminderPresentation.menu(snapshot: snapshot, facts: example.facts, now: now, cutoff: .distantFuture,
+                                         thresholds: .fallback, cachedPaceSeverity: sample == .idle ? .normal : .attention)
     }
 }

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖真实 SwiftUI 视图、AppKit 离屏渲染和隔离测试快照。
- * [OUTPUT]: 检查工作台、设置四个分区与工具栏分段控件；截图只取测试视图。
+ * [OUTPUT]: 检查工作台、设置分区与分段控件。截图覆盖两种配速样式的自动和手动。
  *           设置验收默认运行：分区切换、窄窗工具栏、失败行内反馈不重建控件、关闭提醒保留参数占位。
  * [POS]: 隔离快照覆盖窄窗、开发预览、长字段与固定详情操作区与收敛后的计划动作；动画需实机验证。
  *        截图用例需要 FOCUSDESK_RENDER_DIR；设置验收只读取原生控件的身份、状态与位置，不比较像素。
@@ -58,19 +58,8 @@ struct WorkbenchRenderingTests {
         navigation.showSettings()
         try await settle(root)
 
-        let toolbar = try #require(window.toolbar)
-        let chrome = try #require(window.contentView?.superview)
-        let item = try #require(toolbar.items.first { $0.itemIdentifier.rawValue == "settings.section" })
-        let sidebar = try #require(toolbar.items.first { $0.itemIdentifier.rawValue.contains("toggleSidebar") })
-        let itemView = try #require(item.view)
-        let sidebarView = try #require(sidebar.view)
-        let control = try #require(nativeViews(NSSegmentedControl.self, in: itemView).first)
+        let control = try narrowToolbarSegments(in: window, identifier: "settings.section")
         #expect((0..<control.segmentCount).map { control.label(forSegment: $0) } == ["显示", "提醒", "时间", "数据"])
-        #expect(toolbar.centeredItemIdentifiers.contains(item.itemIdentifier), "分段控件由系统居中")
-        let frame = itemView.convert(itemView.bounds, to: chrome)
-        #expect(frame.minX >= chrome.bounds.minX && frame.maxX <= chrome.bounds.maxX, "窄窗下不溢出窗口")
-        #expect(frame.width >= itemView.intrinsicContentSize.width - 0.5, "窄窗下不截断分区名称")
-        #expect(!frame.intersects(sidebarView.convert(sidebarView.bounds, to: chrome)), "不与侧栏按钮重叠")
 
         // 各分区的原生控件组成互不相同；回到首个分区后恢复原组成。
         func signature() -> [Int] {
@@ -99,6 +88,52 @@ struct WorkbenchRenderingTests {
         navigation.planEditor = nil
     }
 
+    @Test("预览分段在最窄窗口内切换；示例设置跨分区保留")
+    func previewSectionsSwitchInNarrowWindow() async throws {
+        _ = NSApplication.shared
+        let rig = try TestRig()
+        let original = rig.controller.snapshot
+        let navigation = WorkbenchNavigation(identity: .development)
+        navigation.showPreview()
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let workbench = WorkbenchView(controller: rig.controller,
+                                      plan: FocusPlanController(workspace: rig.controller.workspace, now: { rig.controller.now }),
+                                      backup: try BackupService(directory: directory), navigation: navigation)
+        let (window, root) = host(workbench, size: NSSize(width: 780, height: 600), windowChrome: true)
+        defer { window.contentViewController = nil; window.close() }
+        try await settle(root)
+
+        let control = try narrowToolbarSegments(in: window, identifier: "preview.section")
+        #expect((0..<control.segmentCount).map { control.label(forSegment: $0) } == ["概览", "计划", "记录", "设置", "提醒", "反馈"])
+        #expect(control.selectedSegment == 0)
+        #expect(nativeViews(NSSwitch.self, in: root).isEmpty)
+
+        control.selectedSegment = 3
+        control.sendAction(control.action, to: control.target)
+        try await settle(root)
+        let title = try #require(rows(NSSwitch.self, in: root).first)
+        let before = title.state
+        title.performClick(nil)
+        try await settle(root)
+        let changed = title.state
+        #expect(changed != before)
+
+        for index in [4, 5, 1, 2, 0, 3] {
+            control.selectedSegment = index
+            control.sendAction(control.action, to: control.target)
+            try await settle(root)
+            #expect(navigation.page == .preview)
+            if index == 4 { #expect(nativeViews(NSSwitch.self, in: root).isEmpty) }
+        }
+        #expect(rows(NSSwitch.self, in: root).first?.state == changed)
+        #expect(rig.controller.snapshot == original)
+        navigation.showSettings()
+        try await settle(root)
+        #expect(window.toolbar?.items.contains { $0.itemIdentifier.rawValue == "preview.section" } == false)
+        _ = try narrowToolbarSegments(in: window, identifier: "settings.section")
+    }
+
     @Test("保存失败只在所属行显示错误，控件不重建；重试成功后错误消失")
     func failedSaveMarksRowWithoutRebuilding() async throws {
         _ = NSApplication.shared
@@ -110,11 +145,10 @@ struct WorkbenchRenderingTests {
         try await settle(root)
         let switches = rows(NSSwitch.self, in: root)
         let steppers = rows(NSStepper.self, in: root)
-        try #require(switches.count == 3 && steppers.count == 4)
+        try #require(switches.count == 3 && steppers.count == 3)
         let document = try #require(nativeScrollViews(in: root).first?.documentView)
         let height = document.frame.height
         let before = rig.controller.snapshot
-
         rig.store.failSaves = true
         switches[0].performClick(nil)
         try await settle(root)
@@ -129,7 +163,6 @@ struct WorkbenchRenderingTests {
         try await settle(root)
         #expect(switches[0].state == .on, "连续失败同样回读")
         #expect(abs(document.frame.height - failedHeight) < 0.5, "同一行只显示一条错误")
-
         rig.store.failSaves = false
         switches[0].performClick(nil)
         try await settle(root)
@@ -151,12 +184,11 @@ struct WorkbenchRenderingTests {
         let switches = rows(NSSwitch.self, in: root)
         let steppers = rows(NSStepper.self, in: root)
         let fields = rows(NSTextField.self, in: root)
-        try #require(switches.count == 3 && steppers.count == 4 && fields.count == 4)
+        try #require(switches.count == 3 && steppers.count == 3 && fields.count == 3)
         func frames() -> [NSRect] { (switches + steppers + fields).map { $0.convert($0.bounds, to: root) } }
         func opacity(_ view: NSView) -> CGFloat { sequence(first: view, next: \.superview).map(\.alphaValue).min() ?? 1 }
         let placed = frames()
         let minutes = rig.controller.snapshot.reminderPreferences.pauseReminderMinutes
-
         switches[1].performClick(nil)
         try await settle(root)
         #expect(!rig.controller.snapshot.reminderPreferences.pauseReminderEnabled)
@@ -167,7 +199,7 @@ struct WorkbenchRenderingTests {
         #expect(opacity(steppers[1]) < 1 && opacity(fields[1]) < 1, "停用的参数变淡")
         #expect(fields[1].stringValue == String(minutes), "分钟数保留原值")
         #expect(rig.controller.snapshot.reminderPreferences.pauseReminderMinutes == minutes)
-        for index in [0, 2, 3] {
+        for index in [0, 2] {
             #expect(steppers[index].isEnabled && opacity(steppers[index]) == 1, "其他行不受影响")
         }
 
@@ -177,7 +209,7 @@ struct WorkbenchRenderingTests {
         #expect(frames() == placed)
     }
 
-    @Test("V4 提醒设置、停用目标与到达摘要", .enabled(if: ProcessInfo.processInfo.environment["FOCUSDESK_RENDER_DIR"] != nil))
+    @Test("两种配速设置、停用目标与到达摘要", .enabled(if: ProcessInfo.processInfo.environment["FOCUSDESK_RENDER_DIR"] != nil))
     func renderReminderSettings() async throws {
         let directory = try #require(ProcessInfo.processInfo.environment["FOCUSDESK_RENDER_DIR"])
         let output = URL(fileURLWithPath: directory, isDirectory: true)
@@ -196,8 +228,15 @@ struct WorkbenchRenderingTests {
             try controller.savePreferences(preferences)
             let content = DisplaySettings(form: SettingsForm(controller: controller), loginItem: .shared,
                                           showsPaceDetails: true).groupBoxStyle(FocusGroupBoxStyle())
-            try await render(content, size: NSSize(width: 460, height: 640), scheme: .light,
-                             at: output.appendingPathComponent(manual ? "pace-manual.png" : "pace-automatic.png"))
+            let mode = manual ? "manual" : "automatic"
+            let size = NSSize(width: 460, height: 640)
+            try await render(content, size: size, scheme: .light,
+                             at: output.appendingPathComponent("pace-\(mode).png"))
+            let original = SettingsPage {
+                MenuBarSettings(form: SettingsForm(controller: controller), showsPaceDetails: true, paceLayout: .original)
+            }.groupBoxStyle(FocusGroupBoxStyle())
+            try await render(original, size: size, scheme: .light,
+                             at: output.appendingPathComponent("pace-original-\(mode).png"))
         }
         try await render(DailyGoalEditor(controller: controller, plan: plan),
                          size: NSSize(width: FocusDesign.editorWidth, height: 540), scheme: .light,
@@ -281,10 +320,10 @@ struct WorkbenchRenderingTests {
         try await render(CountdownEditor(controller: controller, plan: plan, record: newCountdown),
                          size: NSSize(width: FocusDesign.editorWidth, height: 500), scheme: .light,
                          at: output.appendingPathComponent("date-new-pin-full.png"), contentSized: true)
-        try await render(InterfacePreviewView(initialScenario: .longContent, initialCompact: true),
+        try await render(InterfacePreviewView(initialScenario: .longContent, initialCompact: true, initialSection: .records),
                          size: NSSize(width: 560, height: 1500), scheme: .light,
                          at: output.appendingPathComponent("preview-long-content.png"))
-        try await render(InterfacePreviewView(initialScenario: .fullPins, initialAppearance: .dark),
+        try await render(InterfacePreviewView(initialScenario: .fullPins, initialAppearance: .dark, initialSection: .plan),
                          size: NSSize(width: 980, height: 1400), scheme: .dark,
                          at: output.appendingPathComponent("preview-full-pins.png"))
         try await render(CountdownEditor(controller: controller, plan: plan, record: snapshot.countdowns[0],
@@ -657,12 +696,26 @@ struct WorkbenchRenderingTests {
         window.close()
     }
 
+    private func narrowToolbarSegments(in window: NSWindow, identifier: String) throws -> NSSegmentedControl {
+        let toolbar = try #require(window.toolbar)
+        let chrome = try #require(window.contentView?.superview)
+        let item = try #require(toolbar.items.first { $0.itemIdentifier.rawValue == identifier })
+        let sidebar = try #require(toolbar.items.first { $0.itemIdentifier.rawValue.contains("toggleSidebar") })
+        let itemView = try #require(item.view)
+        let sidebarView = try #require(sidebar.view)
+        #expect(toolbar.centeredItemIdentifiers.contains(item.itemIdentifier), "分段控件由系统居中")
+        let frame = itemView.convert(itemView.bounds, to: chrome)
+        #expect(frame.minX >= chrome.bounds.minX && frame.maxX <= chrome.bounds.maxX, "窄窗下不溢出窗口")
+        #expect(frame.width >= itemView.intrinsicContentSize.width - 0.5, "窄窗下不截断分区名称")
+        #expect(!frame.intersects(sidebarView.convert(sidebarView.bounds, to: chrome)), "不与侧栏按钮重叠")
+        return try #require(nativeViews(NSSegmentedControl.self, in: itemView).first)
+    }
+
     private func nativeViews<T: NSView>(_ type: T.Type, in view: NSView) -> [T] {
         ((view as? T).map { [$0] } ?? []) + view.subviews.flatMap { nativeViews(type, in: $0) }
     }
 
     private func nativeScrollViews(in view: NSView) -> [NSScrollView] { nativeViews(NSScrollView.self, in: view) }
-
     private func nativeTextViews(in view: NSView) -> [NSTextView] { nativeViews(NSTextView.self, in: view) }
 
     /// 按从上到下的行顺序返回原生控件。

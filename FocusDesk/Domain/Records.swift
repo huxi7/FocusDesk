@@ -77,7 +77,7 @@ struct WorkspaceSnapshot: Codable, Equatable, Sendable {
     var reminderPreferences = ReminderPreferences()
     /// 按统计日升序，每日至多一条；修改日界按原始到达时刻重新归日。
     var arrivals: [ArrivalRecord] = []
-    /// 实际统计日的额度历史；切换日界不重归日账本。
+    /// 按统计日保存的提醒账本。切换日界不重归日账本。
     var reminderLedger: [ReminderDayLedger] = []
     /// V5 引入。RitualRule 读取，completeRitual 与 markCelebrated 写入。
     var ritualState = RitualState()

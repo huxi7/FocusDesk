@@ -27,9 +27,9 @@ preview-full-pins.png: 浮窗已满场景；深色外观与占用项。
 preview-light.png: 开发界面预览；隔离示例、内容/宽度/外观切换。
 preview-long-content.png: 长内容场景；紧凑宽度检查截断与换行。
 preview-narrow-dark.png: 深色紧凑预览；计划与时间轴同屏。
-reminder-panel-startSuggested.png: 开工提醒的聚焦形态；橙色逐秒计数、代价事实与写出事项名的主按钮。
+reminder-panel-startSuggested.png: 旧版开工提醒截图。预填事项名并在主按钮显示。
 reminder-panel-pause.png: 暂停提醒的聚焦形态；计数之下直接是继续与结束。
-reminder-startCritical-dark.png: 深色保底告急；计数取系统红，代价改报保底。
+reminder-startCritical-dark.png: 旧版深色开工截图。计数取系统红，显示保底差额。
 rhythm-hover-light.png: 专注节奏的分类色与悬停气泡；片段叠一圈描边。
 rhythm-hover-dark.png: 深色专注节奏悬停态。
 ritual-record-light.png: 日结束仪式；没有输入，只有事实与收束。

@@ -2,7 +2,7 @@
  * [INPUT]: 依赖 AppServices、系统 MenuBarExtra 与 SwiftUI 工作台 Scene。
  *          ViewState 复用系统 State，避开 SDK 27 同名宏。
  * [OUTPUT]: 装配系统菜单栏、唯一工作台和验收窗口；命令打开工作台与设置。
- *           标签读取呈现值、脉冲帧与菜单展开态；浮窗的收束入口交给装配根；工作台注入真实宿主试播；提醒试播另建外壳并绑定示例工作区。
+ *           标签读取呈现值、脉冲帧与菜单展开态。三级试播由装配根路由；浮窗试播使用独立外壳。
  * [POS]: 日常浮窗交给系统绘制；AppKit 保留主动提醒与通知操作。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -103,16 +103,14 @@ extension AppServices {
 
     func stopStatusItem() {
         stopReminders()
-        reminderTrial?.stop()
-        reminderTrial = nil
         statusItem?.stop()
         statusItem = nil
     }
 
     /// 开发预览的提醒试播。每次新建一个提醒外壳：同样的窗口、锚点与非激活行为，
-    /// 内容绑定示例工作区。它不接提醒协调器：不经引擎，不占额度，计时动作不进入业务工作区。
-    func presentReminderTrial(_ prompt: ReminderPrompt, controller: SessionController, navigation: WorkbenchNavigation) {
-        reminderTrial?.stop()
+    /// 内容绑定示例工作区。它不接提醒协调器：不经引擎，计时动作只写示例工作区。
+    func presentReminderPanelTrial(_ prompt: ReminderPrompt, controller: SessionController, navigation: WorkbenchNavigation) {
+        stopReminderTrial()
         let shell = StatusItemController(usesNativeMenuBar: true)
         reminderTrial = shell
         shell.setContent(MenuPanel(controller: controller, navigation: navigation, statusState: shell.state,

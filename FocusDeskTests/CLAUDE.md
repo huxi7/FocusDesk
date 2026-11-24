@@ -29,7 +29,7 @@ PersistenceTests.swift: SQLite 回滚、差量写入、回拨证据、精确重�
 FocusPlanTests.swift: 验证计划交错提交、日期边界和分类摘要范围。
 ReviewInsightsTests.swift: 验证事项聚合、日时间轴、小时交集、回拨一致与夏令时边界；显式设日界 0。
 ReviewPerformanceTests.swift: 验证原生侧栏身份与窗口边界。窗口固定在所有显示器外，不激活应用。Release 连续缩放覆盖概览、预览与设置，布局 P95 必须低于一帧 16.7 毫秒。
-WorkbenchRenderingTests.swift: 检查工作台与设置四个分区；覆盖分段切换、行内失败不重建控件、关闭后参数占位，以及浅深色和窄窗。
+WorkbenchRenderingTests.swift: 检查工作台、设置与开发预览。验证窄窗分段、示例偏好跨页保留、行内失败和参数占位。配速截图覆盖两种样式。
 InterfacePreviewTests.swift: 验证正式身份拒绝入口、内存示例隔离与编辑保护反馈。
 WorkbenchNavigationTests.swift: 验证浮窗与设置直达计划页编辑、已有草稿保护和取消不写快照。
 CategoryViewTests.swift: 验证分类新建配色、归档与恢复、空分类删除、有记录拒绝删除且错误可见、改色、累计窗口边界与刷新凭据。
@@ -38,18 +38,17 @@ BackupTests.swift: 分级轮换、轮换时机、等价不重写、检查点不�
 BackupRetentionTests.swift: 验证按日、周、月保留的并集、跨年 ISO 周与空缺月份。
 LoginItemTests.swift: 注入假登录项，验证状态映射、失败回读、需要批准与错误转换。
 PresenceMonitorTests.swift: 用假系统信号验证空闲、锁屏、唤醒、时钟异常与监听释放。
-ReminderNotificationsTests.swift: 用假通知中心验证延迟授权、并发撤回、过期动作与代理完成回调。
-StatusItemTests.swift: 验证模式切换、开始事项预填与重置、菜单栏样式与低频截止时刻。
+StatusItemTests.swift: 验证模式、开始事项预填、菜单栏样式和低频截止时刻。
 StatusItemNativeTests.swift: 验证提醒外壳不创建或改写系统状态项；隔离验证主动提醒的完整玻璃轮廓、尺寸与焦点，合成截图必须取得真实 key 状态。
 StatusItemLocatorTests.swift: 验证主副屏坐标换算、分数点、主屏变化与非法矩形。不读取真实 AX 树。
 ReminderDataTests.swift: 验证提醒字段默认值、完整往返、非法输入与提交回滚；旧备份里的“明天第一件事”键被忽略。
-ReminderSettingsTests.swift: 验证设置回读、按字段记录失败、目标草稿、到达摘要与导入预览。验证菜单栏示例省略事项名称，仍响应暂停显示和提示样式。确认设置模块不含分类与目标编辑。
-ReminderCoordinatorTests.swift: 验证无点击逐秒刷新、离场延期、动作去重和工作区替换后的账本恢复。
-ReminderEngineTests.swift: 用可控时间验证开工、暂停、收工的三级提醒与在场计时；覆盖提醒内容的计数起点、代价事实与颜色等级。
+ReminderSettingsTests.swift: 验证设置回读、行内失败与目标草稿。检查空闲和暂停示例的偏好回读、逐秒递增与固定累计。确认设置模块不含分类与目标编辑。
+ReminderCoordinatorTests.swift: 验证保存后呈现、离场与窗口让位、动作去重和替换工作区后的账本恢复。
+ReminderEngineTests.swift: 用可控时间验证开工、暂停、稍后与长暂停回归。验证历史事项预填、浮窗计数与配速仅影响菜单栏。
 ReminderEngineBoundaryTests.swift: 验证收工、日界、设置改变与异常时间下的提醒边界。
-ReminderEngineDeliveryTests.swift: 验证每日投递额度、通知拒绝、撤回和操作确认。
+ReminderEngineDeliveryTests.swift: 验证浮窗更新与撤回。覆盖收工倒计时、达标、计时中、手动收束和过点边界。
 ReminderEnginePresentationTests.swift: 验证配速文案、提示原因和状态切换；关闭配速后清除保底文案。
-ReminderEngineLedgerTests.swift: 验证轮次与额度重启恢复、首启资格和在场历史重置。
+ReminderEngineLedgerTests.swift: 验证轮次和稍后时长的恢复。旧额度不会拦截新提醒。
 ReminderLedgerTests.swift: 验证账本校验、JSON 与 SQLite 精度、回滚和检查点备份频率。
 ReminderPaceTests.swift: 验证历史样本筛选、目标分类、自动分界与不足七日的默认值。
 

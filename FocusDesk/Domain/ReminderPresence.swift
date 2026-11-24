@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 PresenceEvent 的实际切换时刻与调用方注入的求值时间。
- * [OUTPUT]: 提供 ReminderPresence 的已观察在场区间、回归事实与到达候选。
+ * [OUTPUT]: 提供已观察在场区间、连续在场判断、回归事实与到达候选。
  * [POS]: 提醒引擎的纯值时间账本。回溯离开会扣除误计区间；长间隔不推断在场。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -69,6 +69,11 @@ struct ReminderPresence: Sendable {
         } else {
             intervals.append(DateInterval(start: cursor, end: now))
         }
+    }
+
+    /// 到点提醒只在收工时已经在场时出现。
+    func hasBeenPresent(since date: Date) -> Bool {
+        state == .present && transition <= date
     }
 
     func elapsed(since start: Date) -> TimeInterval {

@@ -1,8 +1,7 @@
 /**
  * [INPUT]: 依赖 ReminderSample 的固定提醒、HeroDuration 的大号时长排版、MenuReminderHeader 的小标题、
  *          ReminderPreview 的试播准备与 PreviewWorkspace 的内存示例控制器。
- * [OUTPUT]: 验证五种提醒样本的种类、计数起点、动作与颜色等级；验证数字与单位的排版分界、三种提醒的小标题、
- *           试播前把示例计时调整到暂停或空闲。
+ * [OUTPUT]: 验证样本的计数、事项预填与关闭动作，以及时长排版与试播计时状态。
  * [POS]: 提醒浮窗聚焦形态的值层契约。只验证值与纯函数，不渲染 MenuPanel，不创建窗口。
  *        引擎产出的提醒内容由 ReminderEngineTests 验证；浮窗的焦点与收起由 StatusItemNativeTests 验证。
  *        示例控制器使用内存 SQLite，不进入业务工作区。
@@ -20,16 +19,24 @@ struct ReminderPanelTests {
 
     // MARK: - 提醒样本
 
-    @Test("五个样本的种类与引擎产出的提醒一致")
+    @Test("四个样本的种类与引擎产出的提醒一致")
     func sampleKinds() {
-        #expect(ReminderSample.allCases.count == 5)
+        #expect(ReminderSample.allCases.count == 4)
         #expect(ReminderSample.startSuggested.kind == .start)
         #expect(ReminderSample.startBlank.kind == .start)
-        #expect(ReminderSample.startCritical.kind == .start)
         #expect(ReminderSample.pause.kind == .pause)
         #expect(ReminderSample.wrapUp.kind == .wrapUp)
         for sample in ReminderSample.allCases {
             #expect(sample.prompt(now: now, sessionTitle: "线性代数").kind == sample.kind)
+        }
+    }
+
+    @Test("开工和暂停点叉表示稍后，收工点叉结束当天提醒")
+    func sampleCloseActions() {
+        for sample in ReminderSample.allCases {
+            let prompt = sample.prompt(now: now, sessionTitle: "线性代数")
+            #expect(prompt.closeAction == (sample.kind == .wrapUp ? .dismiss : .snooze))
+            #expect(!prompt.detail.contains("次提醒"))
         }
     }
 
@@ -39,28 +46,26 @@ struct ReminderPanelTests {
             let prompt = sample.prompt(now: now, sessionTitle: "线性代数")
             let since = try #require(prompt.since, "\(sample.rawValue) 需要计数起点")
             #expect(since < now)
-            #expect(prompt.stakes != nil)
-            #expect(!prompt.actions.isEmpty)
+            #expect((prompt.stakes != nil) == (sample.kind == .pause))
+            #expect(prompt.actions.isEmpty == (sample == .startBlank))
         }
         let wrapUp = ReminderSample.wrapUp.prompt(now: now, sessionTitle: "线性代数")
         #expect(wrapUp.since == nil)
         #expect(wrapUp.actions.isEmpty)
         #expect(wrapUp.stakes == nil)
+        #expect(wrapUp.title == "距收工还有 15 分钟")
+        #expect(wrapUp.detail == "计划收工 23:30")
     }
 
-    @Test("保底告急样本为红色等级，其余样本保持橙色；暂停样本的标题写出事项名")
-    func sampleSeverityAndTitle() {
-        for sample in ReminderSample.allCases {
-            let prompt = sample.prompt(now: now, sessionTitle: "线性代数")
-            #expect(prompt.severity == (sample == .startCritical ? .critical : .attention))
-        }
+    @Test("开工样本可留空或预填事项，暂停样本写出事项名")
+    func sampleTitlesAndActions() {
         let pause = ReminderSample.pause.prompt(now: now, sessionTitle: "线性代数")
         #expect(pause.title.contains("线性代数"))
         #expect(pause.actions == [.resume, .end])
         let suggested = ReminderSample.startSuggested.prompt(now: now, sessionTitle: "线性代数")
-        #expect(suggested.actions == [.start(title: "线性代数"), .snooze])
+        #expect(suggested.actions == [.start(title: "线性代数")])
         let blank = ReminderSample.startBlank.prompt(now: now, sessionTitle: "线性代数")
-        #expect(blank.actions == [.open, .snooze], "无建议事项时不带开始动作")
+        #expect(blank.actions.isEmpty, "无建议事项时不带开始动作")
     }
 
     // MARK: - 大号时长
@@ -130,13 +135,15 @@ struct ReminderPanelTests {
         #expect(controller.errorMessage == nil)
     }
 
-    @Test("试播收工提醒前同样结束示例计时")
+    @Test("收工试播保留原计时与事项草稿")
     func previewPreparesIdleForWrapUp() throws {
         let controller = try PreviewWorkspace().controller
         #expect(ReminderPreview.prepare(controller, for: .pause))
+        let snapshot = controller.snapshot
+        controller.draftTitle = "保留草稿"
         #expect(ReminderPreview.prepare(controller, for: .wrapUp))
-        #expect(controller.currentSession == nil)
-        #expect(controller.draftTitle.isEmpty)
+        #expect(controller.snapshot == snapshot)
+        #expect(controller.draftTitle == "保留草稿")
     }
 }
 
@@ -145,7 +152,7 @@ struct ReminderPanelTests {
 @Suite("提醒与节奏渲染")
 @MainActor
 struct ReminderRenderTests {
-    @Test("渲染五种提醒主体、提醒模式浮窗与节奏悬停态",
+    @Test("渲染四种提醒主体、提醒模式浮窗与节奏悬停态",
           .enabled(if: ProcessInfo.processInfo.environment["FOCUSDESK_RENDER_DIR"] != nil))
     func renderReminderAndRhythm() async throws {
         _ = NSApplication.shared
@@ -161,7 +168,11 @@ struct ReminderRenderTests {
         }
         // 提醒模式的整张浮窗：示例工作区承接开始表单。
         let workspace = try PreviewWorkspace()
-        for sample in [ReminderSample.startSuggested, .pause] {
+        for (width, scheme, name) in [(740.0, ColorScheme.light, "wide"), (420.0, .dark, "narrow")] {
+            try await render(ReminderPreview(workspace: workspace).frame(width: width), scheme: scheme,
+                             to: output.appendingPathComponent("reminder-gallery-\(name).png"))
+        }
+        for sample in [ReminderSample.startSuggested, .startBlank, .pause, .wrapUp] {
             ReminderPreview.prepare(workspace.controller, for: sample.kind)
             let state = StatusPanelState()
             state.present(sample.prompt(now: Date(), sessionTitle: ReminderSample.sessionTitle))

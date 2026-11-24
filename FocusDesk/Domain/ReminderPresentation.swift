@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖快照片段、每日目标、TimeMath 时长格式与 ReminderContract 的菜单栏值。
- * [OUTPUT]: 提供日内贡献缓存、菜单栏事实、提示原因与今日目标进度。关闭配速不切换保底文案。
+ * [INPUT]: 依赖快照片段、每日目标、TimeMath 时长格式与 ReminderContract 的呈现值。
+ * [OUTPUT]: 提供日内贡献缓存、菜单栏事实与收工倒计时。关闭配速不切换菜单栏保底文案。
  * [POS]: 引擎的只读呈现层。关闭片段缓存，开放片段按 now 延伸；不写计时记录。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -74,8 +74,7 @@ enum ReminderPresentation {
     }
 
     static func menu(snapshot: WorkspaceSnapshot, facts: ReminderDayFacts, now: Date, cutoff: Date,
-                     thresholds: PaceThresholds, reminderSeverity: ReminderSeverity,
-                     cachedPaceSeverity: ReminderSeverity? = nil, reminderHint: String? = nil) -> MenuBarPresentation {
+                     thresholds: PaceThresholds, cachedPaceSeverity: ReminderSeverity? = nil) -> MenuBarPresentation {
         let preferences = snapshot.reminderPreferences
         var hint: String?
         var goalProgress: Double?
@@ -97,18 +96,15 @@ enum ReminderPresentation {
                                           remainingTime: cutoff.timeIntervalSince(now), thresholds: thresholds)) : .normal
         let floorReached = snapshot.dailyGoal.map { totals.goal >= $0.floorSeconds } ?? false
         let effectivePace = paceSeverity == .critical && floorReached ? .normal : paceSeverity
-        var severity = max(effectivePace, reminderSeverity)
-        if now <= cutoff {
-            if effectivePace != .normal {
-                hint = effectivePace == .critical ? "配速紧张 · 优先完成保底目标" : "配速偏紧 · 留意目标剩余时间"
-            }
-            if let reminderHint { hint = [hint, reminderHint].compactMap { $0 }.joined(separator: "；") }
-        } else { severity = .normal }
+        let severity = now <= cutoff ? effectivePace : .normal
+        if severity != .normal {
+            hint = severity == .critical ? "优先保底" : "配速偏紧 · 留意目标剩余时间"
+        }
         if let session = facts.active {
             let title = preferences.showsTitle ? String(session.title.prefix(10)) + " " : ""
             let duration = TimeMath.duration(of: session, at: now)
             if session.status == .running {
-                hint = reminderHint
+                hint = nil
                 return result(title + TimeMath.clockDuration(duration), .normal,
                               "正在专注，\(session.title)，累计\(TimeMath.formatDuration(duration))")
             }
@@ -125,11 +121,11 @@ enum ReminderPresentation {
             let floorRemaining = max(0, goal.floorSeconds - totals.goal)
             if paceSeverity == .critical, floorRemaining > 0, goal.floorSeconds.isFinite {
                 let text = "保底还差" + TimeMath.formatDuration(floorRemaining)
-                return result(text, severity, text + "，目标还差" + TimeMath.formatDuration(remaining) + "，参考配速紧张")
+                return result(text, severity, text + "，目标还差" + TimeMath.formatDuration(remaining))
             }
             // 超过历史红线后按保底判断；保底已达则展示事实。
             if floorRemaining == 0, paceSeverity == .critical {
-                return result(today, reminderSeverity, "今日专注\(TimeMath.formatDuration(totals.today))，保底已达成")
+                return result(today, .normal, "今日专注\(TimeMath.formatDuration(totals.today))，保底已达成")
             }
             let text = "还差" + TimeMath.formatDuration(remaining)
             return result(text, severity, "每日目标" + text + "，今日专注" + TimeMath.formatDuration(totals.today))
@@ -138,6 +134,12 @@ enum ReminderPresentation {
             return result("FocusDesk", severity, "FocusDesk，今日尚无专注记录")
         }
         return result(today, severity, "今日专注" + TimeMath.formatDuration(totals.today))
+    }
+
+    static func wrapUp(id: UUID, clock: String, remaining: TimeInterval) -> ReminderPrompt {
+        let minutes = Int(ceil(max(0, remaining) / 60))
+        let title = minutes > 0 ? "距收工还有 \(minutes) 分钟" : "到计划收工时间了"
+        return ReminderPrompt(id: id, kind: .wrapUp, title: title, detail: "计划收工 \(clock)", actions: [])
     }
 
     static func clock(_ date: Date, boundary: DayBoundary) -> String {

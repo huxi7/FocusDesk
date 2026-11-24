@@ -18,24 +18,25 @@ struct ReminderEnginePresentationTests {
         rig.snapshot.reminderPreferences.paceColorEnabled = true
         let warning = rig.evaluate().presentation
         #expect(warning.severity == .critical)
-        #expect(warning.hint?.contains("配速紧张") == true)
+        #expect(warning.hint?.contains("优先保底") == true)
         #expect(warning.accessibilityText.contains(warning.hint ?? "缺少提示"))
         rig.snapshot.reminderPreferences.paceColorEnabled = false
         let disabled = rig.evaluate().presentation
         #expect(disabled.severity == .normal)
         #expect(disabled.hint == nil)
         #expect(disabled.text == "还差7时0分")
-        #expect(!disabled.accessibilityText.contains("配速紧张"))
+        #expect(!disabled.accessibilityText.contains("优先保底"))
         rig.now = testDate("2026-11-09T21:00:00Z")
         #expect(rig.evaluate().presentation.hint == nil)
     }
 
-    @Test("暂停提示解释原因，继续专注后清除提示")
+    @Test("暂停提醒出现时菜单栏仍保持配速口径")
     func reminderHintClearsWhenResumed() {
         var rig = ReminderEngineHarness()
         rig.evaluate()
-        let warning = rig.advance(10 * 60).last?.presentation
-        #expect(warning?.hint?.contains("暂停") == true)
+        let output = rig.advance(10 * 60).last
+        #expect(output?.panel?.kind == .pause)
+        #expect(output?.presentation.hint == nil && output?.presentation.severity == .normal)
         rig.snapshot.sessions[0].status = .running
         rig.snapshot.sessions[0].segments.append(SegmentRecord(sessionID: rig.snapshot.sessions[0].id, startedAt: rig.now))
         let running = rig.evaluate().presentation
@@ -82,7 +83,6 @@ struct ReminderEnginePresentationTests {
         rig.snapshot.recovery = RecoveryRecord(lastConfirmedAt: rig.now, pendingStart: rig.now.addingTimeInterval(-60), pendingEnd: rig.now)
         #expect(rig.evaluate().presentation.text == "待确认")
         let outputs = rig.advance(3600)
-        #expect(outputs.flatMap(\.notifications).isEmpty)
         #expect(outputs.compactMap(\.panel).isEmpty)
         #expect(rig.snapshot.sessions[0].status == .paused)
     }

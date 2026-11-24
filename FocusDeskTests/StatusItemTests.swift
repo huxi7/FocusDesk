@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖状态项格式、浮窗模式、标签调度与隔离计时测试设施。
- * [OUTPUT]: 验证属性颜色、逐秒刷新、模式草稿和动作提交顺序。
+ * [OUTPUT]: 验证属性颜色、逐秒刷新、模式草稿、动作提交顺序与试播结束恢复。
  * [POS]: 不启动真实应用，不访问业务库；原生窗口验收另行显式启用。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -69,6 +69,7 @@ struct StatusItemTests {
         value.accessibilityText = "FocusDesk Dev，阅读"
         #expect(StatusItemTitle.accessibilityLabel(value, identity: .development) == value.accessibilityText)
     }
+
 
     @Test("普通模式可外部关闭，提醒更新不请求焦点")
     func modes() {
@@ -276,6 +277,6 @@ struct StatusItemTests {
     }
 
     private func prompt(actions: [ReminderAction] = [.resume, .end]) -> ReminderPrompt {
-        ReminderPrompt(id: UUID(), kind: .pause, level: .panel, title: "阅读已暂停 23 分钟", detail: "12:07 起", actions: actions)
+        ReminderPrompt(id: UUID(), kind: .pause, title: "阅读已暂停 23 分钟", detail: "12:07 起", actions: actions)
     }
 }

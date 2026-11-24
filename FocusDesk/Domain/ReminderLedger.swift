@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖 Foundation、CalendarDay 与 ReminderContract 的提醒种类和级别。
+ * [INPUT]: 依赖 Foundation、CalendarDay 与 ReminderContract 的提醒种类。
  * [OUTPUT]: 提供统计日账本、暂停身份、轮次与配速缓存值类型，以及完整账本校验。
- * [POS]: 记录已消耗额度和已确认在场时长，供引擎重启恢复；历史会话 ID 不要求当前记录存在。
+ * [POS]: 保存已确认在场时长和提醒身份。旧通知与额度字段仍可解码。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -19,12 +19,18 @@ struct ReminderDayLedger: Codable, Equatable, Sendable {
     var activeRound: ReminderRoundLedger?
     var wrapUpRound: ReminderRoundLedger?
     var snoozedPresenceSeconds: TimeInterval?
+    var snoozedPause: ReminderPauseIdentity?
     var automaticPace: ReminderPaceLedger?
 }
 
 struct ReminderPauseIdentity: Codable, Equatable, Sendable {
     var sessionID: UUID
     var pausedAt: Date
+}
+
+/// 旧版本的持久级别。现行引擎只写浮窗已就绪或空值。
+enum ReminderLevel: Int, Codable, Sendable {
+    case menuBar = 1, notification, panel
 }
 
 struct ReminderRoundLedger: Codable, Equatable, Sendable {
@@ -64,6 +70,10 @@ enum ReminderLedgerValidation {
             }
             if let pause = entry.ignoredPause { try date(pause.pausedAt) }
             if let seconds = entry.snoozedPresenceSeconds { try presence(seconds) }
+            if let pause = entry.snoozedPause {
+                guard entry.snoozedPresenceSeconds != nil else { throw invalid("暂停稍后缺少在场时长。") }
+                try date(pause.pausedAt)
+            }
             if let round = entry.activeRound {
                 guard round.kind != .wrapUp else { throw invalid("普通提醒轮次不能使用收工种类。") }
                 try validate(round)

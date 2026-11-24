@@ -1,10 +1,10 @@
 /**
- * [INPUT]: 依赖 CalendarDay、WorkspaceSnapshot、CategoryPalette 的令牌、FocusHistory 的纯值派生与 ReminderPrompt。
- * [OUTPUT]: 提供三种庆祝、四种仪式和五种主动提醒的固定示例事实。
+ * [INPUT]: 依赖统计日、分类令牌、FocusHistory、ReminderPreferences 与收工提醒文案规则。
+ * [OUTPUT]: 提供三种庆祝、四种仪式、四个主动提醒样本与触发说明。
  * [POS]: 预览的值模型，不引用 SwiftUI，不读取工作区记录。空内容场景也能试播全部状态。
  *        仪式样本由真实历史派生，日期、分类合计、目标等级与纪录保持一致。
  *        示例记录都带分类；试播面板不出现“未分类”。
- *        提醒样本按调用方给的时刻倒推计数起点，文案与引擎产出的同形。
+ *        提醒样本以固定时长倒推计数起点。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -68,7 +68,7 @@ enum RitualSample: String, CaseIterable, Identifiable {
 // MARK: - 主动提醒
 
 enum ReminderSample: String, CaseIterable, Identifiable {
-    case startSuggested = "开工 · 有建议事项", startBlank = "开工 · 无建议事项", startCritical = "开工 · 保底告急"
+    case startSuggested = "开工 · 预填上次事项", startBlank = "开工 · 事项留空"
     case pause = "暂停过久", wrapUp = "临近收工"
     var id: Self { self }
 
@@ -77,19 +77,30 @@ enum ReminderSample: String, CaseIterable, Identifiable {
 
     var kind: ReminderKind {
         switch self {
-        case .startSuggested, .startBlank, .startCritical: .start
+        case .startSuggested, .startBlank: .start
         case .pause: .pause
         case .wrapUp: .wrapUp
+        }
+    }
+
+    /// 只解释这个样本与其他提醒的区别。
+    var explanation: String {
+        let defaults = ReminderPreferences()
+        switch self {
+        case .startSuggested, .startBlank:
+            return "当天还没开工，在电脑前累计 \(defaults.startReminderMinutes) 分钟后提醒。已有专注记录时预填上次的事项名。"
+        case .pause:
+            return "暂停后，在电脑前累计 \(defaults.pauseReminderMinutes) 分钟仍未继续。浮窗可以直接继续或结束本次专注。"
+        case .wrapUp:
+            return "默认提前 \(defaults.wrapUpLeadMinutes) 分钟提醒收尾。在电脑前就提醒一次，计时可继续。错过时段，当天跳过。"
         }
     }
 
     /// 样本已经过去的时长，秒。
     private var elapsed: TimeInterval {
         switch self {
-        case .startSuggested: 20 * 60 + 14
-        case .startBlank: 42 * 60 + 5
-        case .startCritical: 3 * 3600 + 12 * 60 + 40
-        case .pause: 23 * 60 + 41
+        case .startSuggested, .startBlank: 32 * 60 + 14
+        case .pause: 13 * 60 + 41
         case .wrapUp: 0
         }
     }
@@ -99,27 +110,20 @@ enum ReminderSample: String, CaseIterable, Identifiable {
         let since = now.addingTimeInterval(-elapsed)
         let clock = since.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
         let passed = TimeMath.formatDuration(elapsed)
-        var prompt = ReminderPrompt(id: UUID(), kind: kind, level: .panel, title: "\(clock)到电脑前，已过\(passed)",
-                                    detail: "\(clock)起 · 第3次提醒", actions: [.open, .snooze], since: since)
+        var prompt = ReminderPrompt(id: UUID(), kind: kind, title: "\(clock)到电脑前，已过\(passed)",
+                                    detail: "\(clock)起", actions: [], since: since)
         switch self {
         case .startSuggested:
-            prompt.actions = [.start(title: sessionTitle), .snooze]
-            prompt.stakes = "今日目标还差6时0分 · 距收工5时40分"
+            prompt.actions = [.start(title: sessionTitle)]
         case .startBlank:
-            prompt.stakes = "距收工7时15分"
-        case .startCritical:
-            prompt.actions = [.start(title: sessionTitle), .snooze]
-            prompt.stakes = "保底还差2时0分 · 距收工2时35分"
-            prompt.severity = .critical
+            break
         case .pause:
             prompt.title = "「\(sessionTitle)」已暂停\(passed)"
             prompt.actions = [.resume, .end]
-            prompt.stakes = "今日目标还差3时20分 · 距收工4时10分"
+            prompt.stakes = "今日目标还差3时20分 · 距收工8时20分"
         case .wrapUp:
-            prompt.title = "今日专注4时32分 · 目标6时0分"
-            prompt.detail = "保底已达成 · 已忽略1轮 · 23:30收工"
-            prompt.actions = []
-            prompt.since = nil
+            return ReminderPresentation.wrapUp(id: prompt.id, clock: "23:30",
+                                               remaining: TimeInterval(ReminderPreferences().wrapUpLeadMinutes * 60))
         }
         return prompt
     }

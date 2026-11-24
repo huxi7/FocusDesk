@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖真实 ReminderCoordinator、可控时钟、内存存储和假的在场、通知、浮窗通道。
+ * [INPUT]: 依赖真实 ReminderCoordinator、可控时钟、内存存储和假的在场来源和浮窗宿主。
  * [OUTPUT]: 验证无点击逐秒刷新、先落盘后在场送达、失败重试与账本恢复。
- * [POS]: App 与 Domain 的集成验收；注入显示时钟，不装配 AppServices、界面或系统授权。
+ * [POS]: App 与 Domain 的集成验收；注入显示时钟，不装配 AppServices 或界面。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -36,116 +36,66 @@ struct ReminderCoordinatorTests {
         #expect(rig.ticker.now == frozen)
     }
 
-    @Test("在场开工和暂停三级经协调器推进，通知与浮窗先有落盘账本", arguments: [false, true])
-    func escalatingRemindersPersistBeforeDelivery(_ paused: Bool) throws {
+    @Test("开工与暂停在设定时间直接弹窗，先保存轮次", arguments: [false, true])
+    func remindersPersistBeforeDelivery(_ paused: Bool) throws {
         let rig = try CoordinatorRig(paused: paused)
         defer { rig.coordinator.stop() }
         rig.coordinator.start()
-        rig.advance(minutes: paused ? 1 : 5)
-        #expect(rig.notifications.delivered.isEmpty && rig.presenter.panels.isEmpty)
-        #expect(rig.controller.snapshot.reminderLedger.first?.activeRound?.level == .menuBar)
-        rig.advance(minutes: 1)
-        let notification = try #require(rig.notifications.delivered.first)
-        #expect(notification.prompt.kind == (paused ? .pause : .start))
-        #expect(notification.prompt.level == .notification)
-        #expect(notification.snapshot.reminderLedger.first?.notificationIDs.contains(notification.prompt.id) == true)
-        #expect(notification.snapshot.reminderLedger.first?.activeRound?.notificationAttempted == true)
+        if !paused { rig.advance(minutes: 4) }
+        #expect(rig.presenter.panels.isEmpty)
         rig.advance(minutes: 1)
         let panel = try #require(rig.presenter.panels.first)
-        #expect(panel.prompt.id == notification.prompt.id && panel.prompt.level == .panel)
-        #expect(panel.snapshot.reminderLedger.first?.panelIDs.contains(panel.prompt.id) == true)
-        #expect(panel.snapshot.reminderLedger.first?.activeRound?.panelAttempted == true)
+        #expect(panel.prompt.kind == (paused ? .pause : .start))
+        #expect(panel.snapshot.reminderLedger.first?.activeRound?.id == panel.prompt.id)
+        #expect(panel.snapshot.reminderLedger.first?.activeRound?.level == .panel)
         #expect(rig.store.snapshot == rig.controller.snapshot)
     }
 
-    @Test("到达、通知和浮窗保存失败均留待下一分钟重试", arguments: ["arrival", "notification", "panel"])
+    @Test("到达与浮窗在保存失败后留待重试", arguments: ["arrival", "panel"])
     func failedDeliveryCheckpointRetries(_ stage: String) throws {
-        let rig = try CoordinatorRig(arrived: stage != "arrival", state: stage == "arrival" ? .away : .present)
+        let rig = try CoordinatorRig(arrived: stage == "panel", state: stage == "arrival" ? .away : .present)
         defer { rig.coordinator.stop() }
         rig.coordinator.start()
-        if stage == "notification" { rig.advance(minutes: 5) }
-        if stage == "panel" { rig.advance(minutes: 6) }
+        if stage == "panel" { rig.advance(minutes: 4) }
         let before = rig.controller.snapshot
-        let notifications = rig.notifications.delivered.count
-        let panels = rig.presenter.panels.count
         rig.store.failSaves = true
         if stage == "arrival" {
             rig.presence.emit(PresenceEvent(date: rig.clock.read().wall, state: .present))
-            rig.advance(minutes: 6)
+            rig.advance(minutes: 5)
         } else { rig.advance(minutes: 1) }
         #expect(rig.controller.snapshot == before && rig.store.snapshot == before)
-        #expect(rig.notifications.delivered.count == notifications)
-        #expect(rig.presenter.panels.count == panels)
+        #expect(rig.presenter.panels.isEmpty)
         #expect(rig.controller.errorMessage != nil)
         rig.store.failSaves = false
         rig.advance(minutes: 1)
-        #expect(rig.notifications.delivered.count == 1)
         #expect(rig.presenter.panels.count == 1)
         #expect(rig.controller.snapshot.arrivals.count == 1)
-        #expect(rig.controller.snapshot.reminderLedger.first?.notificationIDs.count == 1)
-        #expect(rig.controller.snapshot.reminderLedger.first?.panelIDs.count == 1)
         #expect(rig.controller.errorMessage == nil)
         #expect(rig.store.snapshot == rig.controller.snapshot)
     }
 
-    @Test("保存失败后离场不补发，返回重算文案且沿用额度", arguments: ["notification", "panel"])
-    func failedCheckpointWaitsForPresence(_ stage: String) throws {
+    @Test("保存失败后离场不补发，回归时按原 ID 重算文案")
+    func failedCheckpointWaitsForPresence() throws {
         let rig = try CoordinatorRig()
         defer { rig.coordinator.stop() }
         rig.coordinator.start()
-        rig.advance(minutes: stage == "notification" ? 5 : 6)
-        let notificationCount = rig.notifications.delivered.count
-        let panelCount = rig.presenter.panels.count
+        rig.advance(minutes: 4)
         rig.store.failSaves = true
         rig.advance(minutes: 1)
         rig.presence.emit(PresenceEvent(date: rig.clock.read().wall, state: .away))
         rig.store.failSaves = false
         rig.advance(minutes: 20)
-        #expect(rig.notifications.delivered.count == notificationCount)
-        #expect(rig.presenter.panels.count == panelCount)
-        let saved = try #require(rig.controller.snapshot.reminderLedger.first)
-        let id = try #require(saved.activeRound?.id)
-        #expect(saved.notificationIDs == [id])
-        #expect(saved.panelIDs == (stage == "panel" ? [id] : []))
+        #expect(rig.presenter.panels.isEmpty)
+        let saved = try #require(rig.controller.snapshot.reminderLedger.first?.activeRound)
+        #expect(saved.level == .panel)
         #expect(rig.store.snapshot == rig.controller.snapshot)
         #expect(rig.controller.errorMessage == nil)
-
         rig.presence.emit(PresenceEvent(date: rig.clock.read().wall, state: .present))
-        let delivery = try #require(stage == "notification"
-            ? rig.notifications.delivered.last : rig.presenter.panels.last)
-        #expect(delivery.prompt.id == id)
-        #expect(delivery.prompt.title.contains(stage == "notification" ? "26分" : "27分"))
-        #expect(rig.notifications.delivered.count == notificationCount + (stage == "notification" ? 1 : 0))
-        #expect(rig.presenter.panels.count == panelCount + (stage == "panel" ? 1 : 0))
-        #expect(delivery.snapshot.reminderLedger.first?.notificationIDs == saved.notificationIDs)
-        #expect(delivery.snapshot.reminderLedger.first?.panelIDs == saved.panelIDs)
+        let delivery = try #require(rig.presenter.panels.last)
+        #expect(delivery.prompt.id == saved.id)
+        #expect(delivery.prompt.title.contains("25分"))
         rig.coordinator.refresh()
-        #expect(rig.notifications.delivered.count == notificationCount + (stage == "notification" ? 1 : 0))
-        #expect(rig.presenter.panels.count == panelCount + (stage == "panel" ? 1 : 0))
-    }
-
-    @Test("通知的开始、继续、结束只执行一次", arguments: ["start", "resume", "end"])
-    func notificationSessionActionsAreIdempotent(_ actionName: String) throws {
-        let rig = try CoordinatorRig(paused: actionName != "start")
-        defer { rig.coordinator.stop() }
-        rig.coordinator.start()
-        rig.advance(minutes: actionName == "start" ? 6 : 2)
-        let prompt = try #require(rig.notifications.delivered.first?.prompt)
-        let action = sessionAction(actionName)
-        #expect(prompt.actions.contains(action))
-        rig.notifications.onAction?(prompt.id, action)
-        let after = rig.controller.snapshot
-        let saves = rig.store.successfulSaves
-        rig.notifications.onAction?(prompt.id, action)
-        #expect(rig.controller.snapshot == after && rig.store.successfulSaves == saves)
-        #expect(after.reminderLedger.first?.executedRounds == 1)
-        if actionName == "end" {
-            #expect(rig.controller.currentSession == nil && after.sessions.first?.status == .ended)
-        } else {
-            #expect(rig.controller.currentSession?.status == .running)
-            #expect(rig.controller.currentSession?.segments.count == (actionName == "start" ? 1 : 2))
-            #expect(after.sessions.count == (actionName == "start" ? 2 : 1), "开工在昨天的种子记录之外新建一条")
-        }
+        #expect(rig.presenter.panels.count == 1)
     }
 
     @Test("浮窗原计时按钮已提交后只确认，重复回报不再保存计时", arguments: ["start", "resume", "end"])
@@ -172,75 +122,43 @@ struct ReminderCoordinatorTests {
         #expect(rig.controller.snapshot == confirmed && rig.store.successfulSaves == confirmedSaves)
     }
 
-    @Test("过期暂停通知不能继续或结束新会话", arguments: ["resume", "end"])
-    func expiredPauseNotificationCannotMutateNewSession(_ actionName: String) throws {
+    @Test("过期暂停浮窗不能继续或结束新会话", arguments: ["resume", "end"])
+    func expiredPausePanelCannotMutateNewSession(_ actionName: String) throws {
         let rig = try CoordinatorRig(paused: true)
         defer { rig.coordinator.stop() }
         rig.coordinator.start()
         rig.advance(minutes: 2)
-        let old = try #require(rig.notifications.delivered.first?.prompt)
+        let old = try #require(rig.presenter.panels.first?.prompt)
         try rig.controller.end()
         try rig.controller.start(title: "新的事项", categoryID: nil)
         rig.clock.advance(60)
         try rig.controller.pause()
         rig.coordinator.refresh()
         let before = rig.controller.snapshot
-        rig.notifications.onAction?(old.id, sessionAction(actionName))
+        rig.presenter.onReminderAction?(old.id, sessionAction(actionName))
         #expect(rig.controller.snapshot == before)
         #expect(rig.controller.currentSession?.title == "新的事项")
         #expect(rig.controller.currentSession?.status == .paused)
     }
 
-    @Test("通知计时动作保存失败打开原提醒，原按钮重试成功", arguments: ["start", "resume", "end"])
-    func failedNotificationActionKeepsOriginalPanel(_ actionName: String) throws {
-        let rig = try CoordinatorRig(paused: actionName != "start")
-        defer { rig.coordinator.stop() }
-        rig.coordinator.start()
-        rig.advance(minutes: actionName == "start" ? 6 : 2)
-        let prompt = try #require(rig.notifications.delivered.first?.prompt)
-        let original = rig.controller.snapshot
-        rig.store.failSaves = true
-        rig.notifications.onAction?(prompt.id, sessionAction(actionName))
-        #expect(rig.controller.snapshot == original && rig.store.snapshot == original)
-        #expect(rig.presenter.panels.last?.prompt.id == prompt.id)
-        #expect(rig.controller.errorMessage != nil)
-        rig.store.failSaves = false
-        switch actionName {
-        case "start": try rig.controller.start(title: "继续复习", categoryID: nil)
-        case "resume": try rig.controller.resume()
-        default: try rig.controller.end()
-        }
-        rig.presenter.onReminderAction?(prompt.id, sessionAction(actionName))
-        #expect(rig.controller.snapshot != original)
-        #expect(rig.controller.snapshot.reminderLedger.first?.executedRounds == 1)
-        #expect(rig.store.snapshot == rig.controller.snapshot)
-    }
-
-    @Test("收工提醒没有动作，只有关闭撤回它并记一轮忽略")
+    @Test("收工只接受关闭，且不会改写计时记录")
     func wrapUpOnlyAcceptsDismiss() throws {
-        let rig = try CoordinatorRig(now: testDate("2026-11-02T23:00:00Z"), wrapUp: true)
+        let rig = try CoordinatorRig(now: testDate("2026-11-02T23:15:00Z"), wrapUp: true)
         defer { rig.coordinator.stop() }
         rig.coordinator.start()
-        rig.advance(minutes: 1)
-        let wrap = try #require(rig.notifications.delivered.first?.prompt)
+        let wrap = try #require(rig.presenter.panels.first?.prompt)
         #expect(wrap.kind == .wrapUp && wrap.actions.isEmpty && wrap.since == nil)
         let sessions = rig.controller.snapshot.sessions
-        // 稍后只属于开工提醒；点开通知本体只打开普通浮窗。两者都不结束收工轮次。
-        rig.notifications.onAction?(wrap.id, .snooze)
-        rig.notifications.onAction?(wrap.id, .open)
-        #expect(rig.presenter.opened == 1)
-        #expect(rig.controller.snapshot.sessions == sessions && rig.controller.currentSession == nil)
-        #expect(!rig.notifications.withdrawn.contains(wrap.id))
-        #expect(rig.controller.snapshot.reminderLedger.first?.ignoredRounds == 0)
-        #expect(rig.controller.snapshot.reminderLedger.first?.executedRounds == 0)
-        rig.notifications.onAction?(wrap.id, .dismiss)
-        #expect(rig.notifications.withdrawn.contains(wrap.id))
+        rig.presenter.onReminderAction?(wrap.id, .snooze)
+        #expect(rig.presenter.dismissed.isEmpty)
+        rig.presenter.onReminderAction?(wrap.id, wrap.closeAction)
         #expect(rig.presenter.dismissed.contains(wrap.id))
+        #expect(rig.controller.snapshot.sessions == sessions && rig.controller.currentSession == nil)
         #expect(rig.controller.snapshot.reminderLedger.first?.ignoredRounds == 1)
         #expect(rig.store.snapshot == rig.controller.snapshot)
     }
 
-    @Test("隔离模式只呈现，不提交、启动系统来源或接触通知授权")
+    @Test("隔离模式只更新菜单栏，不呈现主动浮窗或保存提醒")
     func noninteractiveModeOnlyRenders() throws {
         let rig = try CoordinatorRig(interactive: false, wrapUp: true)
         defer { rig.coordinator.stop() }
@@ -249,13 +167,11 @@ struct ReminderCoordinatorTests {
         rig.coordinator.start()
         rig.advance(minutes: 10)
         rig.presence.emit(PresenceEvent(date: rig.clock.read().wall, state: .away))
-        rig.notifications.onAction?(UUID(), .start(title: "不应开始"))
         rig.presenter.onReminderAction?(UUID(), .dismiss)
         #expect(!rig.presenter.rendered.isEmpty)
         #expect(rig.store.saveAttempts == attempts && rig.controller.snapshot == original)
-        #expect(rig.presence.starts == 0 && rig.notifications.availabilityReads == 0)
-        #expect(rig.notifications.delivered.isEmpty && rig.notifications.withdrawn.isEmpty)
-        #expect(rig.presenter.panels.isEmpty && rig.presenter.dismissed.isEmpty && rig.presenter.opened == 0)
+        #expect(rig.presence.starts == 0)
+        #expect(rig.presenter.panels.isEmpty && rig.presenter.dismissed.isEmpty)
     }
 
     @Test("在场账本每分钟保存，退出强制检查点保存不足一分钟余数")
@@ -275,80 +191,46 @@ struct ReminderCoordinatorTests {
         rig.coordinator.refresh(forceCheckpoint: true, allowsDelivery: false)
         #expect(rig.store.successfulSaves == saves + 2)
         #expect(rig.controller.snapshot.reminderLedger.first?.activeRound?.confirmedPresenceSeconds == 77)
-        #expect(rig.notifications.delivered.isEmpty && rig.presenter.panels.isEmpty)
+        #expect(rig.presenter.panels.isEmpty)
     }
 
-    @Test("退出求值保存升级账本但不送达，允许送达后沿用原提醒")
+    @Test("退出求值保存到期提醒，允许呈现后沿用原 ID")
     func deliveryCanBeDeferredUntilAfterCheckpoint() throws {
         let rig = try CoordinatorRig()
         defer { rig.coordinator.stop() }
         rig.coordinator.start()
-        rig.advance(minutes: 5)
+        rig.advance(minutes: 4)
         rig.clock.advance(60)
         rig.coordinator.refresh(forceCheckpoint: true, allowsDelivery: false)
-        let id = try #require(rig.controller.snapshot.reminderLedger.first?.notificationIDs.first)
-        #expect(rig.notifications.delivered.isEmpty)
+        let id = try #require(rig.controller.snapshot.reminderLedger.first?.activeRound?.id)
+        #expect(rig.presenter.panels.isEmpty)
         rig.coordinator.refresh()
-        #expect(rig.notifications.delivered.first?.prompt.id == id)
-        #expect(rig.controller.snapshot.reminderLedger.first?.notificationIDs.count == 1)
+        #expect(rig.presenter.panels.first?.prompt.id == id)
+        #expect(rig.presenter.panels.count == 1)
     }
 
-    @Test("同日重启保留额度和轮次，二级不重复送达")
-    func restartRetainsQuotaWithoutRedeliveringNotification() throws {
+    @Test("同日重启恢复已到期浮窗身份")
+    func restartRestoresPanel() throws {
         let rig = try CoordinatorRig()
         rig.coordinator.start()
-        rig.advance(minutes: 6)
-        let first = try #require(rig.notifications.delivered.first?.prompt)
+        rig.advance(minutes: 5)
+        let first = try #require(rig.presenter.panels.first?.prompt)
         let saved = rig.controller.snapshot
         rig.coordinator.stop()
         let restarted = try CoordinatorRig(snapshot: saved, now: rig.clock.read().wall)
         defer { restarted.coordinator.stop() }
         restarted.coordinator.start()
-        #expect(restarted.notifications.delivered.isEmpty)
-        restarted.advance(minutes: 1)
-        #expect(restarted.notifications.delivered.isEmpty)
-        #expect(restarted.presenter.panels.last?.prompt.id == first.id)
-        #expect(restarted.controller.snapshot.reminderLedger.first?.notificationIDs == saved.reminderLedger.first?.notificationIDs)
-        #expect(restarted.controller.snapshot.reminderLedger.first?.panelIDs.count == 1)
+        #expect(restarted.presenter.panels.first?.prompt.id == first.id)
+        #expect(restarted.presenter.panels.count == 1)
     }
 
-    @Test("同日重启保留八次通知、三次浮窗上限和已忽略开工状态")
-    func restartRetainsDailyLimitsAndDismissal() throws {
-        let now = testDate("2026-11-02T10:00:00Z")
-        let seed = try CoordinatorRig(now: now)
-        var snapshot = seed.controller.snapshot
-        var ledger = ReminderDayLedger(day: DayBoundary(snapshot).day(containing: now))
-        ledger.notificationIDs = (0..<8).map { _ in UUID() }
-        ledger.panelIDs = (0..<3).map { _ in UUID() }
-        snapshot.reminderLedger = [ledger]
-        let limited = try CoordinatorRig(snapshot: snapshot, now: now)
-        limited.coordinator.start()
-        limited.advance(minutes: 8)
-        #expect(limited.notifications.delivered.isEmpty && limited.presenter.panels.isEmpty)
-        #expect(Set(limited.controller.snapshot.reminderLedger.first?.notificationIDs ?? []) == Set(ledger.notificationIDs))
-        #expect(Set(limited.controller.snapshot.reminderLedger.first?.panelIDs ?? []) == Set(ledger.panelIDs))
-        limited.coordinator.stop()
-        ledger.startDismissed = true
-        ledger.ignoredRounds = 1
-        ledger.activeRound = nil
-        snapshot.reminderLedger = [ledger]
-        let dismissed = try CoordinatorRig(snapshot: snapshot, now: now)
-        defer { dismissed.coordinator.stop() }
-        dismissed.coordinator.start()
-        dismissed.advance(minutes: 8)
-        #expect(dismissed.controller.snapshot.reminderLedger.first?.activeRound == nil)
-        #expect(dismissed.controller.snapshot.reminderLedger.first?.startDismissed == true)
-        #expect(dismissed.notifications.delivered.isEmpty && dismissed.presenter.panels.isEmpty)
-    }
-
-    @Test("运行中恢复备份沿用导入额度，撤回旧提醒和旧按钮")
-    func replacingWorkspaceRestoresImportedLimits() throws {
+    @Test("运行中恢复备份撤回旧提醒，旧额度不会拦截新提醒")
+    func replacingWorkspaceDiscardsOldReminder() throws {
         let rig = try CoordinatorRig()
         defer { rig.coordinator.stop() }
         rig.coordinator.start()
-        rig.advance(minutes: 7)
-        let old = try #require(rig.notifications.delivered.first?.prompt)
-        let replacementID = rig.controller.workspace.replacementID
+        rig.advance(minutes: 5)
+        let old = try #require(rig.presenter.panels.first?.prompt)
         var incoming = rig.controller.snapshot
         var ledger = ReminderDayLedger(day: DayBoundary(incoming).day(containing: rig.controller.now))
         ledger.notificationIDs = (0..<8).map { _ in UUID() }
@@ -356,15 +238,12 @@ struct ReminderCoordinatorTests {
         incoming.reminderLedger = [ledger]
         try rig.controller.replace(with: incoming)
         rig.coordinator.refresh()
-        #expect(rig.controller.workspace.replacementID != replacementID)
-        #expect(rig.notifications.withdrawn.contains(old.id))
         #expect(rig.presenter.dismissed.contains(old.id))
-        rig.advance(minutes: 8)
-        #expect(rig.notifications.delivered.count == 1 && rig.presenter.panels.count == 1)
-        #expect(Set(rig.controller.snapshot.reminderLedger.first?.notificationIDs ?? []) == Set(ledger.notificationIDs))
-        #expect(Set(rig.controller.snapshot.reminderLedger.first?.panelIDs ?? []) == Set(ledger.panelIDs))
+        rig.advance(minutes: 5)
+        #expect(rig.presenter.panels.count == 2)
+        #expect(rig.presenter.panels.last?.prompt.id != old.id)
         let restored = rig.controller.snapshot
-        rig.notifications.onAction?(old.id, .start(title: "继续复习"))
+        rig.presenter.onReminderAction?(old.id, .snooze)
         #expect(rig.controller.snapshot == restored && rig.controller.currentSession == nil)
     }
 
@@ -373,10 +252,10 @@ struct ReminderCoordinatorTests {
         let rig = try CoordinatorRig()
         defer { rig.coordinator.stop() }
         rig.coordinator.start()
-        rig.advance(minutes: 5)
+        rig.advance(minutes: 4)
         rig.store.failSaves = true
         rig.advance(minutes: 1)
-        #expect(rig.controller.errorMessage != nil && rig.notifications.delivered.isEmpty)
+        #expect(rig.controller.errorMessage != nil && rig.presenter.panels.isEmpty)
         rig.store.failSaves = false
         let incoming = WorkspaceSnapshot.empty(now: rig.controller.now, timeZone: TimeZone(secondsFromGMT: 0)!)
         try rig.controller.replace(with: incoming)
@@ -385,23 +264,22 @@ struct ReminderCoordinatorTests {
         #expect(rig.controller.snapshot.arrivals.isEmpty)
         #expect(rig.controller.snapshot.reminderLedger.first?.activeRound == nil)
         #expect(rig.controller.snapshot.reminderLedger.first?.notificationIDs.isEmpty == true)
-        #expect(rig.notifications.delivered.isEmpty && rig.presenter.panels.isEmpty)
+        #expect(rig.presenter.panels.isEmpty)
     }
 
     @Test("恢复备份收起旧收工提醒，旧浮窗回调不能改写导入的工作区")
     func replacementInvalidatesOldWrapUpPrompt() throws {
-        let rig = try CoordinatorRig(now: testDate("2026-11-02T23:00:00Z"), wrapUp: true)
+        let rig = try CoordinatorRig(now: testDate("2026-11-02T23:15:00Z"), wrapUp: true)
         defer { rig.coordinator.stop() }
         rig.coordinator.start()
         rig.advance(minutes: 1)
-        let prompt = try #require(rig.notifications.delivered.first?.prompt)
+        let prompt = try #require(rig.presenter.panels.first?.prompt)
         #expect(prompt.kind == .wrapUp)
         let incoming = WorkspaceSnapshot.empty(now: rig.controller.now, timeZone: TimeZone(secondsFromGMT: 0)!)
         try rig.controller.replace(with: incoming)
         // 旧浮窗的回调先于观察刷新到达，也不能写进新的工作区。
         rig.presenter.onReminderAction?(prompt.id, .dismiss)
         #expect(rig.presenter.dismissed.contains(prompt.id))
-        #expect(rig.notifications.withdrawn.contains(prompt.id))
         #expect(rig.controller.snapshot.sessions.isEmpty)
         #expect(rig.controller.snapshot.arrivals.isEmpty)
         #expect(rig.controller.snapshot.reminderLedger.allSatisfy { $0.ignoredRounds == 0 })
@@ -413,7 +291,7 @@ struct ReminderCoordinatorTests {
         defer { rig.coordinator.stop() }
         rig.coordinator.start()
         rig.advance(minutes: 6)
-        let prompt = try #require(rig.notifications.delivered.first?.prompt)
+        let prompt = try #require(rig.presenter.panels.first?.prompt)
         let original = rig.controller.snapshot
         let replacementID = rig.controller.workspace.replacementID
         let incoming = WorkspaceSnapshot.empty(now: rig.controller.now, timeZone: TimeZone(secondsFromGMT: 0)!)
@@ -424,7 +302,6 @@ struct ReminderCoordinatorTests {
         rig.store.failSaves = false
         rig.advance(minutes: 1)
         #expect(rig.presenter.panels.last?.prompt.id == prompt.id)
-        #expect(rig.notifications.delivered.count == 1)
     }
 
     @Test("首启近似到达可靠保存，同日重启和连续跨日不重复登记")
@@ -466,34 +343,35 @@ struct ReminderCoordinatorTests {
         rig.presence.emit(PresenceEvent(date: rig.clock.read().wall, state: .present))
         #expect(rig.controller.snapshot.arrivals.first?.arrivedAt == rig.clock.read().wall)
         rig.advance(minutes: 6)
-        #expect(rig.notifications.delivered.first?.prompt.kind == .start)
+        #expect(rig.presenter.panels.first?.prompt.kind == .start)
     }
 
     @Test("升级已有今日工作仍登记首启到达，允许暂停和收工提醒", arguments: [false, true])
     func existingWorkAllowsInitialArrivalAndReminders(_ wrapUp: Bool) throws {
-        let now = testDate(wrapUp ? "2026-11-02T23:00:00Z" : "2026-11-02T10:00:00Z")
+        let now = testDate(wrapUp ? "2026-11-02T23:15:00Z" : "2026-11-02T10:00:00Z")
         let rig = try CoordinatorRig(now: now, paused: true, arrived: false, wrapUp: wrapUp)
         defer { rig.coordinator.stop() }
         let sessions = rig.controller.snapshot.sessions
         rig.coordinator.start()
         #expect(rig.controller.snapshot.arrivals.first?.arrivedAt == now)
         #expect(rig.controller.snapshot.sessions == sessions)
-        rig.advance(minutes: wrapUp ? 1 : 2)
-        #expect(rig.notifications.delivered.first?.prompt.kind == (wrapUp ? .wrapUp : .pause))
+        if !wrapUp { rig.advance(minutes: 1) }
+        #expect(rig.presenter.panels.first?.prompt.kind == (wrapUp ? .wrapUp : .pause))
     }
 
-    @Test("通知送达失败沿用原 ID 重试，不重复扣减额度")
-    func notificationDeliveryFailureRetriesOriginalID() throws {
+    @Test("日常浮窗挡住主动提醒时保留原轮次，关掉后再呈现")
+    func ordinaryPanelDefersActiveReminder() throws {
         let rig = try CoordinatorRig()
         defer { rig.coordinator.stop() }
+        rig.presenter.isBlocked = true
         rig.coordinator.start()
-        rig.advance(minutes: 6)
-        let prompt = try #require(rig.notifications.delivered.first?.prompt)
-        rig.coordinator.notificationDeliveryFailed(prompt.id)
+        rig.advance(minutes: 5)
+        let id = try #require(rig.controller.snapshot.reminderLedger.first?.activeRound?.id)
+        #expect(rig.presenter.panels.isEmpty)
+        rig.presenter.isBlocked = false
         rig.coordinator.refresh()
-        #expect(rig.notifications.delivered.count == 2)
-        #expect(rig.notifications.delivered.last?.prompt.id == prompt.id)
-        #expect(rig.controller.snapshot.reminderLedger.first?.notificationIDs == [prompt.id])
+        #expect(rig.presenter.panels.first?.prompt.id == id)
+        #expect(rig.presenter.panels.count == 1)
     }
 
     @Test("系统历史失真事件保留已确认秒数，不制造新的到达")
@@ -525,7 +403,6 @@ private final class CoordinatorRig {
     let store: MemorySessionStore
     let controller: SessionController
     let presence: CoordinatorPresence
-    let notifications: CoordinatorNotifications
     let presenter: CoordinatorPresenter
     let coordinator: ReminderCoordinator
     let ticker = MenuBarTicker()
@@ -538,7 +415,6 @@ private final class CoordinatorRig {
         if snapshot == nil {
             initial.reminderPreferences.startReminderMinutes = 5
             initial.reminderPreferences.pauseReminderMinutes = 1
-            initial.reminderPreferences.escalationMinutes = 1
             initial.reminderPreferences.wrapUpEnabled = wrapUp
             initial.reminderPreferences.paceColorEnabled = false
             let day = DayBoundary(initial).day(containing: now)
@@ -557,10 +433,9 @@ private final class CoordinatorRig {
         store = MemorySessionStore(snapshot: initial)
         controller = try SessionController(store: store, clock: clock)
         presence = CoordinatorPresence(current: PresenceEvent(date: state == .away ? now.addingTimeInterval(-10800) : now, state: state))
-        notifications = CoordinatorNotifications(store: store)
         presenter = CoordinatorPresenter(store: store)
         coordinator = ReminderCoordinator(controller: controller, presence: presence,
-            notifications: notifications, presenter: presenter, ticker: ticker, interactive: interactive)
+            presenter: presenter, ticker: ticker, interactive: interactive)
     }
 
     func advance(minutes: Int) {
@@ -586,29 +461,19 @@ private struct CoordinatorDelivery {
 }
 
 @MainActor
-private final class CoordinatorNotifications: ReminderNotifying {
-    private let store: MemorySessionStore
-    var availabilityReads = 0
-    var isAvailable: Bool { availabilityReads += 1; return true }
-    var onAction: ((UUID, ReminderAction) -> Void)?
-    var delivered: [CoordinatorDelivery] = []
-    var withdrawn: [UUID] = []
-    init(store: MemorySessionStore) { self.store = store }
-    func deliver(_ prompt: ReminderPrompt) { delivered.append(CoordinatorDelivery(prompt: prompt, snapshot: store.snapshot)) }
-    func withdraw(_ id: UUID) { withdrawn.append(id) }
-}
-
-@MainActor
 private final class CoordinatorPresenter: StatusPresenting {
     private let store: MemorySessionStore
     var onReminderAction: ((UUID, ReminderAction) -> Void)?
     var rendered: [MenuBarPresentation] = []
     var panels: [CoordinatorDelivery] = []
     var dismissed: [UUID] = []
-    var opened = 0
+    var isBlocked = false
     init(store: MemorySessionStore) { self.store = store }
     func render(_ presentation: MenuBarPresentation) { rendered.append(presentation) }
-    func openPanel() { opened += 1 }
-    func presentReminder(_ prompt: ReminderPrompt) { panels.append(CoordinatorDelivery(prompt: prompt, snapshot: store.snapshot)) }
+    func presentReminder(_ prompt: ReminderPrompt) -> Bool {
+        guard !isBlocked else { return false }
+        panels.append(CoordinatorDelivery(prompt: prompt, snapshot: store.snapshot))
+        return true
+    }
     func dismissReminder(_ id: UUID) { dismissed.append(id) }
 }

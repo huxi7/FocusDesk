@@ -3,7 +3,7 @@
  * [OUTPUT]: 实现 StatusPresenting 与 GoalPulsePresenting；发布菜单栏值与脉冲帧，主动提醒保持非激活。
  *           向其他浮窗宿主公开状态项的屏幕位置与浮窗可见性变化。
  * [POS]: 正式装配不创建第二个状态项。独立测试可创建自己的状态项和宿主。
- *        脉冲连续三拍、共两秒；只推进状态帧，不写呈现值。主线程串行执行刷新，同一时刻只有一个序列。
+ *        脉冲独立于呈现值。浮窗关闭根据提醒种类回报稍后或结束。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import AppKit
@@ -64,7 +64,6 @@ final class StatusItemController: NSObject, StatusPresenting, GoalPulsePresentin
         }.first
     }
     private var container: StatusPanelContainer?
-    private var presentation: MenuBarPresentation?
     private var localClicks: Any?
     private var globalClicks: Any?
     private var observers: [NSObjectProtocol] = []
@@ -148,7 +147,6 @@ final class StatusItemController: NSObject, StatusPresenting, GoalPulsePresentin
     }
 
     func render(_ presentation: MenuBarPresentation) {
-        self.presentation = presentation
         if state.menuBarPresentation != presentation { state.menuBarPresentation = presentation }
         updateTitle()
     }
@@ -183,13 +181,15 @@ final class StatusItemController: NSObject, StatusPresenting, GoalPulsePresentin
         panel.makeKeyAndOrderFront(nil)
     }
 
-    func presentReminder(_ prompt: ReminderPrompt) {
+    @discardableResult
+    func presentReminder(_ prompt: ReminderPrompt) -> Bool {
         // 用户已经在日常浮窗中操作时，不叠加第二个窗口。
-        guard !nativePanelVisible else { return }
-        guard state.present(prompt) else { return }
+        guard !nativePanelVisible else { return false }
+        guard state.present(prompt) else { return true }
         // 已经由用户获取的焦点保持原样；新显示的提醒不能成为 key。
         if !panel.isKeyWindow { panel.allowsInput = false }
         showPanel()
+        return true
     }
 
     func dismissReminder(_ id: UUID) {
@@ -198,11 +198,11 @@ final class StatusItemController: NSObject, StatusPresenting, GoalPulsePresentin
     }
 
     func closePanel() {
-        let id = state.visiblePrompt?.id
+        let prompt = state.visiblePrompt
         state.hide()
         hidePanel()
         nativePanel?.orderOut(nil)
-        if let id { onReminderAction?(id, .dismiss) }
+        if let prompt { onReminderAction?(prompt.id, prompt.closeAction) }
     }
 
     /// 计时动作已由原按钮成功提交，调用方只能消费回报，不能再次 start/end。
@@ -269,7 +269,8 @@ final class StatusItemController: NSObject, StatusPresenting, GoalPulsePresentin
     }
 
     private func updateTitle() {
-        guard !usesNativeMenuBar, !updatingTitle, let presentation, let button = statusButton else { return }
+        guard !usesNativeMenuBar, !updatingTitle,
+              let presentation = state.menuBarPresentation, let button = statusButton else { return }
         updatingTitle = true
         defer { updatingTitle = false }
         let highlighted = state.mode != .hidden

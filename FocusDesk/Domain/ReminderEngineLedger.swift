@@ -17,10 +17,7 @@ extension ReminderEngine {
         for entry in ledger {
             ledgerHistory[entry.day] = entry
             days[boundary.start(of: entry.day)] = DayState(
-                statistics: ReminderStatistics(notificationCount: Set(entry.notificationIDs).count,
-                    panelCount: Set(entry.panelIDs).count, executedRounds: entry.executedRounds,
-                    ignoredRounds: entry.ignoredRounds),
-                notificationIDs: Set(entry.notificationIDs), panelIDs: Set(entry.panelIDs),
+                statistics: ReminderStatistics(executedRounds: entry.executedRounds, ignoredRounds: entry.ignoredRounds),
                 startDismissed: entry.startDismissed, hasFocused: entry.hasFocused,
                 wrapUpAttempted: entry.wrapUpAttempted)
         }
@@ -33,17 +30,16 @@ extension ReminderEngine {
         facts = ReminderDayFacts(snapshot: snapshot, now: now)
         cachedSessions = snapshot.sessions
         cachedCategories = snapshot.dailyGoal?.categoryIDs
-        restoredNotificationIDs = []
-        restoredPanelIDs = []
         let entry = ledgerHistory[today]
         round = entry?.activeRound.flatMap { restoreRound($0, now: now) }
         wrapUp = entry?.wrapUpRound.flatMap { restoreRound($0, now: now) }
         suppressedPause = entry?.ignoredPause.map { .pause($0.sessionID, $0.pausedAt) }
-        restoredSnoozeSeconds = entry?.snoozedPresenceSeconds ?? 0
-        snoozedAt = entry?.snoozedPresenceSeconds == nil ? nil : now
-        for active in [round, wrapUp].compactMap({ $0 }) {
-            if entry?.notificationIDs.contains(active.id) == true { restoredNotificationIDs.insert(active.id) }
-            if entry?.panelIDs.contains(active.id) == true { restoredPanelIDs.insert(active.id) }
+        snooze = nil
+        if let entry, let seconds = entry.snoozedPresenceSeconds {
+            let context = entry.snoozedPause.map { Context.pause($0.sessionID, $0.pausedAt) }
+                ?? snapshot.arrivals.filter { boundary.day(containing: $0.arrivedAt) == today }
+                    .map(\.arrivedAt).filter { $0 <= now }.min().map(Context.start)
+            if let context { snooze = Snooze(context: context, began: now, confirmedSeconds: seconds) }
         }
         if let saved = entry?.automaticPace,
            saved.timeZoneIdentifier == snapshot.timeZoneIdentifier,
@@ -77,8 +73,6 @@ extension ReminderEngine {
     mutating func archiveCurrentLedger(endingDay: Bool) {
         guard let currentDay, let statisticalDay, let state = days[currentDay] else { return }
         var entry = ledgerHistory[statisticalDay] ?? ReminderDayLedger(day: statisticalDay)
-        entry.notificationIDs = state.notificationIDs.sorted { $0.uuidString < $1.uuidString }
-        entry.panelIDs = state.panelIDs.sorted { $0.uuidString < $1.uuidString }
         entry.executedRounds = state.statistics.executedRounds
         entry.ignoredRounds = state.statistics.ignoredRounds
         entry.startDismissed = state.startDismissed
@@ -89,9 +83,12 @@ extension ReminderEngine {
         if !endingDay, case .pause(let id, let date) = suppressedPause {
             entry.ignoredPause = ReminderPauseIdentity(sessionID: id, pausedAt: date)
         } else { entry.ignoredPause = nil }
-        entry.snoozedPresenceSeconds = !endingDay ? snoozedAt.map {
-            restoredSnoozeSeconds + presence.elapsed(since: $0)
+        entry.snoozedPresenceSeconds = !endingDay ? snooze.map {
+            $0.confirmedSeconds + presence.elapsed(since: $0.began)
         } : nil
+        if !endingDay, case .pause(let id, let date) = snooze?.context {
+            entry.snoozedPause = ReminderPauseIdentity(sessionID: id, pausedAt: date)
+        } else { entry.snoozedPause = nil }
         if let paceKey, paceKey.day == statisticalDay {
             entry.automaticPace = ReminderPaceLedger(timeZoneIdentifier: paceKey.timeZone,
                 dayStartHour: paceKey.startHour, endOfDayMinutes: paceKey.endMinutes, categoryIDs: paceKey.categories,
@@ -114,9 +111,10 @@ extension ReminderEngine {
             active.began = event.date
             wrapUp = active
         }
-        if let snoozedAt {
-            restoredSnoozeSeconds += presence.elapsed(since: snoozedAt)
-            self.snoozedAt = event.date
+        if var snooze {
+            snooze.confirmedSeconds += presence.elapsed(since: snooze.began)
+            snooze.began = event.date
+            self.snooze = snooze
         }
         presence = ReminderPresence(now: event.date, current: event)
         lastEvaluatedAt = event.date
@@ -124,10 +122,10 @@ extension ReminderEngine {
 
     private func checkpoint(_ active: Round) -> ReminderRoundLedger {
         ReminderRoundLedger(id: active.id, kind: active.context.kind, sessionID: active.context.sessionID,
-            contextAt: active.context.date, level: active.level,
+            contextAt: active.context.date, level: active.isReady ? .panel : nil,
             confirmedPresenceSeconds: active.restoredPresenceSeconds + presence.elapsed(since: active.began),
-            promotedPresenceSeconds: active.promotedPresence, isImmediate: active.immediate,
-            notificationAttempted: active.notificationAttempted, panelAttempted: active.panelAttempted)
+            promotedPresenceSeconds: nil, isImmediate: false,
+            notificationAttempted: false, panelAttempted: active.isReady)
     }
 
     private func restoreRound(_ saved: ReminderRoundLedger, now: Date) -> Round? {
@@ -139,10 +137,9 @@ extension ReminderEngine {
             context = .pause(id, saved.contextAt)
         case .wrapUp: context = .wrapUp(saved.contextAt)
         }
-        // 重建三级窗口不再次扣额度；通知保留投递标记，不再发声。
-        return Round(id: saved.id, context: context, began: now, immediate: saved.isImmediate,
-            level: saved.level, notificationAttempted: saved.notificationAttempted, panelAttempted: false,
-            usedReturn: saved.kind == .pause && (saved.level?.rawValue ?? 0) >= ReminderLevel.notification.rawValue,
-            promotedPresence: saved.promotedPresenceSeconds, restoredPresenceSeconds: saved.confirmedPresenceSeconds)
+        // 旧账本的已确认在场时间照常续算。已到浮窗或已完成稍后的轮次直接恢复。
+        return Round(id: saved.id, context: context, began: now,
+            isReady: saved.level == .panel || saved.isImmediate || saved.kind == .wrapUp,
+            restoredPresenceSeconds: saved.confirmedPresenceSeconds)
     }
 }

@@ -103,7 +103,6 @@ struct PlanPersistenceTests {
         expected.reminderPreferences.startReminderMinutes = 65
         expected.reminderPreferences.pauseReminderEnabled = false
         expected.reminderPreferences.pauseReminderMinutes = 19
-        expected.reminderPreferences.escalationMinutes = 12
         expected.reminderPreferences.paceColorEnabled = false
         expected.reminderPreferences.paceMode = .manual
         expected.reminderPreferences.manualAttentionPercent = 35

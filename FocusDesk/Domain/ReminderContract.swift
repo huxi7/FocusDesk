@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 Foundation 与 ReminderPreferences 的提示样式。
- * [OUTPUT]: 提供在场事件、菜单栏呈现（含今日目标进度）、提醒内容与动作，以及在场来源、系统通知、菜单栏外壳三个协议。
- * [POS]: 第一阶段各模块之间的唯一接口。提醒引擎只产出这些值；外壳、在场服务与通知服务只产生或消费这些值，彼此不直接依赖。
+ * [OUTPUT]: 提供在场事件、菜单栏呈现、浮窗内容、动作与稍后时长。
+ * [POS]: 提醒引擎与在场来源、菜单栏外壳之间的接口。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -14,7 +14,7 @@ enum PresenceState: Equatable, Sendable { case present, away }
 struct PresenceEvent: Equatable, Sendable {
     var date: Date
     var state: PresenceState
-    /// 时钟或系统读数失真时清除未证实的离场历史，保持已确认的提醒额度。
+    /// 时钟或系统读数失真时清除未知区间，保留已确认在场时间。
     var resetsHistory = false
 }
 
@@ -54,12 +54,6 @@ struct MenuBarPresentation: Equatable, Sendable {
 
 enum ReminderKind: String, Codable, Equatable, Sendable { case start, pause, wrapUp }
 
-/// 提醒级别：①菜单栏、②系统通知、③提醒浮窗。
-enum ReminderLevel: Int, Codable, Comparable, Sendable {
-    case menuBar = 1, notification, panel
-    static func < (lhs: Self, rhs: Self) -> Bool { lhs.rawValue < rhs.rawValue }
-}
-
 enum ReminderAction: Equatable, Sendable {
     /// 继续暂停中的记录。
     case resume
@@ -67,52 +61,39 @@ enum ReminderAction: Equatable, Sendable {
     case end
     /// 以给定事项名开始专注。
     case start(title: String)
-    /// 稍后：在场 30 分钟后开新一轮开工提醒。
+    /// 在电脑前累计满稍后时长后再次弹窗。
     case snooze
-    /// 点开通知本体：以普通模式打开浮窗。
-    case open
-    /// 关闭提醒浮窗或清除通知；本轮记为已忽略。
+    /// 停止当天的开工提醒或结束当晚的收工提醒。
     case dismiss
+
+    /// 引擎与界面共用的稍后时长。
+    static let snoozePresenceMinutes = 10
 }
 
-/// 一次提醒的内容，只写事实。同一轮提醒升级时 id 不变。
+/// 一次浮窗提醒的内容，同一轮内容变化时保留 ID。
 struct ReminderPrompt: Identifiable, Equatable, Sendable {
     var id: UUID
     var kind: ReminderKind
-    var level: ReminderLevel
     /// 例：「英语阅读」已暂停 23 分钟
     var title: String
-    /// 例：12:07 起 · 第 2 次提醒
+    /// 例：12:07 起
     var detail: String
     var actions: [ReminderAction]
     /// 浮窗逐秒计数的起点：开工取到达时刻，暂停取暂停时刻。收工提醒不计数，为 nil。
     var since: Date? = nil
-    /// 不开始专注的代价，例：今日目标还差2时0分 · 距收工5时40分。没有可陈述的事实时为 nil。
+    /// 暂停时的目标差额与距收工时长。开工与收工不使用此项。
     var stakes: String? = nil
-    /// 浮窗计数的颜色等级。提醒至少为橙色；配速越过红线且保底未达时为红色。
-    var severity: ReminderSeverity = .attention
+
+    var closeAction: ReminderAction { kind == .wrapUp ? .dismiss : .snooze }
 }
 
-/// 第②级的送达通道。
-@MainActor
-protocol ReminderNotifying: AnyObject {
-    /// 已授权或尚未询问时为 true；被拒绝或不可用时为 false，此时跳过第②级。
-    var isAvailable: Bool { get }
-    /// 发送或替换同一 id 的通知；第一次调用时才请求授权。
-    func deliver(_ prompt: ReminderPrompt)
-    func withdraw(_ id: UUID)
-    /// 用户在通知上选择了动作。
-    var onAction: ((UUID, ReminderAction) -> Void)? { get set }
-}
-
-/// 菜单栏外壳：渲染状态项，并按两种模式打开浮窗。
+/// 菜单栏外壳：渲染状态项与主动浮窗。
 @MainActor
 protocol StatusPresenting: AnyObject {
     func render(_ presentation: MenuBarPresentation)
-    /// 普通模式：与用户点击图标相同，浮窗成为 key。
-    func openPanel()
     /// 提醒模式：不抢焦点，点别处不收起，停留到用户点按钮或关闭。顶部显示提醒事实与额外动作。
-    func presentReminder(_ prompt: ReminderPrompt)
+    /// 日常浮窗阻挡新提醒时返回 false，协调器保留待呈现内容。
+    @discardableResult func presentReminder(_ prompt: ReminderPrompt) -> Bool
     func dismissReminder(_ id: UUID)
     /// 原计时按钮成功提交后回报开始、继续和结束；其余动作表示待执行请求。
     var onReminderAction: ((UUID, ReminderAction) -> Void)? { get set }

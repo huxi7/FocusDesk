@@ -11,14 +11,14 @@ WorkspaceState.swift: 持有唯一快照；统一提交、错误与备份。成�
 DayBoundary.swift: 定义公历日期 CalendarDay 与统计日界 DayBoundary；统计日的唯一实现。
 FocusPlan.swift: 定义每日目标与公历倒计时；计算日期流逝进度。倒计时的今天由调用方按统计日传入。
 FocusPlanController.swift: 从共享快照保存目标、置顶和归档。
-ReminderPreferences.swift: 定义菜单栏与提醒偏好、到达记录和统计日收工时刻。
-ReminderContract.swift: 定义在场事件、呈现值和提醒动作；隔离规则与系统副作用。菜单栏呈现值携带今日目标进度；提醒内容携带计数起点、代价事实与颜色等级。
+ReminderPreferences.swift: 定义菜单栏与提醒偏好、到达记录和统计日收工时刻。收工默认提前十五分钟。
+ReminderContract.swift: 定义在场事件、呈现值和提醒动作。引擎与浮窗共用稍后动作与时长。菜单栏携带目标进度与配速颜色。浮窗携带计数起点。
 ReminderPace.swift: 提供配速分界入口；设置与提醒使用同一历史统计口径。
-ReminderEngine.swift: 纯值状态机产生三级提醒与撤回。统一在场计时与每日额度。代价事实写目标或保底差额与距收工时长；开工建议只取最近记录；收工提醒没有动作。
-ReminderLedger.swift: 定义每日额度、轮次与自动配速分界的持久值。校验有限额度和已确认秒数。
-ReminderEngineLedger.swift: 恢复与导出提醒账本。凭固定启动资格登记到达，重置失真的在场基线。
-ReminderPresence.swift: 保存已观察在场区间。回溯离场时扣除误计区间。
-ReminderPresentation.swift: 从片段派生当日事实。输出菜单栏文案、提示原因和严重程度。关闭配速同时取消保底文案切换。
+ReminderEngine.swift: 按在场输出浮窗。开工与暂停支持稍后。收工按计划钟点提示一次。
+ReminderLedger.swift: 保存轮次、稍后时长与配速分界。兼容旧通知及额度字段。
+ReminderEngineLedger.swift: 恢复与导出提醒账本。恢复旧轮次的已确认在场秒数。凭固定启动资格登记到达。
+ReminderPresence.swift: 保存已观察在场区间。回溯离场时扣除误计区间。到点提醒核对持续在场。
+ReminderPresentation.swift: 从片段派生当日事实。输出随配速变色的菜单栏和收工卡文案。引擎和试播共用收工倒计时与计划钟点文案。
 ReviewInsights.swift: 按统计日交集派生单日片段、聚合事项、峰值小时与上一同期总量。
 ReviewSummary.swift: 按统计日计算七日汇总，周从周一的日界开始；摘要沿用日期和分类范围。
 SessionStore.swift: 定义存储、备份能力边界和统一错误。
@@ -52,7 +52,7 @@ H 点不存在时取跳变瞬间；重复时取第一次。H 为 0 时与午夜�
 仪式试播期间，真实达成仍先登记再呈现脉冲与小卡。
 工作区替换时丢弃旧真实仪式，试播示例继续显示。
 快照不保存“明天第一件事”：旧备份里的键读取时忽略，SQLite 旧列保留但不读写。
-提醒的颜色等级至少为橙；配速越过红线且保底未达时为红，代价事实改报保底，与菜单栏同一口径。
+配速只改变菜单栏。超过红线且保底未达时，菜单栏余量改报保底差额。
 夏令时重复小时合并；偏移切换处拆分交集。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

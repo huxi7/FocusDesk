@@ -318,7 +318,7 @@ struct FocusHistoryTests {
             let boundary = DayBoundary(value)
             return ReminderPresentation.menu(snapshot: value, facts: ReminderDayFacts(snapshot: value, now: date), now: date,
                 cutoff: boundary.endOfDay(boundary.day(containing: date), minutes: value.endOfDayMinutes),
-                thresholds: .fallback, reminderSeverity: .normal)
+                thresholds: .fallback)
         }
         let sessions = [work("2026-11-07T09:00:00Z", hours: 1.5)]
         let half = snapshot(now: "2026-11-07T12:00:00Z", sessions: sessions)

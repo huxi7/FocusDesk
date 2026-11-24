@@ -32,7 +32,6 @@ final class LifecycleBridge: NSObject, NSApplicationDelegate {
                     AppServices.shared.reminders?.refresh(forceCheckpoint: true, allowsDelivery: isWake)
                     if isWake {
                         if let controller = AppServices.shared.controller { MenuBarTicker.shared.start(controller: controller) }
-                        AppServices.shared.refreshNotificationAuthorization()
                     }
                 }
             })
@@ -91,10 +90,6 @@ final class LifecycleBridge: NSObject, NSApplicationDelegate {
         terminationTimeout?.cancel()
         if timedOut { Logger(subsystem: "local.focusdesk.app", category: "Lifecycle").error("退出时后台备份未在 5 秒内完成，照常退出。") }
         NSApp.reply(toApplicationShouldTerminate: true)
-    }
-
-    func applicationDidBecomeActive(_ notification: Notification) {
-        AppServices.shared.refreshNotificationAuthorization()
     }
 
     func applicationWillTerminate(_ notification: Notification) {

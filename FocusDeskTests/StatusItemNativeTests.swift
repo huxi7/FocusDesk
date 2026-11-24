@@ -213,8 +213,8 @@ struct StatusItemNativeTests {
         status.render(MenuBarPresentation(text: "FocusDesk", severity: .normal, style: .dot, accessibilityText: "未开始专注"))
         let initialKeyWindow = app.keyWindow
         let initiallyActive = app.isActive
-        var prompt = ReminderPrompt(id: UUID(), kind: .start, level: .panel, title: "尚未开始专注",
-                                    detail: "已在场 30 分钟", actions: [.start(title: "阅读"), .snooze])
+        var prompt = ReminderPrompt(id: UUID(), kind: .start, title: "尚未开始专注",
+                                    detail: "已在场 30 分钟", actions: [.start(title: "阅读")])
         status.presentReminder(prompt)
         try await Task.sleep(for: .milliseconds(150))
         #expect(status.panel.isVisible)
@@ -267,7 +267,7 @@ struct StatusItemNativeTests {
         status.presentReminder(prompt)
         status.panel.sendEvent(try keyEvent("\u{1b}", keyCode: 53, in: status.panel))
         #expect(!status.panel.isVisible)
-        #expect(actions.last == .dismiss)
+        #expect(actions.last == .snooze)
 
         status.openPanel()
         try await Task.sleep(for: .milliseconds(100))

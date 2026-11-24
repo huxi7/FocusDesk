@@ -59,7 +59,7 @@ struct ReminderDataTests {
         #expect(throws: FocusDeskError.self) { _ = try SnapshotCodec.decode(SnapshotCodec.encode(snapshot), now: snapshot.exportedAt) }
     }
 
-    @Test("提醒分钟与配速边界拒绝越界值", arguments: ["startLow", "startHigh", "pauseLow", "pauseHigh", "intervalLow", "intervalHigh", "leadLow", "leadHigh", "orangeZero", "equal", "reversed", "redHigh"])
+    @Test("提醒分钟与配速边界拒绝越界值", arguments: ["startLow", "startHigh", "pauseLow", "pauseHigh", "leadLow", "leadHigh", "orangeZero", "equal", "reversed", "redHigh"])
     func invalidPreferences(_ condition: String) throws {
         var snapshot = validSnapshot()
         switch condition {
@@ -67,8 +67,6 @@ struct ReminderDataTests {
         case "startHigh": snapshot.reminderPreferences.startReminderMinutes = 121
         case "pauseLow": snapshot.reminderPreferences.pauseReminderMinutes = 0
         case "pauseHigh": snapshot.reminderPreferences.pauseReminderMinutes = 61
-        case "intervalLow": snapshot.reminderPreferences.escalationMinutes = 0
-        case "intervalHigh": snapshot.reminderPreferences.escalationMinutes = 31
         case "leadLow": snapshot.reminderPreferences.wrapUpLeadMinutes = -1
         case "leadHigh": snapshot.reminderPreferences.wrapUpLeadMinutes = 121
         case "orangeZero": snapshot.reminderPreferences.manualAttentionPercent = 0
@@ -87,7 +85,6 @@ struct ReminderDataTests {
         var snapshot = validSnapshot()
         snapshot.reminderPreferences.startReminderMinutes = upper ? 120 : 5
         snapshot.reminderPreferences.pauseReminderMinutes = upper ? 60 : 1
-        snapshot.reminderPreferences.escalationMinutes = upper ? 30 : 1
         snapshot.reminderPreferences.wrapUpLeadMinutes = upper ? 120 : 0
         snapshot.reminderPreferences.manualAttentionPercent = upper ? 99 : 1
         snapshot.reminderPreferences.manualCriticalPercent = upper ? 100 : 2

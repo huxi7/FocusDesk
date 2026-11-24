@@ -23,13 +23,11 @@ struct ReminderPreferences: Codable, Equatable, Sendable {
     // MARK: 提醒
 
     var startReminderEnabled = true
-    /// 到达后在场满该分钟数仍未开始专注，进入第①级。
+    /// 到达后在场满该分钟数仍未开始专注，弹出开工提醒。
     var startReminderMinutes = 30
     var pauseReminderEnabled = true
-    /// 暂停的在场时间满该分钟数，进入第①级。
+    /// 暂停的在场时间满该分钟数，弹出暂停提醒。
     var pauseReminderMinutes = 10
-    /// 相邻两级之间需要的在场分钟数。
-    var escalationMinutes = 5
     /// 关闭时同时取消配速颜色、原因和保底文案切换；不影响开工、暂停、收工提醒。
     var paceColorEnabled = true
     var paceMode = PaceMode.automatic
@@ -37,12 +35,11 @@ struct ReminderPreferences: Codable, Equatable, Sendable {
     var manualAttentionPercent = 40
     var manualCriticalPercent = 60
     var wrapUpEnabled = true
-    /// 收工前多少分钟发收工提醒。
-    var wrapUpLeadMinutes = 30
+    /// 收工前多少分钟发提醒。0 表示在收工钟点提醒。
+    var wrapUpLeadMinutes = 15
 
     static let startReminderRange = 5...120
     static let pauseReminderRange = 1...60
-    static let escalationRange = 1...30
     static let wrapUpLeadRange = 0...120
     static let percentRange = 1...100
 }
@@ -62,7 +59,6 @@ extension ReminderPreferences {
         startReminderMinutes = try read(.startReminderMinutes, fallback.startReminderMinutes)
         pauseReminderEnabled = try read(.pauseReminderEnabled, fallback.pauseReminderEnabled)
         pauseReminderMinutes = try read(.pauseReminderMinutes, fallback.pauseReminderMinutes)
-        escalationMinutes = try read(.escalationMinutes, fallback.escalationMinutes)
         paceColorEnabled = try read(.paceColorEnabled, fallback.paceColorEnabled)
         paceMode = try read(.paceMode, fallback.paceMode)
         manualAttentionPercent = try read(.manualAttentionPercent, fallback.manualAttentionPercent)

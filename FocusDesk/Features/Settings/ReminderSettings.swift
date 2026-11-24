@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 SettingsForm 的偏好绑定与行内失败、ReminderPreferences 的取值范围、快照的收工钟点与共享设置控件。
- * [OUTPUT]: 提供 ReminderSettings：开工、暂停、收工提醒的开关与分钟数，收工时间的只读展示与计划页入口，提醒间隔。
+ * [OUTPUT]: 提供 ReminderSettings：开工、暂停、收工提醒的开关与分钟数，收工时间的只读展示与计划页入口。开关与分钟数直接控制浮窗。
  * [POS]: 设置的提醒分区。开关与分钟数同排；关闭开关后分钟数保留原位与原值。
  *        收工钟点只在计划页编辑；本页不持有目标草稿。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -42,11 +42,6 @@ struct ReminderSettings: View {
                                 .accessibilityLabel("在计划页修改收工时间，当前 \(cutoffLabel)")
                                 .accessibilityIdentifier("settings.editCutoff")
                         }
-                    }
-                    Divider()
-                    SettingsRow("提醒间隔", failure: form.failure(.escalation)) {
-                        SettingsNumber(title: "提醒间隔", value: form.preference(\.escalationMinutes, field: .escalation),
-                                       range: ReminderPreferences.escalationRange, identifier: "settings.escalationMinutes")
                     }
                 }
             } label: { Text("提醒") }

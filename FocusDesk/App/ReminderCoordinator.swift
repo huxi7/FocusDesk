@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖计时控制器、提醒值状态机、在场来源、通知通道与菜单栏外壳。
+ * [INPUT]: 依赖计时控制器、提醒值状态机、在场来源与菜单栏外壳。
  * [OUTPUT]: 先保存再按在场投递提醒；确认计时动作；工作区替换后重建提醒状态。
  * [POS]: App 的副作用边界。规则留在 Domain，业务写入交回共享控制器；系统服务不互相调用。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -10,16 +10,12 @@ import Observation
 @MainActor
 final class ReminderCoordinator {
     private struct PromptContext {
-        var prompt: ReminderPrompt
-        let day: CalendarDay
+        let kind: ReminderKind
         let sessionID: UUID?
     }
 
-    private enum ActionSource { case notification, panel }
-
     private let controller: SessionController
     private let presence: any PresenceSource
-    private let notifications: any ReminderNotifying
     private let presenter: any StatusPresenting
     private let ticker: MenuBarTicker
     private let interactive: Bool
@@ -30,17 +26,15 @@ final class ReminderCoordinator {
     private var pendingArrivals: [ArrivalRecord] = []
     private var pendingLedger: [ReminderDayLedger]?
     private var pendingLedgerFingerprint: [ReminderDayLedger]?
-    private var pendingNotifications: [UUID: ReminderPrompt] = [:]
     private var pendingPanel: ReminderPrompt?
     private var prompts: [UUID: PromptContext] = [:]
     private var initialArrivalDay: CalendarDay?
 
     init(controller: SessionController, presence: any PresenceSource,
-         notifications: any ReminderNotifying, presenter: any StatusPresenting,
+         presenter: any StatusPresenting,
          ticker: MenuBarTicker, interactive: Bool = true) {
         self.controller = controller
         self.presence = presence
-        self.notifications = notifications
         self.presenter = presenter
         self.ticker = ticker
         self.interactive = interactive
@@ -67,11 +61,8 @@ final class ReminderCoordinator {
             self.ticker.presence = event.state
             self.refresh()
         }
-        notifications.onAction = { [weak self] id, action in
-            self?.handle(action, for: id, source: .notification)
-        }
         presenter.onReminderAction = { [weak self] id, action in
-            self?.handle(action, for: id, source: .panel)
+            self?.handle(action, for: id)
         }
         observeChanges()
         if interactive { presence.start() }
@@ -85,18 +76,15 @@ final class ReminderCoordinator {
         generation = UUID()
         presence.stop()
         presence.onChange = nil
-        notifications.onAction = nil
         presenter.onReminderAction = nil
         clearPrompts()
     }
 
     private func clearPrompts() {
         for id in prompts.keys {
-            notifications.withdraw(id)
             presenter.dismissReminder(id)
         }
         prompts.removeAll()
-        pendingNotifications.removeAll()
         pendingPanel = nil
     }
 
@@ -106,21 +94,14 @@ final class ReminderCoordinator {
         reloadReplacedWorkspace()
         registerInitialArrival()
         deferPendingDeliveryWhileAway()
-        let output = engine.evaluate(snapshot: controller.snapshot, now: controller.now,
-                                     notificationsAvailable: interactive && notifications.isAvailable)
+        let output = engine.evaluate(snapshot: controller.snapshot, now: controller.now)
         presenter.render(output.presentation)
         guard interactive else { return }
         pendingArrivals.append(contentsOf: output.arrivals)
         for id in output.withdrawIDs {
-            pendingNotifications[id] = nil
             if pendingPanel?.id == id { pendingPanel = nil }
-            notifications.withdraw(id)
             presenter.dismissReminder(id)
             prompts[id] = nil
-        }
-        for prompt in output.notifications {
-            remember(prompt)
-            pendingNotifications[prompt.id] = prompt
         }
         if let prompt = output.panel {
             remember(prompt)
@@ -190,7 +171,7 @@ final class ReminderCoordinator {
         return true
     }
 
-    /// 在场累计只按分钟落盘；级别、动作和额度变化立即保存。
+    /// 在场累计只按分钟落盘；浮窗就绪与动作变化立即保存。
     private static func minuteCheckpoint(_ ledger: [ReminderDayLedger]) -> [ReminderDayLedger] {
         ledger.map { entry in
             var result = entry
@@ -210,95 +191,34 @@ final class ReminderCoordinator {
     }
 
     private func remember(_ prompt: ReminderPrompt) {
-        if var existing = prompts[prompt.id] {
-            existing.prompt = prompt
-            prompts[prompt.id] = existing
-        } else {
-            prompts[prompt.id] = PromptContext(prompt: prompt,
-                day: DayBoundary(controller.snapshot).day(containing: controller.now),
-                sessionID: controller.currentSession?.id)
-        }
+        guard prompts[prompt.id] == nil else { return }
+        prompts[prompt.id] = PromptContext(kind: prompt.kind, sessionID: controller.currentSession?.id)
     }
 
-    /// 离场后释放尚未投递的内容。保留额度，返回时由引擎重算实际经过时间。
+    /// 离场期间保留轮次，返回后按实时状态重建待呈现内容。
     private func deferPendingDeliveryWhileAway() {
-        guard presence.current.state == .away else { return }
-        for id in pendingNotifications.keys { engine.deliveryFailed(for: id, level: .notification) }
-        if let pendingPanel { engine.deliveryFailed(for: pendingPanel.id, level: .panel) }
-        pendingNotifications.removeAll()
-        pendingPanel = nil
+        guard presence.current.state == .away, let pendingPanel else { return }
+        engine.deferPanel(pendingPanel.id)
+        self.pendingPanel = nil
     }
 
     private func deliverPending() {
-        guard presence.current.state == .present else { return }
-        for prompt in pendingNotifications.values { notifications.deliver(prompt) }
-        pendingNotifications.removeAll()
-        if let prompt = pendingPanel {
-            presenter.presentReminder(prompt)
-            pendingPanel = nil
-        }
+        guard presence.current.state == .present, let prompt = pendingPanel else { return }
+        if presenter.presentReminder(prompt) { pendingPanel = nil }
     }
 
-    /// 系统拒绝提交后只撤销投递标记，下一次低频求值再重试。
-    func notificationDeliveryFailed(_ id: UUID) {
-        guard isRunning, prompts[id] != nil else { return }
-        engine.deliveryFailed(for: id, level: .notification)
-    }
-
-    private func handle(_ action: ReminderAction, for id: UUID, source: ActionSource) {
+    private func handle(_ action: ReminderAction, for id: UUID) {
         guard isRunning, interactive else { return }
         if reloadReplacedWorkspace() { refresh(); return }
-        // 系统通知可能来自旧状态，先撤回已经失效的提醒。
-        // 浮窗的原计时按钮已经提交，必须先确认动作再读新快照。
-        if source == .notification { refresh() }
         guard let context = prompts[id] else { return }
-
         switch action {
         case .resume, .end, .start:
-            let succeeded = source == .panel
-                ? confirms(action, context: context)
-                : performSessionAction(action, context: context)
-            guard succeeded else {
-                presenter.presentReminder(context.prompt)
-                return
-            }
-            engine.handle(action: action, for: id, now: controller.now)
-        case .snooze:
-            guard context.prompt.kind == .start else { return }
-            engine.handle(action: action, for: id, now: controller.now)
-        case .dismiss:
-            engine.handle(action: action, for: id, now: controller.now)
-            notifications.withdraw(id)
-            presenter.dismissReminder(id)
-            prompts[id] = nil
-        case .open:
-            presenter.openPanel()
+            guard confirms(action, context: context) else { return }
+        case .snooze, .dismiss:
+            break
         }
+        engine.handle(action: action, for: id, now: controller.now)
         refresh()
-    }
-
-    private func performSessionAction(_ action: ReminderAction, context: PromptContext) -> Bool {
-        guard context.prompt.actions.contains(action) else { return false }
-        return controller.perform {
-            switch action {
-            case .resume:
-                guard controller.currentSession?.id == context.sessionID,
-                      controller.currentSession?.status == .paused else { throw FocusDeskError.noActiveSession }
-                try controller.resume()
-            case .end:
-                guard controller.currentSession?.id == context.sessionID,
-                      controller.currentSession?.status == .paused else { throw FocusDeskError.noActiveSession }
-                try controller.end()
-            case .start(let title):
-                let recent = controller.snapshot.sessions.filter { $0.title == title }.max {
-                    ($0.segments.map(\.startedAt).max() ?? $0.createdAt)
-                        < ($1.segments.map(\.startedAt).max() ?? $1.createdAt)
-                }
-                let category = controller.snapshot.categories.first { $0.id == recent?.categoryID && !$0.isArchived }?.id
-                try controller.start(title: title, categoryID: category)
-            default: break
-            }
-        }
     }
 
     private func confirms(_ action: ReminderAction, context: PromptContext) -> Bool {
@@ -308,7 +228,7 @@ final class ReminderCoordinator {
         case .end:
             return controller.snapshot.sessions.contains { $0.id == context.sessionID && $0.status == .ended }
         case .start(let title):
-            return context.prompt.kind == .start && controller.currentSession?.title == title
+            return context.kind == .start && controller.currentSession?.title == title
         default:
             return false
         }

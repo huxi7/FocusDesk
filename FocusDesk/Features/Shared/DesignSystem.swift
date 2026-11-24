@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖系统语义颜色、字体、原生 GroupBox 与 SwiftUI 布局。
- * [OUTPUT]: 提供共享边距、字体与紧凑达成小卡的尺寸、圆章几何和系统强调色；字段沿用控件固有高度。
+ * [OUTPUT]: 提供共享边距、字体与达成小卡令牌。EditorRow 对齐自定义标签与原生控件。
  * [POS]: 工作台与设置共用卡片；浮窗四边外边距共用 16 点常量。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -91,18 +91,22 @@ struct FocusGroupBoxStyle: GroupBoxStyle {
 }
 
 /// 短值字段采用左右排列；自由文本使用 EditorTextField。
-struct EditorRow<Content: View>: View {
-    let title: String
-    @ViewBuilder var content: Content
+struct EditorRow<Title: View, Content: View>: View {
+    let label: Title
+    let content: Content
 
-    init(_ title: String, @ViewBuilder content: () -> Content) {
-        self.title = title
+    init(_ title: String, @ViewBuilder content: () -> Content) where Title == Text {
+        self.init(label: { Text(title) }, content: content)
+    }
+
+    init(@ViewBuilder label: () -> Title, @ViewBuilder content: () -> Content) {
+        self.label = label()
         self.content = content()
     }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: FocusDesign.Space.section) {
-            Text(title).font(FocusDesign.fieldLabel)
+            label.font(FocusDesign.fieldLabel)
                 .fixedSize()
             content
                 .multilineTextAlignment(.trailing)

@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖目标草稿、SettingsForm 的偏好绑定、MenuBarPreview 的固定示例、设置源码目录与独立内存控制器。
- * [OUTPUT]: 验证目标草稿保留、偏好绑定回读、保存失败只标记所属字段、日界失败回读、菜单栏预览随偏好变化、设置模块不含分类与目标编辑。
+ * [INPUT]: 依赖目标草稿、SettingsForm、MenuBarPreview 的示例和传入秒数、设置源码目录与独立内存控制器。
+ * [OUTPUT]: 验证设置回读、行内失败与目标草稿。检查两种菜单栏状态的文案、提示样式与计时口径。
  * [POS]: 设置与编辑语义验收；原生控件与工具栏布局另由 WorkbenchRenderingTests 验证。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -165,21 +165,32 @@ struct ReminderSettingsTests {
         #expect(form.failures.isEmpty)
     }
 
-    @Test("菜单栏预览固定隐藏事项名称，仍响应暂停显示和提示样式")
+    @Test("菜单栏预览只推进暂停时长，固定累计并响应显示选项")
     func menuBarPreviewFollowsPreferences() {
         var preferences = ReminderPreferences()
         preferences.showsTitle = true
-        let initial = MenuBarPreview.presentation(preferences)
-        #expect(initial.text == "暂停 05:20")
-        #expect(initial.severity == .attention && initial.style == .coloredText)
-        #expect(MenuBarPreview.presentation(preferences) == initial, "示例不随真实时间变化")
-        preferences.showsTitle = false
-        #expect(MenuBarPreview.presentation(preferences) == initial, "预览与实际菜单栏的事项显示偏好无关")
+        preferences.pausedDisplay = .pauseElapsed
+        let idle = MenuBarPreview.presentation(preferences, sample: .idle)
+        let paused = MenuBarPreview.presentation(preferences, sample: .paused)
+        #expect(idle.text == "还差46分" && idle.severity == .normal)
+        #expect(paused.text == "暂停 05:20" && paused.severity == .attention && paused.style == .coloredText)
+        #expect(idle.goalProgress == paused.goalProgress && idle.goalProgress != nil)
+        #expect(MenuBarPreview.presentation(preferences, sample: .paused, elapsed: 0.99) == paused)
+        #expect(MenuBarPreview.presentation(preferences, sample: .paused, elapsed: 3).text == "暂停 05:23")
+        #expect(MenuBarPreview.presentation(preferences, sample: .idle, elapsed: 3) == idle)
+
+        preferences.idleDisplay = .todayTotal
+        #expect(MenuBarPreview.presentation(preferences, sample: .idle).text == "今日13分")
+        #expect(MenuBarPreview.presentation(preferences, sample: .paused) == paused)
         preferences.pausedDisplay = .sessionTotal
         preferences.alertStyle = .dot
-        let changed = MenuBarPreview.presentation(preferences)
-        #expect(changed.text == "暂停 25:00")
-        #expect(changed.severity == .attention && changed.style == .dot)
+        let total = MenuBarPreview.presentation(preferences, sample: .paused)
+        #expect(total.text == "暂停 13:14" && total.severity == .attention && total.style == .dot)
+        #expect(MenuBarPreview.presentation(preferences, sample: .paused, elapsed: 300) == total)
+        preferences.showsTitle = false
+        #expect(MenuBarPreview.presentation(preferences, sample: .paused) == total)
+        preferences.pausedDisplay = .pauseElapsed
+        #expect(MenuBarPreview.presentation(preferences, sample: .paused, elapsed: 300).text == "暂停 10:20")
     }
 
     @Test("设置模块不含分类编辑与原地目标编辑")

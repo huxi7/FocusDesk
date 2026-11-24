@@ -1,24 +1,12 @@
 /**
- * [INPUT]: 依赖 ReminderPrompt 的计数起点、代价事实与颜色等级，HeroDuration 的大号时长，FocusDesign 的浮窗间距。
- * [OUTPUT]: 提供提醒浮窗的主体 MenuReminderHeader 与等级色 ReminderSeverity.tint。
- * [POS]: 提醒模式下浮窗的视觉中心。逐秒计数未专注或暂停的时长，随后是代价事实与来历。
- *        只陈述事实：紧迫感来自正在走的数字，不来自评价。
- *        不复制计时按钮；“稍后”是唯一的额外动作。收工提醒没有计数，只写标题与事实。
+ * [INPUT]: 依赖 ReminderPrompt 的计数事实、ReminderAction 的稍后时长、HeroDuration 与 FocusDesign。
+ * [OUTPUT]: 提供提醒浮窗的主体 MenuReminderHeader。
+ * [POS]: 以常色逐秒计数未专注或暂停的时长。暂停可附目标差额与距收工时长。
+ *        开工与暂停点叉稍后，开工提供当天停用。收工显示剩余分钟与计划钟点。
  *        只接收值与一个动作回调，开发预览直接装入。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
-
-extension ReminderSeverity {
-    /// 与菜单栏提示同一组系统语义色。
-    var tint: Color {
-        switch self {
-        case .normal: .primary
-        case .attention: .orange
-        case .critical: .red
-        }
-    }
-}
 
 struct MenuReminderHeader: View {
     let prompt: ReminderPrompt
@@ -30,22 +18,28 @@ struct MenuReminderHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: FocusDesign.Space.control) {
             HStack(alignment: .firstTextBaseline) {
-                Text(Self.caption(prompt.kind)).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
-                    .accessibilityIdentifier("reminder.caption")
+                if prompt.kind == .wrapUp {
+                    Text(prompt.title).font(.title2.weight(.semibold)).monospacedDigit()
+                        .accessibilityIdentifier("reminder.title")
+                } else {
+                    Text(Self.caption(prompt.kind)).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("reminder.caption")
+                }
                 Spacer(minLength: FocusDesign.Space.control)
-                Button("关闭提醒", systemImage: "xmark") { action(.dismiss) }
+                Button(closeLabel, systemImage: "xmark") { action(prompt.closeAction) }
                     .labelStyle(.iconOnly).buttonStyle(.borderless)
+                    .help(closeLabel)
                     .accessibilityIdentifier("reminder.dismiss")
             }
             if let since = prompt.since {
                 TimelineView(.periodic(from: .now, by: Self.tick)) { context in
                     let elapsed = TimeMath.clockDuration(context.date.timeIntervalSince(since))
-                    Text(HeroDuration.styled(elapsed)).foregroundStyle(prompt.severity.tint)
+                    Text(HeroDuration.styled(elapsed))
                         .lineLimit(1).minimumScaleFactor(0.7)
                         .accessibilityLabel(Self.caption(prompt.kind)).accessibilityValue(elapsed)
                         .accessibilityIdentifier("reminder.elapsed")
                 }
-            } else {
+            } else if prompt.kind != .wrapUp {
                 Text(prompt.title).font(FocusDesign.title).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("reminder.title")
             }
@@ -54,18 +48,21 @@ struct MenuReminderHeader: View {
                     .accessibilityIdentifier("reminder.stakes")
             }
             HStack(alignment: .firstTextBaseline, spacing: FocusDesign.PanelSpace.row) {
-                Text(prompt.detail).font(.caption).foregroundStyle(.secondary)
+                Text(prompt.detail).font(prompt.kind == .wrapUp ? .callout : .caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("reminder.detail")
                 Spacer(minLength: 0)
-                if prompt.actions.contains(.snooze) {
-                    Button("30 分钟后再提醒") { action(.snooze) }
+                if prompt.kind == .start {
+                    Button("今天不再提醒") { action(.dismiss) }
                         .font(.caption).buttonStyle(.borderless).fixedSize()
-                        .help("在场满 30 分钟后重新提醒")
-                        .accessibilityIdentifier("reminder.snooze")
+                        .accessibilityIdentifier("reminder.dismissToday")
                 }
             }
         }
+    }
+
+    private var closeLabel: String {
+        prompt.closeAction == .snooze ? "\(ReminderAction.snoozePresenceMinutes) 分钟后再提醒" : "关闭提醒"
     }
 
     static func caption(_ kind: ReminderKind) -> String {

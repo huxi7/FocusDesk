@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 EditorSheet、已校验快照、BackupService 保护入口、DayBoundary 与控制器替换动作。
  *          ViewState 复用系统 State，避开 SDK 27 同名宏。
- * [OUTPUT]: 提供 PreparedImport 与 V4 替换摘要；完整保护基线覆盖提醒、首件事项、到达和账本。
+ * [OUTPUT]: 提供 PreparedImport 与备份替换摘要；完整保护基线覆盖提醒偏好、到达与提醒账本。
  * [POS]: 防止预览期间新增数据落在保护范围外；变化后在后台重新保护，期间禁用确认，完成后重新请求确认。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -60,7 +60,7 @@ struct ImportReview: View {
                             Text(prepared.candidate.reminderPreferences == protectedSnapshot.reminderPreferences ? "与当前一致" : "将替换当前设置")
                         }
                         EditorRow("到达记录") { Text("\(prepared.candidate.arrivals.count) 天") }
-                        EditorRow("提醒额度账本") { Text("\(prepared.candidate.reminderLedger.count) 天") }
+                        EditorRow("提醒账本") { Text("\(prepared.candidate.reminderLedger.count) 天") }
                         EditorRow("记录日期") { Text(dateRange(prepared.candidate)) }
                         EditorRow("统计时区") { Text(prepared.candidate.timeZoneIdentifier) }
                         if prepared.candidate.recovery?.isPending == true {
@@ -71,7 +71,7 @@ struct ImportReview: View {
                 } label: { Text("选中的备份") }
                 GroupBox {
                     VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
-                        Text("当前的 \(protectedSnapshot.sessions.count) 条记录和 \(protectedSnapshot.categories.count) 个分类将被备份内容替换。每日目标、倒计时、菜单栏与提醒设置、明天第一件事、到达记录和提醒额度账本也将一起替换。")
+                        Text("当前的 \(protectedSnapshot.sessions.count) 条记录和 \(protectedSnapshot.categories.count) 个分类将被备份内容替换。每日目标、倒计时、菜单栏与提醒设置、到达记录和提醒账本也将一起替换。")
                         Text("保护快照已保存。未结束记录保持暂停，恢复后不会自动开始计时。")
                             .foregroundStyle(.secondary)
                         Button("在 Finder 中查看保护快照", systemImage: "folder") {

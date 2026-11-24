@@ -110,7 +110,6 @@ enum SnapshotValidator {
         let preferences = snapshot.reminderPreferences
         guard ReminderPreferences.startReminderRange.contains(preferences.startReminderMinutes),
               ReminderPreferences.pauseReminderRange.contains(preferences.pauseReminderMinutes),
-              ReminderPreferences.escalationRange.contains(preferences.escalationMinutes),
               ReminderPreferences.wrapUpLeadRange.contains(preferences.wrapUpLeadMinutes) else {
             throw invalid("提醒分钟数超出允许范围。")
         }

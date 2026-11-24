@@ -13,7 +13,7 @@ enum SettingsField: Hashable, Sendable {
     case loginItem
     case showsTitle, idleDisplay, pausedDisplay, alertStyle
     case paceColor, paceMode, paceAttention, paceCritical
-    case startReminder, pauseReminder, wrapUp, escalation
+    case startReminder, pauseReminder, wrapUp
     case dayStart
 }
 

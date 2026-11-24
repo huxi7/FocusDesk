@@ -1,12 +1,17 @@
 /**
- * [INPUT]: 依赖 PreviewWorkspace、SessionIdentityFields、真实计划页、时间轴、编辑弹层、DayBoundary、CategoryLabel、OverviewPreview、ReminderPreview 与 FeedbackPreview。
- * [OUTPUT]: 提供开发版界面预览；切换内容、宽度、外观并打开真实表单。分类颜色区列出示例分类与未分类的色点。
- *           概览区装入真实概览内容，可切换有记录与两种空状态。
- *           主动提醒、达成庆祝与日结束仪式各占一区，复用真实内容并提供真实宿主试播。
- * [POS]: 工作台内的组件验收页；区块按需载入，所有操作只提交到隔离示例工作区。
+ * [INPUT]: 依赖 PreviewWorkspace、MenuBarSettings、真实计划页、概览、时间轴、编辑表单与反馈试播组件。
+ * [OUTPUT]: 提供工具栏分段与六个预览页。页内复用真实表单、概览、设置与试播宿主。
+ * [POS]: 工作台内的开发入口。只载入所选分区；内容、宽度、外观与内存工作区由各分区共用。
+ *        切换分区回到页首。编辑弹层出现时锁定分区。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
+
+enum PreviewSection: String, CaseIterable, Identifiable {
+    case overview = "概览", plan = "计划", records = "记录"
+    case settings = "设置", reminders = "提醒", feedback = "反馈"
+    var id: Self { self }
+}
 
 struct InterfacePreviewView: View {
     var onPresentationChange: (Bool) -> Void = { _ in }
@@ -16,49 +21,65 @@ struct InterfacePreviewView: View {
     @ViewState private var appearance: PreviewAppearance = .system
     @ViewState private var error: String?
     @ViewState private var presenting = false
+    @ViewState private var section: PreviewSection
 
     init(initialScenario: PreviewScenario = .standard, initialCompact: Bool = false,
-         initialAppearance: PreviewAppearance = .system,
+         initialAppearance: PreviewAppearance = .system, initialSection: PreviewSection = .overview,
          onPresentationChange: @escaping (Bool) -> Void = { _ in }) {
         _scenario = ViewState(initialValue: initialScenario)
         _compact = ViewState(initialValue: initialCompact)
         _appearance = ViewState(initialValue: initialAppearance)
+        _section = ViewState(initialValue: initialSection)
         self.onPresentationChange = onPresentationChange
     }
 
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: FocusDesign.Space.section) {
-                VStack(alignment: .leading, spacing: FocusDesign.Space.control) {
-                    Text("界面预览").font(.title2.weight(.semibold))
-                    Text("示例数据 · 改动只在本页生效")
-                        .font(.callout).foregroundStyle(.secondary)
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: FocusDesign.Space.section) {
+                    VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
+                        Text("示例数据 · 改动只在预览中生效")
+                            .font(.callout).foregroundStyle(.secondary)
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: FocusDesign.Space.group) { controls }
+                            VStack(alignment: .leading, spacing: FocusDesign.Space.row) { controls }
+                        }
+                        .disabled(presenting)
+                    }
+                    .padding(.top, FocusDesign.Space.page)
+                    .id("preview.top")
+                    if let workspace {
+                        PreviewGallery(workspace: workspace, previewSection: section, onPresentationChange: { value in
+                            presenting = value
+                            onPresentationChange(value)
+                        })
+                        .id(workspace.id)
+                        .frame(maxWidth: compact ? 440 : FocusDesign.pageWidth)
+                    } else if let error {
+                        ContentUnavailableView("预览暂不可用", systemImage: "exclamationmark.triangle", description: Text(error))
+                        Button("重新载入", action: reload)
+                    } else {
+                        ProgressView()
+                    }
                 }
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: FocusDesign.Space.group) { controls }
-                    VStack(alignment: .leading, spacing: FocusDesign.Space.row) { controls }
-                }
-                .disabled(presenting)
-                if let workspace {
-                    PreviewGallery(workspace: workspace, onPresentationChange: { value in
-                        presenting = value
-                        onPresentationChange(value)
-                    })
-                    .id(workspace.id)
-                    .frame(maxWidth: compact ? 440 : FocusDesign.pageWidth)
-                } else if let error {
-                    ContentUnavailableView("预览暂不可用", systemImage: "exclamationmark.triangle", description: Text(error))
-                    Button("重新载入", action: reload)
-                } else {
-                    ProgressView()
-                }
+                .frame(maxWidth: FocusDesign.pageWidth, alignment: .leading)
+                .padding([.horizontal, .bottom], FocusDesign.Space.page)
+                .frame(maxWidth: .infinity)
             }
-            .frame(maxWidth: FocusDesign.pageWidth, alignment: .leading)
-            .padding(FocusDesign.Space.page)
-            .frame(maxWidth: .infinity)
+            .accessibilityIdentifier("preview.content")
+            .onChange(of: section) { _, _ in proxy.scrollTo("preview.top", anchor: .top) }
+        }
+        .toolbar {
+            ToolbarItem(id: "preview.section", placement: .principal) {
+                Picker("预览分区", selection: $section) {
+                    ForEach(PreviewSection.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented).labelsHidden()
+                .disabled(presenting)
+                .accessibilityIdentifier("preview.section")
+            }
         }
         .preferredColorScheme(appearance.scheme)
-        .accessibilityIdentifier("preview.content")
         .task { if workspace == nil { reload() } }
         .onChange(of: scenario) { _, _ in reload() }
         .onDisappear { onPresentationChange(false) }
@@ -111,8 +132,30 @@ private enum PreviewEditor: Identifiable {
     }
 }
 
+private struct MenuBarSettingsPreview: View {
+    @ViewState private var form: SettingsForm
+    @ViewState private var paceLayout = PaceSettings.Layout.refined
+
+    init(controller: SessionController) {
+        _form = ViewState(initialValue: SettingsForm(controller: controller))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
+            Picker("配速界面", selection: $paceLayout) {
+                ForEach(PaceSettings.Layout.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented).fixedSize()
+            .accessibilityIdentifier("preview.paceLayout")
+            MenuBarSettings(form: form, showsPaceDetails: true, paceLayout: paceLayout)
+        }
+        .groupBoxStyle(FocusGroupBoxStyle())
+    }
+}
+
 private struct PreviewGallery: View {
     @Bindable var workspace: PreviewWorkspace
+    let previewSection: PreviewSection
     var onPresentationChange: (Bool) -> Void
     @ViewState private var editor: PreviewEditor?
     @ViewState private var selectedSessionID: UUID?
@@ -128,13 +171,54 @@ private struct PreviewGallery: View {
     }
 
     var body: some View {
-        LazyVStack(alignment: .leading, spacing: FocusDesign.Space.section) {
-            section("计划") {
-                PlanView(controller: workspace.controller, plan: workspace.plan, navigation: workspace.navigation)
-                    .frame(height: 370).padding(FocusDesign.Space.control)
-                    .overlay { RoundedRectangle(cornerRadius: FocusDesign.cornerRadius).strokeBorder(.separator) }
+        content
+        .sheet(item: Binding(get: { workspace.navigation.planEditor }, set: { workspace.navigation.planEditor = $0 })) { target in
+            switch target {
+            case .dailyGoal: DailyGoalEditor(controller: workspace.controller, plan: workspace.plan)
+            case .countdown(let record): CountdownEditor(controller: workspace.controller, plan: workspace.plan, record: record)
             }
-            section("概览") { OverviewPreview(workspace: workspace) }
+        }
+        .sheet(item: $editor) { target in
+            switch target {
+            case .manual:
+                SessionEditor(controller: workspace.controller, target: .manual(on: workspace.referenceDate, now: workspace.controller.now,
+                    boundary: DayBoundary(workspace.controller.snapshot)))
+            case .session(let record):
+                SessionEditor(controller: workspace.controller, target: SessionEditorTarget(session: record))
+            case .note(let record):
+                NoteEditor(controller: workspace.controller, session: record)
+            }
+        }
+        .onChange(of: presenting, initial: true) { _, value in onPresentationChange(value) }
+    }
+
+    @ViewBuilder private var content: some View {
+        switch previewSection {
+        case .overview: OverviewPreview(workspace: workspace)
+        case .plan: planPreview
+        case .records: recordsPreview
+        case .settings: MenuBarSettingsPreview(controller: workspace.controller)
+        case .reminders: ReminderPreview(workspace: workspace)
+        case .feedback: FeedbackPreview(workspace: workspace)
+        }
+    }
+
+    private var planPreview: some View {
+        VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
+            HStack(spacing: FocusDesign.Space.row) {
+                Button("每日目标") { workspace.navigation.showGoalEditor() }
+                    .accessibilityIdentifier("preview.editGoal")
+                Button("添加倒计时") { workspace.navigation.addCountdown(in: workspace.controller.snapshot, now: workspace.controller.now) }
+                    .accessibilityIdentifier("preview.addCountdown")
+            }.buttonStyle(.bordered)
+            PlanView(controller: workspace.controller, plan: workspace.plan, navigation: workspace.navigation)
+                .frame(height: 370).padding(FocusDesign.Space.control)
+                .overlay { RoundedRectangle(cornerRadius: FocusDesign.cornerRadius).strokeBorder(.separator) }
+        }
+    }
+
+    private var recordsPreview: some View {
+        LazyVStack(alignment: .leading, spacing: FocusDesign.Space.section) {
             section("当天时间轴") {
                 ReviewDayTimeline(snapshot: workspace.controller.snapshot, date: workspace.referenceDate, filter: .all,
                                   now: workspace.controller.now, selectedSessionID: selectedSessionID,
@@ -156,8 +240,6 @@ private struct PreviewGallery: View {
                 }
                 .accessibilityIdentifier("preview.categoryColors")
             }
-            ReminderPreview(workspace: workspace)
-            FeedbackPreview(workspace: workspace)
             section("字段与输入") {
                 FocusSurface {
                     VStack(alignment: .leading, spacing: FocusDesign.Space.group) {
@@ -171,13 +253,9 @@ private struct PreviewGallery: View {
                 NoteInput(text: $fieldNote, identifier: "preview.note", height: FocusDesign.noteInputHeight)
                     .disabled(!fieldEnabled)
             }
-            section("编辑与反馈") {
+            section("编辑记录") {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), alignment: .leading)], alignment: .leading,
                           spacing: FocusDesign.Space.row) {
-                    Button("每日目标") { workspace.navigation.showGoalEditor() }
-                        .accessibilityIdentifier("preview.editGoal")
-                    Button("添加倒计时") { workspace.navigation.addCountdown(in: workspace.controller.snapshot, now: workspace.controller.now) }
-                        .accessibilityIdentifier("preview.addCountdown")
                     Button("补记专注") { editor = .manual }
                         .accessibilityIdentifier("preview.addRecord")
                     Button("编辑记录") { if let sampleSession { editor = .session(sampleSession) } }
@@ -191,24 +269,6 @@ private struct PreviewGallery: View {
                 if workspace.controller.errorMessage != nil { ControllerErrorNotice(controller: workspace.controller) }
             }
         }
-        .sheet(item: Binding(get: { workspace.navigation.planEditor }, set: { workspace.navigation.planEditor = $0 })) { target in
-            switch target {
-            case .dailyGoal: DailyGoalEditor(controller: workspace.controller, plan: workspace.plan)
-            case .countdown(let record): CountdownEditor(controller: workspace.controller, plan: workspace.plan, record: record)
-            }
-        }
-        .sheet(item: $editor) { target in
-            switch target {
-            case .manual:
-                SessionEditor(controller: workspace.controller, target: .manual(on: workspace.referenceDate, now: workspace.controller.now,
-                    boundary: DayBoundary(workspace.controller.snapshot)))
-            case .session(let record):
-                SessionEditor(controller: workspace.controller, target: SessionEditorTarget(session: record))
-            case .note(let record):
-                NoteEditor(controller: workspace.controller, session: record)
-            }
-        }
-        .onChange(of: presenting, initial: true) { _, value in onPresentationChange(value) }
     }
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {

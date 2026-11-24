@@ -117,25 +117,25 @@ struct ReminderPaceTests {
         var snapshot = history([0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8])
         var engine = ReminderEngine(now: now)
         for second in 0..<60 {
-            _ = engine.evaluate(snapshot: snapshot, now: now.addingTimeInterval(Double(second)), notificationsAvailable: false)
+            _ = engine.evaluate(snapshot: snapshot, now: now.addingTimeInterval(Double(second)))
         }
         #expect(engine.automaticThresholdCalculationCount == 1)
         snapshot.sessions.removeAll()
-        _ = engine.evaluate(snapshot: snapshot, now: now.addingTimeInterval(60), notificationsAvailable: false)
+        _ = engine.evaluate(snapshot: snapshot, now: now.addingTimeInterval(60))
         #expect(engine.paceThresholds.attention == 0.5)
         snapshot.reminderPreferences.paceMode = .manual
         snapshot.reminderPreferences.manualAttentionPercent = 30
         snapshot.reminderPreferences.manualCriticalPercent = 70
-        _ = engine.evaluate(snapshot: snapshot, now: now.addingTimeInterval(61), notificationsAvailable: false)
+        _ = engine.evaluate(snapshot: snapshot, now: now.addingTimeInterval(61))
         #expect(engine.paceThresholds.attention == 0.3 && engine.paceThresholds.critical == 0.7)
         snapshot.reminderPreferences.paceMode = .automatic
-        _ = engine.evaluate(snapshot: snapshot, now: now.addingTimeInterval(62), notificationsAvailable: false)
+        _ = engine.evaluate(snapshot: snapshot, now: now.addingTimeInterval(62))
         #expect(engine.paceThresholds.attention == 0.5)
         snapshot.dailyGoal?.endOfDayMinutes = 21 * 60
-        _ = engine.evaluate(snapshot: snapshot, now: now.addingTimeInterval(63), notificationsAvailable: false)
+        _ = engine.evaluate(snapshot: snapshot, now: now.addingTimeInterval(63))
         #expect(engine.paceThresholds == .fallback)
         #expect(engine.automaticThresholdCalculationCount == 2)
-        _ = engine.evaluate(snapshot: snapshot, now: now.addingTimeInterval(86400), notificationsAvailable: false)
+        _ = engine.evaluate(snapshot: snapshot, now: now.addingTimeInterval(86400))
         #expect(engine.automaticThresholdCalculationCount == 3)
     }
 
@@ -190,13 +190,13 @@ struct ReminderPaceTests {
     func explicitHistoryInvalidation() {
         var snapshot = history(Array(repeating: 0.5, count: 7))
         var engine = ReminderEngine(now: now)
-        _ = engine.evaluate(snapshot: snapshot, now: now, notificationsAvailable: false)
+        _ = engine.evaluate(snapshot: snapshot, now: now)
         snapshot.sessions.removeAll()
         engine.invalidateAutomaticThresholds()
-        _ = engine.evaluate(snapshot: snapshot, now: now, notificationsAvailable: false)
+        _ = engine.evaluate(snapshot: snapshot, now: now)
         #expect(engine.paceThresholds == .fallback)
         #expect(engine.automaticThresholdCalculationCount == 2)
-        _ = engine.evaluate(snapshot: snapshot, now: now.addingTimeInterval(1), notificationsAvailable: false)
+        _ = engine.evaluate(snapshot: snapshot, now: now.addingTimeInterval(1))
         #expect(engine.automaticThresholdCalculationCount == 2)
     }
 
@@ -204,16 +204,16 @@ struct ReminderPaceTests {
     func persistentAutomaticPace() {
         var snapshot = history([0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8])
         var first = ReminderEngine(now: now)
-        let saved = first.evaluate(snapshot: snapshot, now: now, notificationsAvailable: false).ledger
+        let saved = first.evaluate(snapshot: snapshot, now: now).ledger
         #expect(saved.first?.automaticPace?.attention == 0.5)
         snapshot.sessions = []
         var restarted = ReminderEngine(now: now)
         restarted.restoreLedger(saved, snapshot: snapshot, now: now)
-        _ = restarted.evaluate(snapshot: snapshot, now: now, notificationsAvailable: false)
+        _ = restarted.evaluate(snapshot: snapshot, now: now)
         #expect(restarted.paceThresholds.attention == 0.5)
         #expect(restarted.automaticThresholdCalculationCount == 0)
         snapshot.dailyGoal?.endOfDayMinutes = 21 * 60
-        _ = restarted.evaluate(snapshot: snapshot, now: now, notificationsAvailable: false)
+        _ = restarted.evaluate(snapshot: snapshot, now: now)
         #expect(restarted.paceThresholds == .fallback)
         #expect(restarted.automaticThresholdCalculationCount == 1)
     }
@@ -222,7 +222,7 @@ struct ReminderPaceTests {
     func sharedEntryUsesFixedDailyLedger() {
         var snapshot = history([0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8])
         var engine = ReminderEngine(now: now)
-        snapshot.reminderLedger = engine.evaluate(snapshot: snapshot, now: now, notificationsAvailable: false).ledger
+        snapshot.reminderLedger = engine.evaluate(snapshot: snapshot, now: now).ledger
         snapshot.sessions = []
         #expect(ReminderPace.automaticThresholds(snapshot: snapshot, now: now) == engine.paceThresholds)
         #expect(engine.paceThresholds.attention == 0.5 && engine.paceThresholds.critical == 0.8)
@@ -245,7 +245,7 @@ struct ReminderPaceTests {
             let snapshot = history(Array(repeating: ratio, count: 7))
             #expect(ReminderPace.automaticThresholds(snapshot: snapshot, now: now) == .fallback)
             var engine = ReminderEngine(now: now)
-            let output = engine.evaluate(snapshot: snapshot, now: now, notificationsAvailable: false)
+            let output = engine.evaluate(snapshot: snapshot, now: now)
             try ReminderLedgerValidation.validate(output.ledger)
             #expect(output.ledger.first?.automaticPace?.isFallback == true)
         }

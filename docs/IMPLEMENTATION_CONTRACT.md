@@ -89,16 +89,15 @@ PlanEditorTarget 表达目标或日期编辑，保证只存在一个计划弹层
 浮窗直接请求编辑目标，不先打开独立的列表窗口。
 它不持有可写的业务快照。
 
-## 提醒与系统通道
+## 提醒与浮窗
 
-ReminderContract 是规则、在场、通知和浮窗之间的值接口。
+ReminderContract 是规则、在场与浮窗之间的值接口。
 ReminderEngine.evaluate 只产出值；handle 登记动作意图。
 ReminderEngineLedger 在首次求值前恢复账本，求值后导出账本。
-ReminderCoordinator 先保存账本，再发送通知或显示浮窗。
-离场不补发待投递内容；返回后沿用额度并重算文案。
+ReminderCoordinator 先保存账本，再显示浮窗。
+离场时延期，返回后沿用轮次重算文案。
 saveReminderLedger 从最新快照合并到达，纯账本使用 checkpoint。
-通知调用控制器；浮窗回报已提交动作，协调器只核对结果。
-系统通知带版本标识，撤回后迟到的回调不再执行。
+浮窗回报已提交的计时动作。协调器核对计时结果。
 工作区替换后清空待保存输出，重建引擎并恢复导入账本。
 
 PresenceSource 发布在场切换；resetsHistory 丢弃失真的历史。

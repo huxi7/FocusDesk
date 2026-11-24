@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖共享 EditorRow、FocusDesign 间距与 SwiftUI 原生开关、数值控件。
- * [OUTPUT]: 提供分区滚动页 SettingsPage、唯一字段行 SettingsRow、开关 SettingsSwitch、数值步进 SettingsNumber 与参数停用修饰 settingsParameter。
+ * [OUTPUT]: 提供设置滚动页、可组合标签的字段行、原生开关、数字输入和参数停用修饰。
  * [POS]: 设置四个分区共用的控件层。保存失败显示在所属行下方；参数停用时保留控件并降低不透明度。
  *        数值在回车或失焦后提交，并回读实际值。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -26,20 +26,24 @@ struct SettingsPage<Content: View>: View {
 // MARK: - 字段行
 
 /// 左标签、右控件。failure 非空时在本行下方标红，其他行不受影响。
-struct SettingsRow<Content: View>: View {
-    let title: String
+struct SettingsRow<Title: View, Content: View>: View {
+    let label: Title
     let failure: String?
-    @ViewBuilder var content: Content
+    let content: Content
 
-    init(_ title: String, failure: String? = nil, @ViewBuilder content: () -> Content) {
-        self.title = title
+    init(_ title: String, failure: String? = nil, @ViewBuilder content: () -> Content) where Title == Text {
+        self.init(failure: failure, label: { Text(title) }, content: content)
+    }
+
+    init(failure: String? = nil, @ViewBuilder label: () -> Title, @ViewBuilder content: () -> Content) {
+        self.label = label()
         self.failure = failure
         self.content = content()
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: FocusDesign.Space.tight) {
-            EditorRow(title) {
+            EditorRow(label: { label }) {
                 content.fixedSize()
             }
             if let failure {
@@ -71,6 +75,7 @@ struct SettingsNumber: View {
     let range: ClosedRange<Int>
     var unit = "分钟"
     let identifier: String
+    var showsStepper = true
     @ViewState private var draft = ""
     @FocusState private var focused: Bool
 
@@ -82,8 +87,10 @@ struct SettingsNumber: View {
                 .focused($focused).onSubmit(commit)
                 .accessibilityLabel(title).accessibilityIdentifier(identifier + ".value")
             Text(unit).foregroundStyle(.secondary)
-            Stepper(title, value: $value, in: range).labelsHidden()
-                .accessibilityIdentifier(identifier)
+            if showsStepper {
+                Stepper(title, value: $value, in: range).labelsHidden()
+                    .accessibilityIdentifier(identifier)
+            }
         }.fixedSize()
         .onAppear { draft = String(value) }
         .onChange(of: value) { _, next in draft = String(next) }

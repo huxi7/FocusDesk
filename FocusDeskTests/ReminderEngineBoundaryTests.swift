@@ -15,12 +15,12 @@ struct ReminderEngineBoundaryTests {
         var rig = ReminderEngineHarness(paused: false)
         rig.engine = ReminderEngine(now: rig.now, current: PresenceEvent(date: rig.now, state: .present))
         #expect(rig.evaluate().arrivals.isEmpty)
-        #expect(rig.advance(3600).flatMap(\.notifications).isEmpty)
+        #expect(rig.advance(3600).compactMap(\.panel).isEmpty)
         rig.presence(.away)
         rig.advance(3 * 3600)
         rig.presence(.present)
         #expect(rig.evaluate().arrivals.first?.arrivedAt == rig.now)
-        #expect(rig.advance(1800).last?.presentation.severity == .attention)
+        #expect(rig.advance(1800).last?.panel?.kind == .start)
     }
 
     @Test("三小时离场跨统计日按回归时刻登记，重复事件不重复登记")
@@ -43,27 +43,26 @@ struct ReminderEngineBoundaryTests {
         rig.snapshot.dayStartHour = 0
         rig.presence(.present)
         #expect(rig.evaluate().arrivals.isEmpty)
-        #expect(rig.advance(1800).last?.presentation.severity == .attention)
+        #expect(rig.advance(1800).last?.panel?.kind == .start)
         #expect(rig.snapshot.arrivals == [original])
         rig.snapshot.timeZoneIdentifier = "Asia/Shanghai"
         #expect(rig.evaluate().arrivals.isEmpty)
         #expect(rig.snapshot.arrivals == [original])
     }
 
-    @Test("收工窗口离场不发送，返回仍在窗口才发送")
-    func wrapUpAway() {
-        var rig = ReminderEngineHarness(at: "2026-11-09T19:20:00Z", paused: false)
-        rig.snapshot.dailyGoal = DailyGoal(endOfDayMinutes: 20 * 60)
+    @Test("收工窗口离场不弹，窗口内返回按实际剩余时间提醒")
+    func wrapUpAway() throws {
+        var rig = ReminderEngineHarness(at: "2026-11-09T23:10:00Z", paused: false)
         rig.snapshot.reminderPreferences.wrapUpEnabled = true
         rig.evaluate()
         rig.presence(.away)
-        let away = rig.advance(15 * 60)
-        #expect(away.flatMap(\.notifications).isEmpty)
-        #expect(away.compactMap(\.panel).isEmpty)
+        #expect(rig.advance(13 * 60).compactMap(\.panel).isEmpty)
         rig.presence(.present)
-        #expect(rig.evaluate().presentation.severity == .attention)
-        #expect(rig.advance(299).flatMap(\.notifications).isEmpty)
-        #expect(rig.advance(1).flatMap(\.notifications).first?.kind == .wrapUp)
+        let output = rig.evaluate()
+        let prompt = try #require(output.panel)
+        #expect(prompt.kind == .wrapUp && prompt.title == "距收工还有 7 分钟")
+        #expect(prompt.detail == "计划收工 23:30")
+        #expect(rig.advance(7 * 60).last?.withdrawIDs == [prompt.id])
     }
 
     @Test("收工后跨新统计日持续在场，暂停也不重新投递")
@@ -72,12 +71,11 @@ struct ReminderEngineBoundaryTests {
         rig.snapshot.dailyGoal = DailyGoal(endOfDayMinutes: 3 * 60)
         rig.evaluate()
         let outputs = rig.advance(2 * 3600)
-        #expect(outputs.flatMap(\.notifications).isEmpty)
         #expect(outputs.compactMap(\.panel).isEmpty)
         rig.presence(.away)
         rig.advance(3 * 3600)
         rig.presence(.present)
-        #expect(rig.evaluate().notifications.first?.kind == .pause)
+        #expect(rig.evaluate().panel?.kind == .pause)
     }
 
     @Test("已确认零秒开始也取消当日开工，后续删除不重开")
@@ -88,31 +86,24 @@ struct ReminderEngineBoundaryTests {
         rig.evaluate()
         rig.snapshot.sessions.removeAll()
         rig.evaluate()
-        #expect(rig.advance(3600).flatMap(\.notifications).isEmpty)
+        #expect(rig.advance(3600).compactMap(\.panel).isEmpty)
     }
 
-    @Test("投递失败沿用 ID 与额度重试，离场期间等待返回")
+    @Test("延期呈现沿用 ID，离场时等到回归再重算文案")
     func failedDelivery() throws {
         var rig = ReminderEngineHarness()
         rig.evaluate()
-        let first = try #require(rig.advance(900).flatMap(\.notifications).first)
-        rig.engine.deliveryFailed(for: first.id, level: .notification)
+        let first = try #require(rig.advance(600).last?.panel)
+        rig.engine.deferPanel(first.id)
         rig.presence(.away)
-        #expect(rig.evaluate().notifications.isEmpty)
+        #expect(rig.advance(180).compactMap(\.panel).isEmpty)
         rig.presence(.present)
-        let retry = try #require(rig.evaluate().notifications.first)
-        #expect(retry.id == first.id)
-        #expect(rig.engine.statistics.notificationCount == 1)
-        let panel = try #require(rig.advance(300).compactMap(\.panel).first)
-        rig.engine.deliveryFailed(for: panel.id, level: .panel)
-        #expect(rig.evaluate().panel?.id == panel.id)
-        #expect(rig.engine.statistics.panelCount == 1)
-        rig.engine.handle(action: .dismiss, for: panel.id, now: rig.now)
-        rig.engine.deliveryFailed(for: panel.id, level: .panel)
+        let retry = try #require(rig.evaluate().panel)
+        #expect(retry.id == first.id && retry.title != first.title)
         #expect(rig.evaluate().panel == nil)
     }
 
-    @Test("已到三级的浮窗离场保持，明确关闭只撤回一次")
+    @Test("已显示的浮窗离场保持，明确关闭只撤回一次")
     func panelStaysWhileAway() throws {
         var rig = ReminderEngineHarness()
         rig.evaluate()
@@ -126,46 +117,31 @@ struct ReminderEngineBoundaryTests {
         #expect(rig.evaluate().withdrawIDs.isEmpty)
     }
 
-    @Test("计划与日界变化撤回旧通知，备注变化维持浮窗身份")
-    func settingsInvalidateOldDelivery() throws {
+    @Test("更新计划或备注维持有效浮窗身份，日界变化撤回")
+    func settingsUpdatePanel() throws {
         var rig = ReminderEngineHarness()
         rig.evaluate()
-        let notice = try #require(rig.advance(900).flatMap(\.notifications).first)
+        let panel = try #require(rig.advance(600).last?.panel)
         rig.snapshot.dailyGoal = DailyGoal(targetSeconds: 6 * 3600)
-        #expect(rig.evaluate().withdrawIDs == [notice.id])
-        #expect(rig.evaluate().notifications.isEmpty)
-        let panel = try #require(rig.advance(300).compactMap(\.panel).first)
-        #expect(panel.id == notice.id)
+        let update = rig.evaluate()
+        #expect(update.withdrawIDs.isEmpty && update.panel?.id == panel.id)
         rig.snapshot.sessions[0].note = "新备注"
         #expect(rig.evaluate().withdrawIDs.isEmpty)
         rig.snapshot.dayStartHour = 5
         #expect(rig.evaluate().withdrawIDs.contains(panel.id))
     }
 
-    @Test("无关偏好变化撤回旧通知后，同 ID 有效浮窗重新呈现且不重复扣额度")
-    func unrelatedPreferenceChangeRestoresValidPanel() throws {
+    @Test("菜单栏偏好变化不会收起已显示的提醒")
+    func unrelatedPreferenceKeepsPanel() throws {
         var rig = ReminderEngineHarness()
         rig.evaluate()
-        let panel = try #require(rig.advance(1200).compactMap(\.panel).first)
-        // 标题显示开关不影响暂停轮次是否有效，只让配置整体不等。
+        let panel = try #require(rig.advance(600).last?.panel)
         rig.snapshot.reminderPreferences.showsTitle.toggle()
         let output = rig.evaluate()
-        #expect(output.withdrawIDs == [panel.id])
-        #expect(output.panel?.id == panel.id)
-        #expect(output.notifications.isEmpty)
-        #expect(rig.engine.statistics.notificationCount == 1)
-        #expect(rig.engine.statistics.panelCount == 1)
-        #expect(rig.evaluate().panel == nil)
+        #expect(output.withdrawIDs.isEmpty)
+        #expect(output.panel == nil)
+        rig.engine.handle(action: panel.closeAction, for: panel.id, now: rig.now)
+        #expect(rig.evaluate().withdrawIDs == [panel.id])
     }
 
-    @Test("时区改动撤回旧回合并沿用当天已用额度")
-    func quotaSurvivesTimeZoneChange() throws {
-        var rig = ReminderEngineHarness()
-        rig.evaluate()
-        let panel = try #require(rig.advance(1200).compactMap(\.panel).first)
-        rig.snapshot.timeZoneIdentifier = "Asia/Shanghai"
-        #expect(rig.evaluate().withdrawIDs.contains(panel.id))
-        #expect(rig.engine.statistics.notificationCount == 1)
-        #expect(rig.engine.statistics.panelCount == 1)
-    }
 }
