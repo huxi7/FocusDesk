@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖真实 FeedbackCoordinator、可控时钟、内存存储，以及假的脉冲、小卡、仪式三个呈现方。
  * [OUTPUT]: 验证先登记后庆祝、启动时已达成只登记、保存失败重试、跨日再次具备资格；
- *           仪式到期、让位、补做、手动收束与完成回调；非交互装配静默；工作区替换回到首次求值；
+ *           仪式到期、让位、补做与完成回调；非交互装配静默；工作区替换回到首次求值；
  *           运行中的求值不派生全量历史；真实宿主试播不保存，不被求值收走，结束后恢复真实仪式；试播中真实达成照常登记与呈现，登记失败后可重试。
  * [POS]: App 与 Domain 的集成验收。脉冲和小卡记录落盘顺序；仪式试播使用屏幕外宿主，不装配 AppServices。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -266,75 +266,6 @@ struct FeedbackCoordinatorTests {
         #expect(rig.controller.snapshot.ritualState.lastRitualDay == nil)
     }
 
-    // MARK: - 手动收束
-
-    @Test("收工前手动收束：呈现今天，后续求值不收起；完成后清除标记")
-    func manualWrapUpHoldsUntilCompleted() throws {
-        let rig = try FeedbackRig(goal: nil)
-        defer { rig.coordinator.stop() }
-        rig.coordinator.start()
-        #expect(!rig.coordinator.presentManualRitual(), "没有专注的日子不提供收束")
-        #expect(rig.ritual.presentCount == 0)
-
-        try rig.work(hours: 1)
-        rig.coordinator.refresh()
-        #expect(rig.ritual.visible == nil)
-        #expect(rig.coordinator.presentManualRitual())
-        #expect(rig.ritual.visible?.day == day("2026-11-05"))
-        // 面板被日常浮窗挡住时，后续求值再次呈现；呈现方幂等。
-        let presented = rig.ritual.presentCount
-        rig.advance(seconds: 60)
-        rig.advance(seconds: 60)
-        #expect(rig.ritual.visible?.day == day("2026-11-05"))
-        #expect(rig.ritual.presentCount == presented + 2)
-
-        #expect(rig.ritual.onCompleteRitual?(day("2026-11-05")) == true)
-        #expect(rig.ritual.visible == nil)
-        #expect(rig.controller.snapshot.ritualState.lastRitualDay == day("2026-11-05"))
-        rig.advance(seconds: 60)
-        #expect(rig.ritual.visible == nil)
-        #expect(!rig.coordinator.presentManualRitual(), "已收束的日子不再提供收束")
-    }
-
-    @Test("手动收束期间开始计时：收起面板并清除标记，结束后不自动恢复")
-    func manualWrapUpYieldsToNewSession() throws {
-        let rig = try FeedbackRig(goal: nil)
-        defer { rig.coordinator.stop() }
-        try rig.work(hours: 1)
-        rig.coordinator.start()
-        #expect(rig.coordinator.presentManualRitual())
-        try rig.controller.start(title: "再做一组", categoryID: nil)
-        rig.coordinator.refresh()
-        #expect(rig.ritual.visible == nil)
-        #expect(!rig.coordinator.presentManualRitual(), "计时进行中不提供收束")
-        rig.advance(seconds: 600)
-        try rig.controller.end()
-        rig.coordinator.refresh()
-        #expect(rig.ritual.visible == nil, "标记已清除，收工钟点前不再呈现")
-    }
-
-    @Test("手动收束今天优先于昨天的补做；跨日后标记失效")
-    func manualWrapUpOutranksMakeup() throws {
-        let rig = try FeedbackRig(goal: nil, now: testDate("2026-11-05T20:00:00Z"))
-        defer { rig.coordinator.stop() }
-        try rig.work(hours: 2)
-        rig.coordinator.start()
-        rig.clock.advance(11 * 3600)
-        try rig.work(hours: 1)
-        rig.coordinator.refresh()
-        #expect(rig.ritual.visible?.day == day("2026-11-05"))
-        #expect(rig.coordinator.presentManualRitual())
-        #expect(rig.ritual.visible?.day == day("2026-11-06"))
-        rig.advance(seconds: 60)
-        #expect(rig.ritual.visible?.day == day("2026-11-06"))
-
-        // 次日 04:00 之后：6 日成为昨天，由补做规则接手；7 日没有手动标记。
-        rig.advance(seconds: 18 * 3600)
-        #expect(rig.controller.now > testDate("2026-11-07T04:00:00Z"))
-        #expect(rig.ritual.visible?.day == day("2026-11-06") && rig.ritual.visible?.isMakeup == true)
-        #expect(!rig.coordinator.presentManualRitual(), "7 日没有专注")
-    }
-
     // MARK: - 开发试播
 
     @Test("三种庆祝试播同时调用脉冲与小卡，不登记也不消耗真实庆祝资格")
@@ -419,7 +350,6 @@ struct FeedbackCoordinatorTests {
             let summary = sample.summary(on: day("2026-11-05"))
             host.presentPreview(summary)
             for _ in 0..<3 { coordinator.refresh() }
-            #expect(!coordinator.presentManualRitual())
             #expect(host.isPreviewing && host.isVisible && host.state.summary == summary)
             #expect(host.onCompleteRitual?(summary.day) == false, "真实回调不能收束试播")
             host.dismissRitual()
@@ -472,7 +402,6 @@ struct FeedbackCoordinatorTests {
         rig.coordinator.start()
         let before = rig.controller.snapshot
         rig.advance(seconds: 1.5 * 3600)
-        #expect(!rig.coordinator.presentManualRitual())
         rig.coordinator.stop()
         #expect(rig.log.events.isEmpty)
         #expect(rig.ritual.presentCount == 0 && rig.ritual.dismissCount == 0)
@@ -494,25 +423,26 @@ struct FeedbackCoordinatorTests {
         #expect(rig.ritual.presentCount == presented)
     }
 
-    @Test("工作区替换后回到首次求值：已达成的只登记，手动标记清除，旧回调不写入新工作区")
+    @Test("工作区替换后回到首次求值：已达成的只登记，旧回调不写入新工作区")
     func replacementResetsToFirstEvaluation() throws {
-        let rig = try FeedbackRig()
+        let rig = try FeedbackRig(now: testDate("2026-11-05T22:00:00Z"))
         defer { rig.coordinator.stop() }
         try rig.work(hours: 0.5)
+        rig.clock.advance(11 * 3600)
         rig.coordinator.start()
-        #expect(rig.coordinator.presentManualRitual())
-        #expect(rig.ritual.visible?.day == day("2026-11-05"))
+        let yesterday = day("2026-11-05")
+        #expect(rig.ritual.visible?.day == yesterday && rig.ritual.visible?.isMakeup == true)
 
-        // 导入的工作区今天已经达成，账本没有登记。
+        // 导入的工作区只有今天的记录，已达成但尚未登记。
         var incoming = rig.controller.snapshot
         let now = rig.controller.now
-        incoming.sessions.append(endedSession(start: now.addingTimeInterval(-7200), end: now.addingTimeInterval(-1800)))
+        incoming.sessions = [endedSession(start: now.addingTimeInterval(-7200), end: now.addingTimeInterval(-1800))]
         try rig.controller.replace(with: incoming)
         // 旧面板的回调先于观察刷新到达，也不能把旧的收束写进新的工作区。
-        #expect(rig.ritual.onCompleteRitual?(day("2026-11-05")) == false)
+        #expect(rig.ritual.onCompleteRitual?(yesterday) == false)
         #expect(rig.controller.snapshot.ritualState.lastRitualDay == nil)
-        #expect(rig.ritual.visible == nil, "手动标记不带进新的工作区")
-        #expect(rig.controller.snapshot.ritualState.lastCelebratedDay == day("2026-11-05"))
+        #expect(rig.ritual.visible == nil)
+        #expect(rig.controller.snapshot.ritualState.lastCelebratedDay == day("2026-11-06"))
         #expect(rig.log.events.isEmpty, "导入时已经达成的不补发小卡")
         rig.advance(seconds: 60)
         #expect(rig.log.events.isEmpty && rig.ritual.visible == nil)

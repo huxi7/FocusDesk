@@ -1,11 +1,10 @@
 /**
  * [INPUT]: 依赖计时控制器、工作区替换标识、结束草稿、提醒外壳回调与 CategoryMenuLabel 的色点选项。
  * [OUTPUT]: 提供即时计时、提醒主体与备注；普通浮窗显示计时、今日摘要与倒计时。
- *           分类选择与最近事项的菜单选项带分类色点。把外壳给出的收束动作转交今日目标卡。
+ *           分类选择与最近事项的菜单选项带分类色点。
  * [POS]: 原按钮成功后回报动作；替换工作区后清除旧草稿，窗口模式交回外壳。
  *        开工与暂停保留计时动作。收工交给独立小卡，按内容取尺寸。
  *        提醒与开始表单同页，提醒到开工之间没有多余的一步；有建议事项时主按钮写出事项名。
- *        收束动作默认为空，入口不出现；浮窗不呈现仪式，先收起自己，再转交意图。
  *        每次打开都把键盘焦点交给事项名称；请求晚一轮主循环发出，避开系统对旧焦点状态的清理。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -22,8 +21,6 @@ struct MenuPanel: View {
     var onReminderAction: (ReminderAction) -> Void = { _ in }
     var openWorkbenchAction: (() -> Void)? = nil
     var closePanelAction: (() -> Void)? = nil
-    /// 今日目标卡“收束今天”的动作；nil 时入口不出现。
-    var wrapUpTodayAction: (() -> Void)? = nil
     @ViewState private var panelWindow = WindowReference()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var titleFocused: Bool
@@ -92,9 +89,6 @@ struct MenuPanel: View {
                         }, openToday: {
                             navigation.showDay(controller.now, filter: .all)
                             openWorkbench()
-                        }, wrapUpToday: wrapUpTodayAction.map { action in
-                            // 仪式面板不与日常浮窗叠放：先收起浮窗，再交出收束意图。
-                            { closePanel(); action() }
                         })
                         if controller.snapshot.countdowns.contains(where: { $0.isPinned && !$0.isArchived }) {
                             Divider()

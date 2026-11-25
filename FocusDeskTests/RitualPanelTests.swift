@@ -1,8 +1,8 @@
 /**
- * [INPUT]: 依赖 RitualPanelHost 与 RitualPanelState、RitualPanel 与 RitualWording、TodayGoalPanel 的收束入口判定，
+ * [INPUT]: 依赖 RitualPanelHost 与 RitualPanelState、RitualPanel 与 RitualWording、TodayGoalPanel，
  *          以及隔离计时测试设施、AppKit 与 PanelChromeCapture 的真实合成验收。
  * [OUTPUT]: 验证仪式面板的非激活呈现、同日更新事实与换日重建呈现身份、让位与恢复、收束的三条出口、收起条件、定位、
- *           面板文案、试播隔离与恢复，以及“收束今天”入口的显示条件。面板没有输入，回调只收到统计日。
+ *           面板文案、试播隔离与恢复。离屏渲染仪式状态与今日目标卡。
  * [POS]: 默认用例把面板放在屏幕外，不取得焦点，不出现在用户眼前。
  *        真实焦点用例需要 FOCUSDESK_STATUS_GUI_TESTS；内容截图需要 FOCUSDESK_RENDER_DIR。
  *        玻璃合成截图需要 FOCUSDESK_RITUAL_RENDER_DIR，覆盖未激活与取得焦点后，只捕获测试面板与测试背景。
@@ -463,36 +463,9 @@ struct RitualPanelTests {
         #expect(RitualWording.shareRows(summary).map(\.name) == ["数学", "未分类"])
     }
 
-    // MARK: - 收束今天入口
-
-    @Test("入口只在外壳提供动作且手动收束条件成立时出现")
-    func wrapUpEntryCondition() throws {
-        let rig = try TestRig(now: testDate("2026-11-10T09:00:00Z"))
-        var taps = 0
-        func entry(_ action: (() -> Void)?) -> (() -> Void)? {
-            let now = rig.controller.now
-            let total = TimeMath.summary(snapshot: rig.controller.snapshot, on: now, now: now).total
-            return TodayGoalPanel.wrapUpAction(action, snapshot: rig.controller.snapshot, todayTotal: total, now: now)
-        }
-        #expect(entry { taps += 1 } == nil, "今天没有专注")
-
-        try rig.controller.start(title: "导数", categoryID: nil)
-        rig.clock.advance(1800)
-        #expect(entry { taps += 1 } == nil, "计时进行中")
-        try rig.controller.end()
-        #expect(rig.controller.snapshot.dailyGoal == nil)
-        #expect(entry(nil) == nil, "外壳没有提供动作")
-        let action = try #require(entry { taps += 1 }, "没有每日目标时也出现")
-        action()
-        #expect(taps == 1)
-
-        try rig.controller.completeRitual(for: day("2026-11-10"))
-        #expect(entry { taps += 1 } == nil, "今天已经收束")
-    }
-
     // MARK: - 渲染
 
-    @Test("仪式面板的代表状态与收束今天入口",
+    @Test("仪式面板的代表状态与今日目标卡",
           .enabled(if: ProcessInfo.processInfo.environment["FOCUSDESK_RENDER_DIR"] != nil))
     func renderRitualPanel() async throws {
         let output = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["FOCUSDESK_RENDER_DIR"]))
@@ -544,22 +517,22 @@ struct RitualPanelTests {
             }
         }
 
-        // 入口：有目标时位于“调整目标”左侧，没有目标时位于行尾。
+        // 白天已经有记录时，渲染配置目标前后的今日目标卡。
         let rig = try TestRig(now: testDate("2026-11-10T09:00:00Z"))
         try rig.controller.start(title: "导数", categoryID: nil)
         rig.clock.advance(2 * 3600)
         try rig.controller.end()
         func card() -> some View {
-            TodayGoalPanel(controller: rig.controller, editGoal: {}, openToday: {}, wrapUpToday: {})
+            TodayGoalPanel(controller: rig.controller, editGoal: {}, openToday: {})
                 .padding(FocusDesign.PanelSpace.edge).frame(width: 360)
         }
-        try await render(card(), scheme: .light, to: output.appendingPathComponent("wrapup-nogoal-light.png"))
+        try await render(card(), scheme: .light, to: output.appendingPathComponent("today-goal-disabled-light.png"))
         try rig.controller.saveCategory(id: nil, name: "高等数学与线性代数")
         try rig.controller.saveCategory(id: nil, name: "英语四级真题精读")
         try FocusPlanController(workspace: rig.controller.workspace, now: { rig.controller.now })
             .saveGoal(DailyGoal(categoryIDs: rig.controller.snapshot.categories.map(\.id)))
         for (name, scheme) in [("light", ColorScheme.light), ("dark", .dark)] {
-            try await render(card(), scheme: scheme, to: output.appendingPathComponent("wrapup-goal-\(name).png"))
+            try await render(card(), scheme: scheme, to: output.appendingPathComponent("today-goal-enabled-\(name).png"))
         }
     }
 

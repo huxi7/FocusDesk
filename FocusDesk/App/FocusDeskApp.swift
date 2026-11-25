@@ -19,8 +19,7 @@ struct FocusDeskApp: App {
         MenuBarExtra {
             if let controller = services.controller {
                 MenuPanel(controller: controller, navigation: services.navigation, completion: services.completion,
-                          onReminderAction: { services.statusItem?.reportReminderAction($0) },
-                          wrapUpTodayAction: { services.wrapUpToday() })
+                          onReminderAction: { services.statusItem?.reportReminderAction($0) })
                     .background(WindowAttachment { services.statusItem?.attachNativePanel($0) })
                     .onAppear { services.statusItem?.nativePanelDidOpen() }
                     .onDisappear { services.statusItem?.nativePanelDidClose() }
@@ -132,8 +131,7 @@ private struct StatusItemContent: View {
                       statusState: status.state,
                       onReminderAction: { [weak status] in status?.reportReminderAction($0) },
                       openWorkbenchAction: services.openWorkbenchWindow,
-                      closePanelAction: { [weak status] in status?.closePanel() },
-                      wrapUpTodayAction: { services.wrapUpToday() })
+                      closePanelAction: { [weak status] in status?.closePanel() })
         } else {
             StartupFailureView(services: services)
         }

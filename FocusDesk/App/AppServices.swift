@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 SQLite、后台备份、菜单栏外壳、主动提醒宿主，以及仪式面板与达成小卡两个宿主。
  * [OUTPUT]: 装配共享快照、计划、备注、显示时钟、唯一提醒协调器与唯一反馈协调器；
- *           提供收束入口与试播动作。提醒试播持有独立浮窗。
+ *           提供试播动作。提醒试播持有独立浮窗。
  * [POS]: 应用依赖根；系统菜单栏观察外壳与呈现值，隔离验收关闭主动系统提醒与正向反馈。
  *        各线只认识协议，具体宿主在这里接到一起。仪式面板锚在状态项下方，
  *        浮窗可见性变化恢复让位中的试播；试播结束重新求值真实仪式。
@@ -28,9 +28,6 @@ final class AppServices {
     @ObservationIgnored private var celebrationCard: CelebrationCardHost?
     /// 开发预览的提醒试播宿主。与真实提醒外壳分开，真实求值收不走它，它也不回报动作。
     @ObservationIgnored var reminderTrial: StatusItemController?
-
-    /// 浮窗“收束今天”的动作。资格由反馈协调器按规则核对。
-    func wrapUpToday() { feedback?.presentManualRitual() }
 
     /// 开发预览走真实宿主；庆祝同时脉冲，仪式只收起不保存，提醒的计时动作落在示例工作区。正式身份不提供。
     var previewFeedbackActions: PreviewFeedbackActions? {

@@ -5,7 +5,7 @@ Records.swift: 定义 V5 业务快照。读取 V1–V4 时补齐分类颜色、�
 CategoryPalette.swift: 定义分类颜色的固定令牌与自动分配。令牌顺序错开相近色相，前五个两两不相近。界面映射为系统语义色，Domain 不引用 SwiftUI。
 CategoryTotals.swift: 按统计日裁切片段，派生每个分类的累计投入。只读片段，不存重复累计。
 FocusHistory.swift: 为仪式与庆祝扫描逐日历史，派生档位、保底连续天数与当日名次。FocusYardstick 向概览提供与筛选同范围的当前目标。
-RitualRule.swift: 日结束仪式的到期判断、手动收束资格与达成庆祝判断。纯规则，仪式触发时刻就是收工钟点；没有专注的日子不触发。
+RitualRule.swift: 判断日结束仪式到期与达成庆祝。收工钟点已到、当天有专注且无未结束记录时，今日仪式具备资格。
 FeedbackContract.swift: 定义庆祝与仪式事实、三个呈现协议和试播占用状态。庆祝只含事实，首次与里程碑只多一行文案。
 WorkspaceState.swift: 持有唯一快照；统一提交、错误与备份。成功替换更新标识，检查点不刷新备份。
 DayBoundary.swift: 定义公历日期 CalendarDay 与统计日界 DayBoundary；统计日的唯一实现。

@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 FocusHistory 的逐日历史、TimeMath 的单日汇总、RitualRule 的规则与控制器的仪式账本动作。
  * [OUTPUT]: 验证逐日历史与单日汇总同口径、档位、连续天数、单日名次与概览可比目标，
- *           以及仪式到期、手动收束、达成庆祝、仪式事实与菜单栏目标进度。
+ *           以及仪式到期、达成庆祝、仪式事实与菜单栏目标进度。
  * [POS]: 正向反馈的 Domain 用例；纯派生与内存存储，不创建数据库。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -167,19 +167,12 @@ struct FocusHistoryTests {
                               history: FocusHistory(snapshot: rig.controller.snapshot, now: rig.controller.now),
                               now: rig.controller.now)
         }
-        func manual() -> Bool {
-            RitualRule.allowsManualWrapUp(snapshot: rig.controller.snapshot,
-                todayTotal: TimeMath.summary(snapshot: rig.controller.snapshot, on: rig.controller.now, now: rig.controller.now).total,
-                now: rig.controller.now)
-        }
-        #expect(due() == nil && !manual(), "没有专注的日子不触发")
+        #expect(due() == nil, "没有专注的日子不触发")
 
         try rig.controller.start(title: "导数", categoryID: nil)
         rig.clock.advance(3 * 3600)
-        #expect(!manual(), "计时进行中不提供收束")
         try rig.controller.end()
         #expect(due() == nil, "未到收工钟点")
-        #expect(manual(), "手动收束不受收工钟点限制")
 
         rig.clock.advance(11.5 * 3600 - 1)
         #expect(due() == nil)
@@ -196,7 +189,7 @@ struct FocusHistoryTests {
         #expect(due() == day("2026-11-05"))
 
         try rig.controller.completeRitual(for: day("2026-11-05"))
-        #expect(due() == nil && !manual())
+        #expect(due() == nil)
         #expect(rig.controller.snapshot.ritualState.lastRitualDay == day("2026-11-05"))
         #expect(rig.store.snapshot == rig.controller.snapshot)
     }

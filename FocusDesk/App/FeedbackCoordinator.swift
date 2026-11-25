@@ -2,7 +2,7 @@
  * [INPUT]: 依赖计时控制器的快照与仪式账本动作、标签时钟、RitualRule 的规则、FocusHistory 的派生，
  *          以及菜单栏脉冲、达成小卡、仪式面板三个呈现协议。
  * [OUTPUT]: 提供 FeedbackCoordinator：先登记账本再呈现达成庆祝；按规则呈现与收起日结束仪式；
- *           保存真实收束；提供浮窗入口与不登记账本的庆祝试播。仪式试播期间暂停真实仪式求值。
+ *           保存真实收束；提供不登记账本的庆祝试播。仪式试播期间暂停真实仪式求值。
  * [POS]: 正向反馈唯一的副作用边界，与 ReminderCoordinator 同构。规则留在 Domain，写入交回共享控制器。
  *        只面向协议，不认识任何宿主类型。运行与暂停的逐秒求值只读单日汇总；
  *        全量历史只在空闲时与跨过目标的那一刻派生。
@@ -45,8 +45,6 @@ final class FeedbackCoordinator {
     private var generation = UUID()
     /// 上一次求值看到的未达成状态。启动、工作区替换、目标停用与已庆祝之后为 nil。
     private var unmetWitness: UnmetWitness?
-    /// 用户从浮窗主动收束的统计日。标记存在期间，未到收工钟点也保持仪式面板。
-    private var manualDay: CalendarDay?
     private var idleHistory: (facts: HistoryFacts, history: FocusHistory)?
 
     init(controller: SessionController, ticker: MenuBarTicker,
@@ -97,16 +95,6 @@ final class FeedbackCoordinator {
         evaluateRitual()
     }
 
-    /// 浮窗“收束今天”入口。返回是否已呈现。资格由求值按 RitualRule.allowsManualWrapUp 核对。
-    @discardableResult
-    func presentManualRitual() -> Bool {
-        guard isRunning, interactive, !ritual.isPreviewing else { return false }
-        reloadReplacedWorkspace()
-        manualDay = DayBoundary(controller.snapshot).day(containing: controller.now)
-        evaluateRitual()
-        return manualDay != nil
-    }
-
     private func observeChanges() {
         guard isRunning else { return }
         let token = generation
@@ -123,7 +111,7 @@ final class FeedbackCoordinator {
         }
     }
 
-    /// 导入成功后，旧工作区的手动标记、见证与历史都不能带进新工作区。
+    /// 导入成功后清除旧工作区的达成见证与历史缓存。
     @discardableResult
     private func reloadReplacedWorkspace() -> Bool {
         let replacementID = controller.workspace.replacementID
@@ -136,7 +124,6 @@ final class FeedbackCoordinator {
 
     private func resetEvaluationState() {
         unmetWitness = nil
-        manualDay = nil
         idleHistory = nil
     }
 
@@ -184,20 +171,12 @@ final class FeedbackCoordinator {
         let now = controller.now
         // 计时进行中不打断，也不派生历史。
         guard RitualRule.isIdle(snapshot) else {
-            manualDay = nil
             idleHistory = nil
             ritual.dismissRitual()
             return
         }
         let history = history(snapshot, now: now)
-        let today = history.today
-        // 跨日、完成收束或当天记录清空后，手动标记失效。入口刚写下的标记也在这里核对资格。
-        if let marked = manualDay, marked != today || !RitualRule.allowsManualWrapUp(
-            snapshot: snapshot, todayTotal: history.days[today]?.total ?? 0, now: now) {
-            manualDay = nil
-        }
-        // 用户主动收束今天时，今天优先于昨天的补做。
-        guard let day = manualDay ?? RitualRule.dueDay(snapshot: snapshot, history: history, now: now) else {
+        guard let day = RitualRule.dueDay(snapshot: snapshot, history: history, now: now) else {
             ritual.dismissRitual()
             return
         }

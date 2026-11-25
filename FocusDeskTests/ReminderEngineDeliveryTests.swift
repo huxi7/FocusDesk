@@ -117,7 +117,7 @@ struct ReminderEngineDeliveryTests {
         #expect(rig.evaluate().panel == nil)
     }
 
-    @Test("手动收束当天后跳过收工提醒；已显示时收起", arguments: [true, false])
+    @Test("账本已登记当天收束时跳过收工提醒；已显示时收起", arguments: [true, false])
     func alreadyWrappedUp(_ afterShowing: Bool) throws {
         var rig = ReminderEngineHarness(at: "2026-11-09T23:15:00Z", paused: false)
         rig.snapshot.reminderPreferences.wrapUpEnabled = true

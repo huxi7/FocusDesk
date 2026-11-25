@@ -58,7 +58,7 @@ struct FeedbackPreview: View {
             .accessibilityIdentifier("preview.celebrations")
             GroupBox("日结束仪式") {
                 VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
-                    Text("收工后有专注且计时已结束时出现，昨天未收束可在今天补做。")
+                    Text("当天有专注时，仪式在收工钟点自动出现。计时进行中或暂停时，等记录结束再出现。昨天未收束可在今天补做。")
                         .font(FocusDesign.detail).foregroundStyle(.secondary)
                     let summary = sample.summary(on: day)
                     HStack(spacing: FocusDesign.Space.row) {

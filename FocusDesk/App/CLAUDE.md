@@ -2,7 +2,7 @@
 > L2 | 父级: ../CLAUDE.md
 
 AppServices.swift: 装配共享服务与反馈宿主，接入隔离提醒试播。
-FocusDeskApp.swift: 用 MenuBarExtra.window 承载日常浮窗。AppKit 只承载主动提醒，日常浮窗由菜单栏点击打开。标签读取达成脉冲帧与菜单展开态，保持高亮对比；浮窗收束交给装配根。
+FocusDeskApp.swift: 用 MenuBarExtra.window 承载日常浮窗。AppKit 只承载主动提醒，日常浮窗由菜单栏点击打开。标签读取达成脉冲帧与菜单展开态，保持高亮对比。
 MenuBarTicker.swift: 显式接收控制器。运行与暂停每秒，空闲每分钟、离场五分钟。优先日界与收工。
 ReminderCoordinator.swift: 先保存再按在场显示主动浮窗。返回时重算待呈现内容。替换工作区后重建引擎。
 FeedbackCoordinator.swift: 正向反馈的副作用边界。先登记再同时呈现脉冲与小卡；试播庆祝只呈现。仪式试播期间暂停真实仪式求值与收束，真实达成照常庆祝，结束后按原规则恢复。

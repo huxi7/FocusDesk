@@ -14,7 +14,7 @@ CategoryPaletteTests.swift: 验证颜色令牌分配、相近色错开、回绕�
 CategoryTotalsTests.swift: 验证分类累计投入的统计日裁切与窗口过滤，以及有记录或被每日目标统计的分类禁止删除。
 CategoryColorRenderingTests.swift: 验证令牌映射、按分类 ID 取令牌，以及时间轴、今日目标卡、分类选择、计划页与分配区的色点数量；从离屏位图识别圆形色块。
 FocusHistoryTests.swift: 验证逐日历史、档位、连续天数、单日名次与概览目标可比范围；覆盖仪式、庆祝、菜单栏进度与一年规模基准。
-FeedbackCoordinatorTests.swift: 验证先登记后庆祝、启动与改目标时只登记、失败重试、仪式到期与让位、补做、手动收束、工作区替换，以及运行中不派生全量历史。试播零写入、保护与恢复，替换工作区丢弃让位中的旧仪式；试播中真实达成与登记失败重试。
+FeedbackCoordinatorTests.swift: 验证先登记后庆祝、启动与改目标时只登记、失败重试、仪式到期与让位、补做、工作区替换，以及运行中不派生全量历史。试播零写入、保护与恢复，替换工作区丢弃让位中的旧仪式；试播中真实达成与登记失败重试。
 CelebrationCardTests.swift: 验证非激活、退场重播隔离、紧凑尺寸、轻弹与静态完成态。静默验证音效时序、取消、双声道 PCM、峰值、首尾过渡和单声道兼容；可输出浅深色关键帧。
 RitualPanelTests.swift: 验证非激活呈现、状态身份、让位、收束、定位与试播隔离；面板没有输入。默认校验正文占满窗口、单层玻璃与系统阴影；显式合成覆盖浅深色的未激活、取得焦点、调高和重开，检测矩形锐边。默认面板使用屏幕外区域。
 GoalRingTests.swift: 验证进度量化与图像缓存、扇形起点与填充比例、模板与提示色、标题附件位置、无进度时与加环前一致，以及两秒三拍的帧序、重入、减少动态效果与停止。验证固定宽度、强调色圆心与高亮内描边像素。
@@ -46,7 +46,7 @@ ReminderSettingsTests.swift: 验证设置回读、行内失败与目标草稿。
 ReminderCoordinatorTests.swift: 验证保存后呈现、离场与窗口让位、动作去重和替换工作区后的账本恢复。
 ReminderEngineTests.swift: 用可控时间验证开工、暂停、稍后与长暂停回归。验证历史事项预填、浮窗计数与配速仅影响菜单栏。
 ReminderEngineBoundaryTests.swift: 验证收工、日界、设置改变与异常时间下的提醒边界。
-ReminderEngineDeliveryTests.swift: 验证浮窗更新与撤回。覆盖收工倒计时、达标、计时中、手动收束和过点边界。
+ReminderEngineDeliveryTests.swift: 验证浮窗更新与撤回。覆盖收工倒计时、达标、计时中、收束账本和过点边界。
 ReminderEnginePresentationTests.swift: 验证配速文案、提示原因和状态切换；关闭配速后清除保底文案。
 ReminderEngineLedgerTests.swift: 验证轮次和稍后时长的恢复。旧额度不会拦截新提醒。
 ReminderLedgerTests.swift: 验证账本校验、JSON 与 SQLite 精度、回滚和检查点备份频率。
