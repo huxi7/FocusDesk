@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖计时控制器、工作区替换标识、结束草稿、提醒外壳回调与 CategoryMenuLabel 的色点选项。
  * [OUTPUT]: 提供即时计时、提醒主体与备注；普通浮窗显示计时、今日摘要与倒计时。
- *           分类选择与最近事项的菜单选项带分类色点。
+ *           分类选择与最近事项的菜单选项带分类色点，菜单底部直达工作台管理列表。
  * [POS]: 原按钮成功后回报动作；替换工作区后清除旧草稿，窗口模式交回外壳。
  *        开工与暂停保留计时动作。收工交给独立小卡，按内容取尺寸。
  *        提醒与开始表单同页，提醒到开工之间没有多余的一步；有建议事项时主按钮写出事项名。
@@ -164,27 +164,29 @@ struct MenuPanel: View {
     }
 
     private var recentMenu: some View {
-        Menu("最近事项") {
-            ForEach(recentSessions) { session in
+        let items = controller.snapshot.recentItems.prefix(RecentItem.menuLimit)
+        return Menu("最近事项") {
+            if items.isEmpty { Text("暂无最近事项") }
+            ForEach(items) { item in
                 Button {
-                    controller.draftTitle = session.title
-                    controller.draftCategoryID = controller.snapshot.categories.first { $0.id == session.categoryID && !$0.isArchived }?.id
+                    controller.draftTitle = item.id.title
+                    controller.draftCategoryID = controller.snapshot.categories.first { $0.id == item.id.categoryID && !$0.isArchived }?.id
+                    statusState?.markStartTitleEdited()
                     titleFocused = true
                 } label: {
-                    CategoryMenuLabel("\(session.title) · \(FocusPresentation.categoryName(session.categoryID, in: controller.snapshot))",
-                                      token: CategoryColor.token(for: session.categoryID, in: controller.snapshot))
+                    CategoryMenuLabel("\(item.id.title) · \(FocusPresentation.categoryName(item.id.categoryID, in: controller.snapshot))",
+                                      token: CategoryColor.token(for: item.id.categoryID, in: controller.snapshot))
                 }
             }
+            Divider()
+            Button("管理最近事项…") {
+                navigation.showRecentItems()
+                openWorkbench()
+            }
+            .accessibilityIdentifier("session.manageRecents")
         }
-        .menuStyle(.borderlessButton).fixedSize().disabled(recentSessions.isEmpty)
+        .menuStyle(.borderlessButton).fixedSize()
         .accessibilityIdentifier("session.recent")
-    }
-
-    private var recentSessions: [SessionRecord] {
-        var seen = Set<String>()
-        return Array(controller.snapshot.sessions.sorted {
-            ($0.segments.map(\.startedAt).max() ?? $0.createdAt) > ($1.segments.map(\.startedAt).max() ?? $1.createdAt)
-        }.filter { seen.insert("\($0.title)\u{0}\($0.categoryID?.uuidString ?? "")").inserted }.prefix(8))
     }
 
     private var recoveryNotice: some View {

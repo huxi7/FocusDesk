@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖工作区快照、注入时间、PresenceEvent、ReminderPace 分界与 ReminderAction 的稍后时长。
  * [OUTPUT]: 提供 ReminderEngine、ReminderOutput 与 ReminderStatistics。输出菜单栏呈现、浮窗、撤回与到达提交意图。
- * [POS]: 提醒的纯值状态机。外壳执行副作用，WorkspaceState 提交记录；引擎从新快照确认业务动作。
+ * [POS]: 提醒的纯值状态机。外壳执行副作用，WorkspaceState 提交记录；引擎从新快照确认业务动作；最近事项移除会刷新开工建议。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -48,6 +48,7 @@ struct ReminderEngine: Sendable {
     var snooze: Snooze?
     var startBaseline: Date?
     var cachedSessions: [SessionRecord]?
+    var cachedHiddenRecents: Set<UUID> = []
     var cachedCategories: [UUID]?
     var facts: ReminderDayFacts?
     var paceKey: PaceKey?
@@ -265,7 +266,8 @@ struct ReminderEngine: Sendable {
 
     private mutating func refreshFacts(snapshot: WorkspaceSnapshot, now: Date) {
         let categories = snapshot.dailyGoal?.categoryIDs
-        guard facts == nil || cachedSessions != snapshot.sessions || cachedCategories != categories else { return }
+        guard facts == nil || cachedSessions != snapshot.sessions || cachedCategories != categories
+                || cachedHiddenRecents != snapshot.hiddenRecentSessionIDs else { return }
         if let cachedSessions, Set(cachedSessions.map(\.id)) != Set(snapshot.sessions.map(\.id)) {
             retireRound(confirming: snapshot)
             startBaseline = now
@@ -275,6 +277,7 @@ struct ReminderEngine: Sendable {
                   }) {
             retireRound(confirming: snapshot)
         }
+        cachedHiddenRecents = snapshot.hiddenRecentSessionIDs
         cachedSessions = snapshot.sessions
         cachedCategories = categories
         facts = ReminderDayFacts(snapshot: snapshot, now: now)

@@ -2,7 +2,7 @@
  * [INPUT]: 依赖 SessionController 的快照与分类动作、CategoryRows 与 CategoryUsage 的派生、
  *          SessionTimeView 的节流时钟、CategoryDot、FocusDesign 与 WorkbenchNavigation 的编辑保护。
  *          ViewState 复用系统 State。
- * [OUTPUT]: 提供工作台分类页 CategoryView。
+ * [OUTPUT]: 提供工作台分类与最近事项的分段管理。
  * [POS]: Category 的唯一页面，只渲染 CategoryRows。累计投入在后台按 Stamp 派生，凭据不变不重算。
  *        活动行与归档行共用一个网格的列宽。弹层挂在时钟刷新点之外，计时状态切换不丢草稿。
  *        归档区默认收起；调用方可指定初始展开状态。删除只对没有记录的分类出现，控制器拒绝时错误显示在页面底部。
@@ -12,7 +12,7 @@ import SwiftUI
 
 struct CategoryView: View {
     @Bindable var controller: SessionController
-    let navigation: WorkbenchNavigation
+    @Bindable var navigation: WorkbenchNavigation
     /// nil 表示首次派生尚未完成；此时累计以占位呈现，不显示虚假的零。
     @ViewState private var usage: CategoryUsage?
     @ViewState private var draft: CategoryDraft?
@@ -22,18 +22,11 @@ struct CategoryView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: FocusDesign.Space.section) {
-                VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
-                    titleRow
-                    // 时钟刷新点只包住卡片。计时状态切换会重建其内容，弹层与滚动位置留在外层。
-                    SessionTimeView(controller: controller, refreshIdleDate: true) { now in
-                        FocusSurface {
-                            list(CategoryRows(snapshot: controller.snapshot, usage: usage ?? CategoryUsage()))
-                        }
-                        .task(id: CategoryUsage.Stamp(snapshot: controller.snapshot, now: now)) {
-                            let derived = await CategoryUsage.derive(snapshot: controller.snapshot, now: now)
-                            if !Task.isCancelled { usage = derived }
-                        }
-                    }
+                switch navigation.categorySection {
+                case .categories:
+                    categories
+                case .recentItems:
+                    RecentItemsView(controller: controller).id(controller.workspace.replacementID)
                 }
                 if controller.errorMessage != nil {
                     ControllerErrorNotice(controller: controller)
@@ -44,10 +37,36 @@ struct CategoryView: View {
             .frame(maxWidth: .infinity)
         }
         .accessibilityIdentifier("category.content")
+        .toolbar {
+            ToolbarItem(id: "category.section", placement: .principal) {
+                Picker("管理内容", selection: $navigation.categorySection) {
+                    ForEach(CategorySection.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented).labelsHidden()
+                .disabled(draft != nil)
+                .accessibilityIdentifier("category.section")
+            }
+        }
         .onChange(of: draft != nil, initial: true) { _, presented in
             navigation.isPagePresenting = presented
         }
         .sheet(item: $draft) { CategoryRecordEditor(controller: controller, draft: $0) }
+    }
+
+    private var categories: some View {
+        VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
+            titleRow
+            // 时钟刷新点只包住卡片。计时状态切换会重建其内容，弹层与滚动位置留在外层。
+            SessionTimeView(controller: controller, refreshIdleDate: true) { now in
+                FocusSurface {
+                    list(CategoryRows(snapshot: controller.snapshot, usage: usage ?? CategoryUsage()))
+                }
+                .task(id: CategoryUsage.Stamp(snapshot: controller.snapshot, now: now)) {
+                    let derived = await CategoryUsage.derive(snapshot: controller.snapshot, now: now)
+                    if !Task.isCancelled { usage = derived }
+                }
+            }
+        }
     }
 
     private var titleRow: some View {

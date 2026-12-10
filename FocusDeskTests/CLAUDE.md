@@ -9,6 +9,7 @@ SessionCompletionTests.swift: 验证结束反馈、备注基线冲突、明确�
 RecoveryTests.swift: 检查点恢复、多段确认、反复重开与时钟跳变。
 TimeMathTests.swift: 午夜交集、夏令时日、秒精度、空记录边界与最早片段排序；显式设日界 0。
 DayBoundaryTests.swift: H = 0 与午夜一致；H = 4 的跨日界、夏令时、月历、周起点、倒计时、设置与往返。
+RecentItemsTests.swift: 验证最近事项移除与撤销、重用、清空、开工建议、SQLite 和备份兼容及导航。
 EditingTests.swift: 补记、跨日修正、分类归属与非法草稿拒绝。
 CategoryPaletteTests.swift: 验证颜色令牌分配、相近色错开、回绕、合法性、按创建顺序补色与 V4 备份导入。
 CategoryTotalsTests.swift: 验证分类累计投入的统计日裁切与窗口过滤，以及有记录或被每日目标统计的分类禁止删除。

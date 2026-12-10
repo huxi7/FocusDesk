@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 SQLite V5 六表结构、计划与提醒账本 JSON 存储和快照校验。
- * [OUTPUT]: 提供完整 V5 快照的一致读取、差量保存与事务回滚。
+ * [OUTPUT]: 提供完整 V5 快照的一致读取、差量保存、最近事项移除状态与事务回滚。
  * [POS]: 唯一业务存储；主线程在 COMMIT 成功后才更新已保存快照。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -78,7 +78,7 @@ final class SQLiteSessionStore: SessionStore {
     // MARK: - 一致性值快照
 
     private func readSnapshot() throws -> WorkspaceSnapshot? {
-        let workspace = try connection.query("SELECT id, schema_version, exported_at, time_zone_identifier, daily_goal, day_start_hour, reminder_preferences, next_first_task, arrivals, reminder_ledger, ritual_state FROM workspace")
+        let workspace = try connection.query("SELECT id, schema_version, exported_at, time_zone_identifier, daily_goal, day_start_hour, reminder_preferences, next_first_task, arrivals, reminder_ledger, ritual_state, hidden_recent_sessions FROM workspace")
         let categories = try connection.query("SELECT id, name, color_token, created_at, updated_at, is_archived FROM categories ORDER BY position")
         let sessions = try connection.query("SELECT id, title, category_id, note, status, created_at, ended_at, updated_at, source, is_edited FROM sessions ORDER BY position")
         let segments = try connection.query("SELECT id, session_id, started_at, ended_at, source, is_edited FROM segments ORDER BY position")
@@ -132,7 +132,9 @@ final class SQLiteSessionStore: SessionStore {
         let snapshot = WorkspaceSnapshot(schemaVersion: Int(try metadata.integer(1)), exportedAt: try metadata.date(2),
                                          timeZoneIdentifier: try metadata.text(3), dayStartHour: Int(try metadata.integer(5)),
                                          categories: categoryRecords,
-                                         sessions: sessionRecords, recovery: checkpoint,
+                                         sessions: sessionRecords,
+                                         hiddenRecentSessionIDs: try SQLitePlanStorage.decode(Set<UUID>.self, from: metadata.text(11)),
+                                         recovery: checkpoint,
                                          dailyGoal: try SQLitePlanStorage.decodeGoal(metadata.optionalText(4)), countdowns: countdowns,
                                          reminderPreferences: try SQLitePlanStorage.decode(ReminderPreferences.self, from: metadata.text(6)),
                                          arrivals: try SQLitePlanStorage.decode([ArrivalRecord].self, from: metadata.text(8)),

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖控制器保存边界、用户草稿、快照校验与 DayBoundary 的日界范围。
- * [OUTPUT]: 提供记录修正、分类与颜色、日界、提醒偏好、首件事项、到达、提醒账本、仪式账本与替换恢复。
+ * [OUTPUT]: 提供记录修正、删除及对应最近事项标记清理、分类与颜色、日界、提醒偏好、首件事项、到达、提醒账本、仪式账本与替换恢复。
  * [POS]: 每次从当前快照经 WorkspaceState 提交；保存失败不发布。日界变化按原时刻归日并取每日最早到达。
  *        备注核对字段基线；恢复核对完整保护基线，成功后发布工作区替换标识。
  *        账本合并到达后一起落盘；新增到达刷新备份，纯账本只保存检查点。
@@ -56,6 +56,7 @@ extension SessionController {
         guard session.status != .running else { throw FocusDeskError.invalid("请先暂停，再删除当前记录。") }
         var next = snapshot
         next.sessions.removeAll { $0.id == id }
+        next.hiddenRecentSessionIDs.remove(id)
         if next.recovery?.sessionID == id { next.recovery = nil }
         try commit(next, at: try checkedReading())
     }

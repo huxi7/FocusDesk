@@ -17,8 +17,8 @@
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleIconName</key><string>FocusDesk</string>
     <key>CFBundleIconFile</key><string>FocusDesk</string>
-    <key>CFBundleShortVersionString</key><string>0.4.4</string>
-    <key>CFBundleVersion</key><string>36</string>
+    <key>CFBundleShortVersionString</key><string>0.4.5</string>
+    <key>CFBundleVersion</key><string>37</string>
     <key>LSMinimumSystemVersion</key><string>26.0</string>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖业务快照、计划校验、ReminderLedgerValidation 和校验时刻。
- * [OUTPUT]: 校验引用、状态、日界、分类颜色、提醒范围、到达、提醒账本和仪式账本的日期。
+ * [OUTPUT]: 校验引用（含最近事项标记）、状态、日界、分类颜色、提醒范围、到达、提醒账本和仪式账本的日期。
  * [POS]: 写入与导入的共同防线；到达时刻必须落在所标统计日的左闭右开区间。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -18,6 +18,10 @@ enum SnapshotValidator {
         try ReminderLedgerValidation.validate(snapshot.reminderLedger)
         try unique(snapshot.categories.map(\.id), "分类")
         try unique(snapshot.sessions.map(\.id), "记录")
+        if !snapshot.hiddenRecentSessionIDs.isEmpty,
+           !snapshot.hiddenRecentSessionIDs.isSubset(of: snapshot.sessions.lazy.map(\.id)) {
+            throw invalid("最近事项引用的记录不存在。")
+        }
         let segments = snapshot.sessions.flatMap(\.segments)
         try unique(segments.map(\.id), "片段")
         let categoryIDs = Set(snapshot.categories.map(\.id))

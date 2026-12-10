@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 PreviewWorkspace、MenuBarSettings、真实计划页、概览、时间轴、编辑表单与反馈试播组件。
- * [OUTPUT]: 提供工具栏分段与六个预览页。页内复用真实表单、概览、设置与试播宿主。
+ * [OUTPUT]: 提供工具栏分段与六个预览页。页内复用最近事项管理、真实表单、概览、设置与试播宿主。
  * [POS]: 工作台内的开发入口。只载入所选分区；内容、宽度、外观与内存工作区由各分区共用。
  *        切换分区回到页首。编辑弹层出现时锁定分区。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -227,6 +227,7 @@ private struct PreviewGallery: View {
                     .frame(height: 280)
                     .overlay { RoundedRectangle(cornerRadius: FocusDesign.cornerRadius).strokeBorder(.separator) }
             }
+            RecentItemsView(controller: workspace.controller)
             section("分类颜色") {
                 FocusSurface {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), alignment: .leading)], alignment: .leading,

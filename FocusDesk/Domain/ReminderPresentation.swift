@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖快照片段、每日目标、TimeMath 时长格式与 ReminderContract 的呈现值。
  * [OUTPUT]: 提供日内贡献缓存、菜单栏事实与收工倒计时。关闭配速不切换菜单栏保底文案。
- * [POS]: 引擎的只读呈现层。关闭片段缓存，开放片段按 now 延伸；不写计时记录。
+ * [POS]: 引擎的只读呈现层。开工预填跳过已从最近事项移除的记录。关闭片段缓存，开放片段按 now 延伸；不写计时记录。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -18,7 +18,9 @@ struct ReminderDayFacts: Sendable {
         let boundary = DayBoundary(snapshot)
         let interval = boundary.interval(containing: now)
         active = snapshot.sessions.first { $0.status != .ended }
-        latestTitle = snapshot.sessions.filter { !$0.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        latestTitle = snapshot.sessions.lazy.filter {
+            !snapshot.hiddenRecentSessionIDs.contains($0.id) && !$0.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
             .max { Self.latest($0) < Self.latest($1) }?.title
         for session in snapshot.sessions {
             if session.segments.contains(where: {

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 SQLiteConnection 的事务、PRAGMA 查询与存储提供的完整快照校验。
- * [OUTPUT]: 提供 V5 六表结构；V1–V4 原子升级，旧 V5 原子补账本列。
+ * [OUTPUT]: 提供 V5 六表结构；V1–V4 原子升级，旧库原子补齐账本与最近事项列。
  * [POS]: SQLite 唯一结构定义；完整快照校验先于迁移提交，失败回滚 DDL、目标 JSON 与版本。
  *        V5 迁移按创建顺序为分类补齐颜色令牌。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -43,18 +43,20 @@ enum SQLiteSchema {
         }
         if isEmpty {
             try connection.transaction(immediate: true) {
-                for statement in createStatements + upgradeStatements(from: 1) { try connection.execute(statement) }
+                for statement in createStatements + upgradeStatements(from: 1) + [addHiddenRecents] { try connection.execute(statement) }
                 try connection.execute("PRAGMA application_id = 0x4644534B")
                 try connection.execute("PRAGMA user_version = \(version)")
             }
         }
         let columns = try connection.query("SELECT name FROM pragma_table_info('workspace')")
         let hasLedger = try columns.contains { try $0.text(0) == "reminder_ledger" }
-        if !isEmpty && (existingVersion < version || !hasLedger) {
+        let hasHiddenRecents = try columns.contains { try $0.text(0) == "hidden_recent_sessions" }
+        if !isEmpty && (existingVersion < version || !hasLedger || !hasHiddenRecents) {
             // DDL、数据版本与 user_version 同处一个事务，失败时全部回滚。
             try connection.transaction(immediate: true) {
                 for statement in upgradeStatements(from: existingVersion) { try connection.execute(statement) }
-                if existingVersion == version && !hasLedger {
+                if !hasHiddenRecents { try connection.execute(addHiddenRecents) }
+                if existingVersion >= 4 && !hasLedger {
                     try connection.execute("ALTER TABLE workspace ADD COLUMN reminder_ledger TEXT NOT NULL DEFAULT '[]'")
                 }
                 if existingVersion < version {
@@ -111,6 +113,8 @@ enum SQLiteSchema {
         (existing < 2 ? v2Statements : []) + (existing < 3 ? v3Statements : [])
             + (existing < 4 ? v4Statements : []) + (existing < 5 ? v5Statements : [])
     }
+
+    private static let addHiddenRecents = "ALTER TABLE workspace ADD COLUMN hidden_recent_sessions TEXT NOT NULL DEFAULT '[]'"
 
     private static let v5Statements = [
         "ALTER TABLE categories ADD COLUMN color_token TEXT",

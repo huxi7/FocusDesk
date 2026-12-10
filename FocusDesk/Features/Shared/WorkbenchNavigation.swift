@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖记录标识、DayBoundary 的统计日和 Observation。
- * [OUTPUT]: 提供页面定位、计划页内的目标与倒计时编辑、开发预览权限与编辑拦截反馈。
+ * [OUTPUT]: 提供最近事项管理直达、页面定位、计划页内的目标与倒计时编辑、开发预览权限与编辑拦截反馈。
  * [POS]: 编辑期间锁定页面；浮窗只唤起现有草稿，导航不提交业务快照。
  *        WorkbenchPage 的声明顺序即侧栏顺序：分类排在计划之后，预览与设置固定在侧栏底部。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -12,6 +12,10 @@ enum WorkbenchPage: String, CaseIterable, Identifiable {
     case overview = "概览", records = "记录", plan = "计划", categories = "分类"
     case preview = "界面预览", settings = "设置"
     var id: Self { self }
+}
+
+enum CategorySection: String, CaseIterable {
+    case categories = "分类", recentItems = "最近事项"
 }
 
 enum PlanEditorTarget: Identifiable {
@@ -42,6 +46,7 @@ final class WorkbenchNavigation {
             selectedPage = newValue
         }
     }
+    var categorySection: CategorySection = .categories
     var isPagePresenting = false
     var selectedDate = Date()
     var selectedSessionID: UUID?
@@ -58,6 +63,12 @@ final class WorkbenchNavigation {
     }
 
     func showPlan() { page = .plan }
+
+    func showRecentItems() {
+        guard allowNavigation() else { return }
+        page = .categories
+        categorySection = .recentItems
+    }
 
     func showSettings() { page = .settings }
 

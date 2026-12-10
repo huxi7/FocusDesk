@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 Foundation、计划值类型、分类颜色令牌、日界默认值、提醒偏好和 ReminderLedger 的恢复账本。
- * [OUTPUT]: 提供 V5 工作区快照；读取 V1–V4 时补齐分类颜色、仪式账本、提醒、计划与到达默认值。
+ * [OUTPUT]: 提供含最近事项移除标记的 V5 工作区快照；读取 V1–V4 时补齐分类颜色、仪式账本、提醒、计划与到达默认值。
  * [POS]: Domain 的数据契约；存储模型不得越过此边界。统计时区与日界共同决定统计日。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -71,6 +71,8 @@ struct WorkspaceSnapshot: Codable, Equatable, Sendable {
     var dayStartHour: Int = DayBoundary.defaultStartHour
     var categories: [CategoryRecord] = []
     var sessions: [SessionRecord] = []
+    /// 已从最近事项移除的历史记录；同名的新记录自动进入列表。
+    var hiddenRecentSessionIDs: Set<UUID> = []
     var recovery: RecoveryRecord?
     var dailyGoal: DailyGoal?
     var countdowns: [CountdownRecord] = []
@@ -121,7 +123,7 @@ struct DailySummary {
 extension WorkspaceSnapshot {
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, exportedAt, timeZoneIdentifier, dayStartHour, categories, sessions, recovery, dailyGoal, countdowns
-        case reminderPreferences, arrivals, reminderLedger, ritualState
+        case reminderPreferences, arrivals, reminderLedger, ritualState, hiddenRecentSessionIDs
     }
 
     init(from decoder: Decoder) throws {
@@ -139,6 +141,7 @@ extension WorkspaceSnapshot {
         if version < 5 { CategoryPalette.assignMissing(&decodedCategories) }
         categories = decodedCategories
         sessions = try values.decode([SessionRecord].self, forKey: .sessions)
+        hiddenRecentSessionIDs = try values.decodeIfPresent(Set<UUID>.self, forKey: .hiddenRecentSessionIDs) ?? []
         recovery = try values.decodeIfPresent(RecoveryRecord.self, forKey: .recovery)
         dailyGoal = try values.decodeIfPresent(DailyGoal.self, forKey: .dailyGoal)
         countdowns = version == 1 ? [] : try values.decode([CountdownRecord].self, forKey: .countdowns)

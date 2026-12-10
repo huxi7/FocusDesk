@@ -2,6 +2,7 @@
 > L2 | 父级: ../CLAUDE.md
 
 Records.swift: 定义 V5 业务快照。读取 V1–V4 时补齐分类颜色、仪式账本与提醒默认值。
+RecentItems.swift: 按标题与分类聚合可见历史；移除和撤销只提交最近事项标记。
 CategoryPalette.swift: 定义分类颜色的固定令牌与自动分配。令牌顺序错开相近色相，前五个两两不相近。界面映射为系统语义色，Domain 不引用 SwiftUI。
 CategoryTotals.swift: 按统计日裁切片段，派生每个分类的累计投入。只读片段，不存重复累计。
 FocusHistory.swift: 为仪式与庆祝扫描逐日历史，派生档位、保底连续天数与当日名次。FocusYardstick 向概览提供与筛选同范围的当前目标。
