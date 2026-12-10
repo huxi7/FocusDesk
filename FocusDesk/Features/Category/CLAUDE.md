@@ -1,7 +1,7 @@
 # Category/
 > L2 | 父级: ../CLAUDE.md
 
-CategoryView.swift: 工作台分类页；一个网格承载活动行与归档行，累计投入经 SessionTimeView 取时间、在后台按凭据派生。
+CategoryView.swift: 工具栏切换分类与最近事项。分类网格共用活动行与归档行的列宽，累计投入在后台派生。
 RecentItemsView.swift: 管理全部最近事项，支持逐项移除、确认清空和撤销。
 CategoryRows.swift: 值状态，不引用 SwiftUI；提供累计投入 CategoryUsage、刷新凭据 Stamp 与按名称排序的行。
 CategoryEditor.swift: 新建与编辑共用的 EditorSheet 弹层；草稿 CategoryDraft 自己提交，附十个色点的中文名称。

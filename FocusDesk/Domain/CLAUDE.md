@@ -1,7 +1,7 @@
 # Domain/
 > L2 | 父级: ../CLAUDE.md
 
-Records.swift: 定义 V5 业务快照。读取 V1–V4 时补齐分类颜色、仪式账本与提醒默认值。
+Records.swift: 定义 V5 业务快照。读取旧备份时补齐分类颜色、提醒、仪式账本与最近事项移除状态。
 RecentItems.swift: 按标题与分类聚合可见历史；移除和撤销只提交最近事项标记。
 CategoryPalette.swift: 定义分类颜色的固定令牌与自动分配。令牌顺序错开相近色相，前五个两两不相近。界面映射为系统语义色，Domain 不引用 SwiftUI。
 CategoryTotals.swift: 按统计日裁切片段，派生每个分类的累计投入。只读片段，不存重复累计。
@@ -19,7 +19,7 @@ ReminderEngine.swift: 按在场输出浮窗。开工与暂停支持稍后。收�
 ReminderLedger.swift: 保存轮次、稍后时长与配速分界。兼容旧通知及额度字段。
 ReminderEngineLedger.swift: 恢复与导出提醒账本。恢复旧轮次的已确认在场秒数。凭固定启动资格登记到达。
 ReminderPresence.swift: 保存已观察在场区间。回溯离场时扣除误计区间。到点提醒核对持续在场。
-ReminderPresentation.swift: 从片段派生当日事实。输出随配速变色的菜单栏和收工卡文案。引擎和试播共用收工倒计时与计划钟点文案。
+ReminderPresentation.swift: 从片段派生当日事实，从可见最近事项取开工建议。提供菜单栏配速呈现与收工卡文案。
 ReviewInsights.swift: 按统计日交集派生单日片段、聚合事项、峰值小时与上一同期总量。
 ReviewSummary.swift: 按统计日计算七日汇总，周从周一的日界开始；摘要沿用日期和分类范围。
 SessionStore.swift: 定义存储、备份能力边界和统一错误。
