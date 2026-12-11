@@ -49,7 +49,7 @@ final class FocusDeskUITests: XCTestCase {
         note.typeText("下次从第二题继续")
         app.buttons["completion.save"].click()
         XCTAssertTrue(app.buttons["session.start"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.windows["FocusDesk Dev"].exists)
+        XCTAssertFalse(app.windows["FocusDesk"].exists)
     }
 
     @MainActor
@@ -58,7 +58,7 @@ final class FocusDeskUITests: XCTestCase {
         let historyButton = app.buttons["workbench.open"]
         XCTAssertTrue(historyButton.waitForExistence(timeout: 5))
         historyButton.click()
-        let history = app.windows["FocusDesk Dev"]
+        let history = app.windows["FocusDesk"]
         XCTAssertTrue(history.waitForExistence(timeout: 5))
         let windowCount = app.windows.count
         app.typeKey("1", modifierFlags: .command)

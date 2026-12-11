@@ -1,7 +1,8 @@
 /**
- * [INPUT]: 依赖 Bundle 的应用标识；不读取业务数据。
- * [OUTPUT]: 提供正式版、开发版与本地版本对比包的名称、目录名、窗口标题与开发工具权限。
- * [POS]: 应用身份的唯一运行时映射；界面与存储共用。
+ * [INPUT]: 依赖 Bundle 的应用标识与 Info.plist 预览开关；不读取业务数据。
+ * [OUTPUT]: 提供日常应用与未打包隔离环境的名称、目录名、统一日志子系统及界面预览开关。
+ * [POS]: 应用身份与预览能力的唯一运行时映射；界面与存储共用。
+ *        未打包与未知 Bundle ID 固定回落隔离目录，防止测试或裸进程写入真实学习库。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -9,24 +10,33 @@ import Foundation
 enum AppIdentity: String, Sendable {
     case production = "local.focusdesk.app"
     case development = "local.focusdesk.app.dev"
-    case comparisonLatest = "local.focusdesk.app.cmp.latest"
-    case comparisonCommit = "local.focusdesk.app.cmp.commit"
+
+    /// 全应用统一的 OSLog 日志子系统标识。
+    static let subsystem = AppIdentity.production.rawValue
+    /// Info.plist 界面预览开关键；缺失时仅在隔离身份默认开启。
+    static let showsPreviewInfoKey = "FocusDeskShowsPreview"
 
     static let current = AppIdentity(bundleIdentifier: Bundle.main.bundleIdentifier)
 
+    /// 当前进程是否启用界面预览：优先读取 Info.plist 开关，对外发布构建设为 false 即可完整剥离。
+    static var currentShowsInterfacePreview: Bool {
+        let override = Bundle.main.object(forInfoDictionaryKey: showsPreviewInfoKey) as? Bool
+        return current.supportsInterfacePreview(infoPlistFlag: override)
+    }
+
     init(bundleIdentifier: String?) {
-        // 只有正式标识使用原库；命令行和未识别构建均隔离。
+        // 只有正式标识使用真实库；命令行、测试运行器与未识别构建均隔离。
         self = AppIdentity(rawValue: bundleIdentifier ?? "") ?? .development
     }
 
-    var supportsInterfacePreview: Bool { self != .production }
+    func supportsInterfacePreview(infoPlistFlag: Bool? = nil) -> Bool {
+        infoPlistFlag ?? (self != .production)
+    }
 
     var displayName: String {
         switch self {
         case .production: "FocusDesk"
         case .development: "FocusDesk Dev"
-        case .comparisonLatest: "FocusDesk Dev·最新"
-        case .comparisonCommit: "FocusDesk Dev·提交版"
         }
     }
 
@@ -34,12 +44,6 @@ enum AppIdentity: String, Sendable {
         switch self {
         case .production: "FocusDesk"
         case .development: "FocusDesk-Dev"
-        case .comparisonLatest: "FocusDesk-Cmp-Latest"
-        case .comparisonCommit: "FocusDesk-Cmp-Commit"
         }
-    }
-
-    func windowTitle(_ title: String) -> String {
-        self == .production ? title : "\(title) · Dev"
     }
 }

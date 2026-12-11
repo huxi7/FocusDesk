@@ -26,12 +26,12 @@ ReviewPeriodFactsTests.swift: 验证相同输入与仅账本变化不重算，�
 SnapshotCodecTests.swift: JSON 往返、运行副本冻结与替换事务失败。
 SerializationPrecisionTests.swift: 小数 Date 往返、即时文件恢复与未来时间拒绝。
 SQLiteTestAccess.swift: 独立 SQLite3 连接注入 trigger 故障并读取落盘证据。
-PersistenceTests.swift: SQLite 回滚、差量写入、回拨证据、精确重开和坏库保留。
+PersistenceTests.swift: SQLite 回滚、差量写入、回拨证据、精确重开、WAL 截断合并和坏库保留。
 FocusPlanTests.swift: 验证计划交错提交、日期边界和分类摘要范围。
 ReviewInsightsTests.swift: 验证事项聚合、日时间轴、小时交集、回拨一致与夏令时边界；显式设日界 0。
 ReviewPerformanceTests.swift: 验证原生侧栏身份与窗口边界。窗口固定在所有显示器外，不激活应用。Release 连续缩放覆盖概览、预览与设置，布局 P95 必须低于一帧 16.7 毫秒。
-WorkbenchRenderingTests.swift: 检查工作台、设置与开发预览。验证窄窗分段、示例偏好跨页保留、行内失败和参数占位。配速截图覆盖两种样式。
-InterfacePreviewTests.swift: 验证正式身份拒绝入口、内存示例隔离与编辑保护反馈。
+WorkbenchRenderingTests.swift: 检查工作台、设置与界面预览。验证窄窗分段、示例偏好跨页保留、行内失败和参数占位。
+InterfacePreviewTests.swift: 验证预览开关关闭时拒绝入口、自用开关开启预览、内存示例隔离与编辑保护反馈。
 WorkbenchNavigationTests.swift: 验证浮窗与设置直达计划页编辑、已有草稿保护和取消不写快照。
 CategoryViewTests.swift: 验证分类新建配色、归档与恢复、空分类删除、有记录拒绝删除且错误可见、改色、累计窗口边界与刷新凭据。
 PlanPersistenceTests.swift: 验证 V1–V4 到 V5 的原子迁移与分类补色、DDL 与完整快照校验回滚、计划和账本往返。
@@ -41,7 +41,6 @@ LoginItemTests.swift: 注入假登录项，验证状态映射、失败回读、�
 PresenceMonitorTests.swift: 用假系统信号验证空闲、锁屏、唤醒、时钟异常与监听释放。
 StatusItemTests.swift: 验证模式、开始事项预填、菜单栏样式和低频截止时刻。
 StatusItemNativeTests.swift: 验证提醒外壳不创建或改写系统状态项；隔离验证主动提醒的完整玻璃轮廓、尺寸与焦点，合成截图必须取得真实 key 状态。
-StatusItemLocatorTests.swift: 验证主副屏坐标换算、分数点、主屏变化与非法矩形。不读取真实 AX 树。
 ReminderDataTests.swift: 验证提醒字段默认值、完整往返、非法输入与提交回滚；旧备份里的“明天第一件事”键被忽略。
 ReminderSettingsTests.swift: 验证设置回读、行内失败与目标草稿。检查空闲和暂停示例的偏好回读、逐秒递增与固定累计。确认设置模块不含分类与目标编辑。
 ReminderCoordinatorTests.swift: 验证保存后呈现、离场与窗口让位、动作去重和替换工作区后的账本恢复。
@@ -49,7 +48,7 @@ ReminderEngineTests.swift: 用可控时间验证开工、暂停、稍后与长�
 ReminderEngineBoundaryTests.swift: 验证收工、日界、设置改变与异常时间下的提醒边界。
 ReminderEngineDeliveryTests.swift: 验证浮窗更新与撤回。覆盖收工倒计时、达标、计时中、收束账本和过点边界。
 ReminderEnginePresentationTests.swift: 验证配速文案、提示原因和状态切换；关闭配速后清除保底文案。
-ReminderEngineLedgerTests.swift: 验证轮次和稍后时长的恢复。旧额度不会拦截新提醒。
+ReminderEngineLedgerTests.swift: 验证轮次、稍后时长与最近事项移除缓存的恢复。旧额度不会拦截新提醒。
 ReminderLedgerTests.swift: 验证账本校验、JSON 与 SQLite 精度、回滚和检查点备份频率。
 ReminderPaceTests.swift: 验证历史样本筛选、目标分类、自动分界与不足七日的默认值。
 

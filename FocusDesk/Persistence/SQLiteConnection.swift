@@ -133,6 +133,11 @@ final class SQLiteConnection {
         return try rows[0].integer(0)
     }
 
+    /// 将 WAL 日志合并回主库并截断；仅在正常退出或显式整理时调用。
+    func checkpointWAL() throws {
+        _ = try query("PRAGMA wal_checkpoint(TRUNCATE)")
+    }
+
     func transaction<Value>(immediate: Bool, _ body: () throws -> Value) throws -> Value {
         try execute(immediate ? "BEGIN IMMEDIATE" : "BEGIN DEFERRED")
         do {

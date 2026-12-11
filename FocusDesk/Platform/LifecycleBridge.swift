@@ -88,13 +88,14 @@ final class LifecycleBridge: NSObject, NSApplicationDelegate {
         terminationReplied = true
         terminationWait?.cancel()
         terminationTimeout?.cancel()
-        if timedOut { Logger(subsystem: "local.focusdesk.app", category: "Lifecycle").error("退出时后台备份未在 5 秒内完成，照常退出。") }
+        if timedOut { Logger(subsystem: AppIdentity.subsystem, category: "Lifecycle").error("退出时后台备份未在 5 秒内完成，照常退出。") }
         NSApp.reply(toApplicationShouldTerminate: true)
     }
 
     func applicationWillTerminate(_ notification: Notification) {
         checkpointTask?.cancel()
         AppServices.shared.stopStatusItem()
+        AppServices.shared.checkpointStore()
         observers.forEach(NSWorkspace.shared.notificationCenter.removeObserver)
         observers.removeAll()
     }

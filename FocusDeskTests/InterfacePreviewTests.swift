@@ -11,14 +11,23 @@ import Testing
 @Suite("开发界面预览")
 @MainActor
 struct InterfacePreviewTests {
-    @Test("正式身份拒绝预览入口，开发身份在同一导航中打开")
+    @Test("对外发布开关关闭时拒绝预览入口，自用开关或隔离身份在同一导航中打开")
     func identityGate() {
-        let production = WorkbenchNavigation(identity: .production)
-        #expect(!production.canShowPreview)
-        production.showPreview()
-        #expect(production.page == .overview)
-        production.page = .preview
-        #expect(production.page == .overview)
+        let stripped = WorkbenchNavigation(identity: .production, infoPlistFlag: false)
+        #expect(!stripped.canShowPreview)
+        stripped.showPreview()
+        #expect(stripped.page == .overview)
+        stripped.page = .preview
+        #expect(stripped.page == .overview)
+
+        let defaultProduction = WorkbenchNavigation(identity: .production)
+        #expect(!defaultProduction.canShowPreview)
+
+        let personalSingleApp = WorkbenchNavigation(identity: .production, infoPlistFlag: true)
+        #expect(personalSingleApp.canShowPreview)
+        personalSingleApp.showPreview()
+        #expect(personalSingleApp.page == .preview)
+
         let development = WorkbenchNavigation(identity: .development)
         #expect(development.canShowPreview)
         development.showPreview()

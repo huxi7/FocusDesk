@@ -2,12 +2,11 @@
 > L2 | 父级: ../CLAUDE.md
 
 ViewState.swift: 仅为 SwiftUI.State 定义别名，避开 SDK 27 同名宏。
-LifecycleBridge.swift: 装配提醒服务，隔离参数可直开提醒宿主。退出前保存并等待后台备份。
+LifecycleBridge.swift: 装配提醒服务，隔离参数可直开提醒宿主。退出前保存、等待后台备份并截断合并 WAL。
 WindowAttachment.swift: 定位所属窗口；分栏装配后配置约束动画，保留原生侧栏按钮。
 LoginItem.swift: 封装 SMAppService.mainApp；系统状态是唯一事实来源，开关不停留在请求值。
 PresenceMonitor.swift: 从空闲秒数、锁屏、屏幕与会话事件生成在场切换；双时钟跳变后等待新输入。
 StatusItemController.swift: 桥接系统菜单栏按钮与日常浮窗；单独投递非激活提醒，不创建第二个状态项。公开状态项屏幕位置与浮窗可见性变化，供其他浮窗宿主锚定和让位。实现两秒三拍的达成脉冲。按提醒种类回报关闭动作。
-StatusItemLocator.swift: 只读自身唯一 AX 状态项，用主屏高度换算坐标。缺失、歧义或非法矩形返回 nil，不申请权限；当前未接线。
 StatusItemTitle.swift: 生成系统色标题、目标环附件和小尺寸提示圆点。脉冲在高亮态保留强调色，并以选中文字色勾边。开发前缀保持常色。圆点样式的提示色由目标环承担，没有目标环才画圆点。
 GoalRing.swift: 目标环的唯一绘制入口。圆框加从 12 点顺时针填充的扇形，达成为实心。图像按 60 档进度、着色与脉冲帧缓存。脉冲统一取系统强调色。高亮态增加内描边，两条绘制路径同形同色。
 StatusPanel.swift: 提供非激活输入与提醒、仪式、庆祝共用的 SwiftUI 玻璃宿主。正文占满窗口，原生内容层按玻璃圆角裁切，系统绘制单一外投影。日常浮窗由系统承载。

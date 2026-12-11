@@ -56,7 +56,7 @@ struct StatusItemTests {
 
     @Test("辅助功能包含身份，恢复名称按身份隔离")
     func identity() {
-        let identities: [AppIdentity] = [.production, .development, .comparisonLatest, .comparisonCommit]
+        let identities: [AppIdentity] = [.production, .development]
         let names = identities.map { StatusItemTitle.autosaveName(identity: $0) }
         #expect(Set(names).count == identities.count)
         for identity in identities {

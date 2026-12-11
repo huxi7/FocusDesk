@@ -93,18 +93,11 @@ for name, folder, product_type, extension in [
         settings["GENERATE_INFOPLIST_FILE"] = "NO"
         settings["PRODUCT_MODULE_NAME"] = "FocusDesk"
         settings["EXECUTABLE_NAME"] = "FocusDesk"
-        overrides["Debug"] = {
-            "PRODUCT_NAME": quote("FocusDesk Dev"),
-            "PRODUCT_BUNDLE_IDENTIFIER": quote("local.focusdesk.app.dev"),
-        }
     else:
         settings["GENERATE_INFOPLIST_FILE"] = "YES"
         if name == "FocusDeskTests":
             settings["TEST_HOST"] = '"$(BUILT_PRODUCTS_DIR)/FocusDesk.app/Contents/MacOS/FocusDesk"'
             settings["BUNDLE_LOADER"] = '"$(TEST_HOST)"'
-            overrides["Debug"] = {
-                "TEST_HOST": quote("$(BUILT_PRODUCTS_DIR)/FocusDesk Dev.app/Contents/MacOS/FocusDesk"),
-            }
         else:
             settings["TEST_TARGET_NAME"] = "FocusDesk"
         proxy = obj("proxy" + name, {"isa": "PBXContainerItemProxy", "containerPortal": project_id, "proxyType": "1", "remoteGlobalIDString": app_target, "remoteInfo": "FocusDesk"})
@@ -136,27 +129,26 @@ scheme_dir = PROJECT / "xcshareddata" / "xcschemes"
 scheme_dir.mkdir(parents=True, exist_ok=True)
 
 
-def reference(name, extension, development=False):
-    product_name = "FocusDesk Dev" if development and name == "FocusDesk" else name
-    return f'<BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="{uid("target" + name)}" BuildableName="{product_name}.{extension}" BlueprintName="{name}" ReferencedContainer="container:FocusDesk.xcodeproj"/>'
+def reference(name, extension):
+    return f'<BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="{uid("target" + name)}" BuildableName="{name}.{extension}" BlueprintName="{name}" ReferencedContainer="container:FocusDesk.xcodeproj"/>'
 
 
 scheme = f'''<?xml version="1.0" encoding="UTF-8"?>
 <!--
 [INPUT]: scripts/generate_project.py 与工程目标。
-[OUTPUT]: Debug 开发运行和测试、Release 日常归档。
+[OUTPUT]: 统一 FocusDesk 应用的调试、隔离测试与归档方案。
 [POS]: 共享构建方案；测试参数隔离数据。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 -->
 <Scheme LastUpgradeVersion="2600" version="1.3">
 <BuildAction parallelizeBuildables="YES" buildImplicitDependencies="YES"><BuildActionEntries>
-<BuildActionEntry buildForTesting="YES" buildForRunning="YES" buildForProfiling="YES" buildForArchiving="YES" buildForAnalyzing="YES">{reference("FocusDesk", "app", development=True)}</BuildActionEntry>
+<BuildActionEntry buildForTesting="YES" buildForRunning="YES" buildForProfiling="YES" buildForArchiving="YES" buildForAnalyzing="YES">{reference("FocusDesk", "app")}</BuildActionEntry>
 </BuildActionEntries></BuildAction>
 <TestAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.IDEFoundation.Launcher.LLDB" shouldUseLaunchSchemeArgsEnv="NO"><CommandLineArguments><CommandLineArgument argument="--ui-testing" isEnabled="YES"/></CommandLineArguments><Testables>
 <TestableReference skipped="NO">{reference("FocusDeskTests", "xctest")}</TestableReference>
 <TestableReference skipped="NO">{reference("FocusDeskUITests", "xctest")}</TestableReference>
 </Testables></TestAction>
-<LaunchAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.IDEFoundation.Launcher.LLDB" launchStyle="0" useCustomWorkingDirectory="NO" ignoresPersistentStateOnLaunch="NO" debugDocumentVersioning="YES" debugServiceExtension="internal" allowLocationSimulation="YES"><BuildableProductRunnable runnableDebuggingMode="0">{reference("FocusDesk", "app", development=True)}</BuildableProductRunnable></LaunchAction>
+<LaunchAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.IDEFoundation.Launcher.LLDB" launchStyle="0" useCustomWorkingDirectory="NO" ignoresPersistentStateOnLaunch="NO" debugDocumentVersioning="YES" debugServiceExtension="internal" allowLocationSimulation="YES"><BuildableProductRunnable runnableDebuggingMode="0">{reference("FocusDesk", "app")}</BuildableProductRunnable></LaunchAction>
 <ProfileAction buildConfiguration="Release" shouldUseLaunchSchemeArgsEnv="YES" savedToolIdentifier="" useCustomWorkingDirectory="NO" debugDocumentVersioning="YES"><BuildableProductRunnable runnableDebuggingMode="0">{reference("FocusDesk", "app")}</BuildableProductRunnable></ProfileAction>
 <AnalyzeAction buildConfiguration="Debug"/>
 <ArchiveAction buildConfiguration="Release" revealArchiveInOrganizer="YES"/>

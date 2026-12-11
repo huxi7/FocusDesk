@@ -16,27 +16,40 @@ enum FocusPresentation {
         snapshot.categories.first { $0.id == id }?.name ?? "未分类"
     }
 
+    private struct StyleFormat: Hashable {
+        let timeZone: TimeZone
+        let dateStyle: UInt
+        let timeStyle: UInt
+    }
+
+    @MainActor private static var styledFormatters: [StyleFormat: DateFormatter] = [:]
+
+    @MainActor
+    private static func styledFormatter(timeZone: TimeZone, date: DateFormatter.Style, time: DateFormatter.Style) -> DateFormatter {
+        let key = StyleFormat(timeZone: timeZone, dateStyle: date.rawValue, timeStyle: time.rawValue)
+        if let cached = styledFormatters[key] { return cached }
+        let formatter = DateFormatter()
+        formatter.locale = .current
+        formatter.timeZone = timeZone
+        formatter.dateStyle = date
+        formatter.timeStyle = time
+        styledFormatters[key] = formatter
+        return formatter
+    }
+
+    @MainActor
     static func date(_ value: Date, timeZone: TimeZone, time: Bool = false) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = .current
-        formatter.timeZone = timeZone
-        formatter.dateStyle = .medium
-        formatter.timeStyle = time ? .medium : .none
-        return formatter.string(from: value)
+        styledFormatter(timeZone: timeZone, date: .medium, time: time ? .medium : .none).string(from: value)
     }
 
+    @MainActor
     static func time(_ value: Date, timeZone: TimeZone) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = .current
-        formatter.timeZone = timeZone
-        formatter.dateStyle = .none
-        formatter.timeStyle = .medium
-        return formatter.string(from: value)
+        styledFormatter(timeZone: timeZone, date: .none, time: .medium).string(from: value)
     }
 
+    @MainActor
     static func range(_ start: Date, _ end: Date, timeZone: TimeZone) -> String {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
+        let calendar = TimeMath.calendar(timeZone: timeZone)
         if calendar.isDate(start, inSameDayAs: end) {
             return "\(date(start, timeZone: timeZone))  \(time(start, timeZone: timeZone)) — \(time(end, timeZone: timeZone))"
         }

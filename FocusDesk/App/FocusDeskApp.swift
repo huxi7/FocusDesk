@@ -45,7 +45,7 @@ struct FocusDeskApp: App {
         .defaultSize(width: 980, height: 650)
         .windowToolbarStyle(.unified)
         .defaultLaunchBehavior(ProcessInfo.processInfo.arguments.contains("--show-workbench")
-            || (AppIdentity.current.supportsInterfacePreview && ProcessInfo.processInfo.arguments.contains("--show-interface-preview")) ? .presented : .suppressed)
+            || (AppIdentity.currentShowsInterfacePreview && ProcessInfo.processInfo.arguments.contains("--show-interface-preview")) ? .presented : .suppressed)
         .commands { WorkbenchCommands(services: services) }
 
         Window("\(AppIdentity.current.displayName) 测试面板", id: "test-panel") {
@@ -79,7 +79,7 @@ private struct WorkbenchCommands: Commands {
         CommandMenu("工作台") {
             Button("打开工作台", action: openWorkbench)
                 .keyboardShortcut("1", modifiers: .command)
-            if AppIdentity.current.supportsInterfacePreview {
+            if AppIdentity.currentShowsInterfacePreview {
                 Button("界面预览") { navigation.showPreview(); openWorkbench() }
             }
         }

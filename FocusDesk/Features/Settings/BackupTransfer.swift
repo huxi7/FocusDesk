@@ -51,11 +51,8 @@ final class BackupTransfer {
     }
 
     private var exportDate: String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = FocusPresentation.timeZone(for: controller.snapshot)
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: controller.now)
+        FocusPresentation.dayLabel(controller.now, timeZone: FocusPresentation.timeZone(for: controller.snapshot),
+                                   format: "yyyy-MM-dd")
     }
 
     // MARK: - 恢复

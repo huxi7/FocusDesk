@@ -29,6 +29,7 @@ extension ReminderEngine {
         startBaseline = now
         facts = ReminderDayFacts(snapshot: snapshot, now: now)
         cachedSessions = snapshot.sessions
+        cachedHiddenRecents = snapshot.hiddenRecentSessionIDs
         cachedCategories = snapshot.dailyGoal?.categoryIDs
         let entry = ledgerHistory[today]
         round = entry?.activeRound.flatMap { restoreRound($0, now: now) }

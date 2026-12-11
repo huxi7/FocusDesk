@@ -1,10 +1,10 @@
 # Persistence/
 > L2 | 父级: ../CLAUDE.md
 
-SQLiteConnection.swift: 封装系统 SQLite3；参数绑定与严格字段解码，失败回滚。
+SQLiteConnection.swift: 封装系统 SQLite3；参数绑定、严格字段解码、失败回滚与 WAL 截断检查点。
 SQLiteSchema.swift: 定义 V5 六表结构；V1–V4 单事务升级并补分类颜色，旧库原子补齐账本与最近事项列；完整快照校验先于提交。
 SQLitePlanStorage.swift: 在调用方事务内读写目标、倒计时、提醒、账本、最近事项标记和仪式状态 JSON；迁移补齐旧目标字段。
-SQLiteSessionStore.swift: 一致读取完整 V5 快照，主线程差量写入；事务提交成功后更新已保存快照。
+SQLiteSessionStore.swift: 一致读取完整 V5 快照，主线程差量写入；事务提交成功后更新已保存快照，正常退出前合并 WAL。
 AppPaths.swift: 按 AppIdentity 隔离数据库与备份；日常版沿用原目录。
 BackupService.swift: 主线程门面；提交后排队，同一统计日只写最新一份；保护、导出、读取以 async 交给后台；发布最近成功与错误。
 BackupArchive.swift: actor 串行执行全部文件操作；验证后原子替换，热路径只比较进程内记录，新建当日文件后才轮换。

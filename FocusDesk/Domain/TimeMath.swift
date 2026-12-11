@@ -38,11 +38,12 @@ enum TimeMath {
             }
             return (session, seconds, session.segments.lazy.map(\.startedAt).min() ?? session.createdAt)
         }.sorted { $0.start > $1.start }
+        let categoryNames = Dictionary(snapshot.categories.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         var totals: [String: CategoryTotal] = [:]
         for row in rows {
             let session = row.session
             let key = session.categoryID?.uuidString ?? "uncategorized"
-            let name = snapshot.categories.first { $0.id == session.categoryID }?.name ?? "未分类"
+            let name = session.categoryID.flatMap { categoryNames[$0] } ?? "未分类"
             var entry = totals[key] ?? CategoryTotal(categoryID: session.categoryID, name: name, duration: 0)
             entry.duration += row.seconds
             totals[key] = entry

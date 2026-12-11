@@ -13,9 +13,10 @@ enum DevelopmentSample {
         let boundary = DayBoundary(timeZone: timeZone, startHour: dayStartHour)
         let today = boundary.day(containing: now)
         let created = boundary.start(of: today.adding(days: 1 - dayCount))
-        let categories = ["数学", "英语", "开发", "阅读", "复盘"].map {
+        var categories = ["数学", "英语", "开发", "阅读", "复盘"].map {
             CategoryRecord(name: $0, createdAt: created, updatedAt: created)
         }
+        CategoryPalette.assignMissing(&categories)
         var snapshot = WorkspaceSnapshot(exportedAt: now, timeZoneIdentifier: timeZone.identifier,
                                          dayStartHour: dayStartHour, categories: categories)
         var random = SampleRandom()
@@ -85,7 +86,6 @@ enum DevelopmentSample {
         }
         addRecentSession(to: &snapshot, now: now, boundary: boundary, random: &random)
         snapshot.dailyGoal = DailyGoal(targetSeconds: 6 * 3600, floorSeconds: 2 * 3600, endOfDayMinutes: 23 * 60 + 30)
-        snapshot.nextFirstTask = NextFirstTask(day: today.adding(days: 1), title: "高数错题复盘 · 微分近似与误差")
         snapshot.countdowns = [
             countdown("高数阶段测验", today: today, start: -25, target: 12),
             countdown("英语四级 · 第二轮真题", today: today, start: -62, target: 32),

@@ -134,22 +134,14 @@ private enum PreviewEditor: Identifiable {
 
 private struct MenuBarSettingsPreview: View {
     @ViewState private var form: SettingsForm
-    @ViewState private var paceLayout = PaceSettings.Layout.refined
 
     init(controller: SessionController) {
         _form = ViewState(initialValue: SettingsForm(controller: controller))
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
-            Picker("配速界面", selection: $paceLayout) {
-                ForEach(PaceSettings.Layout.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-            }
-            .pickerStyle(.segmented).fixedSize()
-            .accessibilityIdentifier("preview.paceLayout")
-            MenuBarSettings(form: form, showsPaceDetails: true, paceLayout: paceLayout)
-        }
-        .groupBoxStyle(FocusGroupBoxStyle())
+        MenuBarSettings(form: form, showsPaceDetails: true)
+            .groupBoxStyle(FocusGroupBoxStyle())
     }
 }
 

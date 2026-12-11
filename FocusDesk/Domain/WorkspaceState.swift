@@ -23,7 +23,7 @@ final class WorkspaceState {
     var errorMessage: String?
     var backupService: (any SnapshotBackup)?
     @ObservationIgnored private let store: any SessionStore
-    @ObservationIgnored private let logger = Logger(subsystem: "local.focusdesk.app", category: "Workspace")
+    @ObservationIgnored private let logger = Logger(subsystem: AppIdentity.subsystem, category: "Workspace")
 
     init(store: any SessionStore) throws {
         self.store = store

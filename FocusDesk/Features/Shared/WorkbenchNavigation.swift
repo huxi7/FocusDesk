@@ -32,12 +32,18 @@ enum PlanEditorTarget: Identifiable {
 
 @Observable @MainActor
 final class WorkbenchNavigation {
-    private let identity: AppIdentity
+    private let allowsPreview: Bool
     private var selectedPage: WorkbenchPage = .overview
     var notice: String?
-    var canShowPreview: Bool { identity.supportsInterfacePreview }
+    var canShowPreview: Bool { allowsPreview }
 
-    init(identity: AppIdentity = .current) { self.identity = identity }
+    init(allowsPreview: Bool = AppIdentity.currentShowsInterfacePreview) {
+        self.allowsPreview = allowsPreview
+    }
+
+    init(identity: AppIdentity, infoPlistFlag: Bool? = nil) {
+        self.allowsPreview = identity.supportsInterfacePreview(infoPlistFlag: infoPlistFlag)
+    }
     var page: WorkbenchPage {
         get { selectedPage }
         set {

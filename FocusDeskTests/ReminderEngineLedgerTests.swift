@@ -272,4 +272,15 @@ struct ReminderEngineLedgerTests {
         #expect(rig.advance(3600).compactMap(\.panel).isEmpty)
         #expect(rig.engine.statistics.ignoredRounds == 1)
     }
+
+    @Test("恢复账本同步已移除的最近事项集合，避免重启首轮误重算")
+    func restoreLedgerSyncsHiddenRecentsCache() throws {
+        var rig = ReminderEngineHarness(paused: false)
+        let hidden = endedSession(title: "已移除事项", start: rig.now.addingTimeInterval(-7200), end: rig.now.addingTimeInterval(-3600))
+        rig.snapshot.sessions = [hidden]
+        rig.snapshot.hiddenRecentSessionIDs = [hidden.id]
+        try rig.restart(ledger: [])
+        #expect(rig.engine.cachedHiddenRecents == [hidden.id])
+        #expect(rig.engine.facts?.latestTitle == nil)
+    }
 }

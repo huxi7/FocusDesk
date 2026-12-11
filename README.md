@@ -16,13 +16,9 @@ Swift 6 · SwiftUI · Observation · SQLite。最低 macOS 26.0。
 ## 使用
 
 日常打开 `/Applications/FocusDesk.app`，应用入口在菜单栏。
-安装副本已通过 LaunchServices 注册。
-Spotlight 通常会在系统索引收录后显示 `FocusDesk`。
-项目里的 `build/FocusDesk Dev.app` 是开发版。
-开发版在 Spotlight、菜单栏和窗口中带有 Dev 标记。
-开发版使用独立数据库和备份，可以与日常版同时打开。
-已有专注记录继续由日常版使用，开发版从空记录开始。
-显式测试参数仍可切换至内存或指定测试目录。
+应用统一为单一日常版本 `FocusDesk`，使用 `~/Library/Application Support/FocusDesk/` 真实学习库。
+侧栏底部、设置上方保留“界面预览”（由 Info.plist 的 `FocusDeskShowsPreview` 控制），预览使用纯内存示例，绝不触碰真实数据库；未来需要对外分享时执行 `scripts/build.sh --public` 即可一键剥离预览。
+未打包的命令行运行和测试进程自动回落隔离目录；显式 `--test-data-directory` 参数也可启动独立沙盒。
 
 打开浮窗后光标已在事项名称里。输入具体事项，选择可选分类，然后开始正向计时。
 暂停和继续属于同一条记录。结束后可从最近事项开始下一条记录。
@@ -134,30 +130,27 @@ Spotlight 通常会在系统索引收录后显示 `FocusDesk`。
 菜单栏变色时，悬停说明显示原因。
 调整统计时区、日界、收工或目标分类后重新计算分界。
 
-## 构建
+## 构建与日常更新
 
 构建使用独立 Command Line Tools，无需完整 Xcode。
 当前脚本通过 xcrun 选择已安装 SDK，本轮为 macOS 27.2；部署目标仍为 macOS 26.0。
 构建与链接使用相同 SDK，打包前检查 Mach-O 标识。
 当前 CLT 缺少 SDK 27 的 SwiftUIMacros 插件，ViewState 别名复用系统 State 属性包装器。
 
+日常周末迭代只需三条命令：
+
 ```sh
 cd /Users/link/Desktop/timer
-scripts/test-core.sh
-scripts/build.sh
-open "build/FocusDesk Dev.app"
+scripts/check.sh      # 全部测试 + 图标校验 + GEB 规范闸门 + 120 日示例校验 + 打包验签
+scripts/deploy.sh     # 安全更新 /Applications/FocusDesk.app（保护活跃计时、先做 SQLite 快照备份、原子替换并重开）
+scripts/sandbox.sh --seeded --workbench  # 需要高风险实验时，在 /tmp 隔离沙盒启动 120 日示例（不碰真实库）
 ```
 
-`scripts/build.sh` 默认生成开发版；`development` 和 `dev` 等价。
-构建只更新产物，不退出或重启当前进程。新代码需重新打开开发版后生效。
-有运行、暂停或待恢复的记录时，先由用户结束或核对，再重开。
-需要更新日常版时，执行 `scripts/build.sh production`。
-日常版产物位于 `build/production.noindex/FocusDesk.app`。
-noindex 目录避免 Spotlight 再收录一份同名日常版。
-退出 FocusDesk 后，再把该产物复制到“应用程序”覆盖安装副本。
-不要把开发版改名为 FocusDesk；应用身份由 Bundle ID 决定。
-记录保存在 Application Support，替换应用本体不会清空数据库。
-两种构建共用源码，均使用 release 优化；开发身份不由优化等级决定。
+`scripts/build.sh` 默认生成自用版 `build/staging.noindex/FocusDesk.app`（含界面预览）。
+需要对外发布干净版本时，执行 `scripts/build.sh --public`，产物位于 `build/public.noindex/FocusDesk.app`（已剥离界面预览）。
+`noindex` 目录避免 Spotlight 重复索引。
+`scripts/deploy.sh` 检测到正在计时会主动拦截（传 `--yes` 可优雅暂停后继续），并在替换前自动生成 `Backups/pre-upgrade-*.sqlite` 保护快照（保留最近 5 份），只替换应用本体，绝不改写数据库、设置与每日备份。
+`scripts/sandbox.sh` 支持 `--empty`、`--seeded`（120 日模拟历史）与 `--copy-live`（只读复制真实库快照到 `/tmp` 实验）。
 脚本输出 Apple Silicon 原生应用，并添加本地 ad-hoc 签名。
 它没有 Developer ID 签名、公证、App Store 发布或自动更新。
 当前工程未启用 App Sandbox；启用后路径由系统重定向到容器。
@@ -166,8 +159,6 @@ noindex 目录避免 Spotlight 再收录一份同名日常版。
 SDK 在其他位置时，用 `FOCUSDESK_SDK` 指定已安装路径。
 卸载完整 Xcode 不影响这条构建路线；保留 `/Library/Developer/CommandLineTools`。
 具体测试和运行证据见 [验收记录](docs/VERIFICATION.md)。
-2026-11-13 调查未证实全局系统悬停根因，未排除全部遮挡或事件原因。
-StatusItemLocator 已实现但未接线；位置查询有时为 nil，本次不依赖它、不做光点汇聚。
 
 ## 图标
 
@@ -201,15 +192,12 @@ XCUITest 使用 `--ui-testing --show-test-panel`，隔离业务数据。
 原生状态项测试按 `--filter StatusItemNativeTests` 单独执行，避免其他套件争用窗口。
 正常运行不传测试参数。
 
-## 开发示例
+## 沙盒示例
 
-Dev 示例覆盖最近 120 个统计日，记录备注标有“模拟数据”。
+沙盒示例覆盖最近 120 个统计日，记录备注标有“模拟数据”，分类按 V5 色板配色。
 样本含连续学习进度、休息日、晚开工、暂停、跨夜与少量补记。
-独立工具 `scripts/seed-dev.sh --verify` 验证两个时区、五个时刻、三个日界。
-`--write-empty-dev` 仅允许在 Dev 退出且数据库为空时写入。
-空库填充写入前生成保护备份，不触及正式库，也不会每次启动自动添加。
-显式 `--replace-dev` 清空重写开发库，不创建备份；运行前必须退出 Dev。
-重置连同目标、倒计时、到达与提醒状态一起替换，正式库始终独立。
+独立工具 `scripts/seed-dev.sh --verify` 验证两个时区、五个时刻、三个日界共 30 组 V5 快照往返。
+`scripts/sandbox.sh --seeded` 会在 `/tmp` 隔离目录中写入 120 日示例并以独立进程启动 FocusDesk，硬拒绝写入真实学习库。
 
 ## 数据与备份
 

@@ -311,6 +311,24 @@ struct PersistenceTests {
         #expect(try second.load().sessions.isEmpty)
     }
 
+    @Test("退出前 WAL 合并将日志落回主库并截断 WAL 文件，保留完整快照")
+    func walCheckpointTruncatesLogAndPreservesSnapshot() throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("Workspace.sqlite")
+        let walURL = URL(fileURLWithPath: url.path + "-wal")
+        let now = testDate("2026-10-01T12:00:00Z")
+        let expected = completeSnapshot(now: now)
+        let store = try SQLiteSessionStore(url: url)
+        try store.save(expected)
+        let sizeBefore = (try? FileManager.default.attributesOfItem(atPath: walURL.path)[.size] as? Int) ?? 0
+        #expect(sizeBefore > 0)
+        store.checkpointWAL()
+        let sizeAfter = (try? FileManager.default.attributesOfItem(atPath: walURL.path)[.size] as? Int) ?? 0
+        #expect(sizeAfter == 0)
+        #expect(try SQLiteSessionStore(url: url).load() == expected)
+    }
+
     // MARK: - 完整持久化样本
 
     private func completeSnapshot(now: Date) -> WorkspaceSnapshot {

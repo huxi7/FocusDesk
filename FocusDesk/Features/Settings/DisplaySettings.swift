@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 SettingsForm、MenuBarPreview、PaceSettings、LoginItemSetting 与共享设置控件。
- * [OUTPUT]: 提供显示分区和共用的菜单栏卡片。开发预览可传入配速样式。
+ * [OUTPUT]: 提供显示分区和共用的菜单栏卡片。
  * [POS]: 显示分区将菜单栏与启动分成两张卡片。菜单栏预览放在首行，设置使用并排排布。
  *        登录项从系统回读，失败文案只出现在登录项所在行。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -51,7 +51,6 @@ struct DisplaySettings: View {
 struct MenuBarSettings: View {
     let form: SettingsForm
     var showsPaceDetails = false
-    var paceLayout: PaceSettings.Layout = .refined
 
     private var preferences: ReminderPreferences { form.controller.snapshot.reminderPreferences }
 
@@ -89,7 +88,7 @@ struct MenuBarSettings: View {
                     }.accessibilityIdentifier("settings.alertStyle")
                 }
                 Divider()
-                PaceSettings(form: form, layout: paceLayout, showsDetails: showsPaceDetails)
+                PaceSettings(form: form, showsDetails: showsPaceDetails)
             }.pickerStyle(.menu).labelsHidden()
         } label: { Text("菜单栏") }
     }

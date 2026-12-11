@@ -16,7 +16,7 @@ final class BackupService: SnapshotBackup {
     /// 实际写盘的每日备份次数；验收用它核对排队合并。
     @ObservationIgnored private(set) var writeCount = 0
 
-    private static let logger = Logger(subsystem: "FocusDesk", category: "Backup")
+    private static let logger = Logger(subsystem: AppIdentity.subsystem, category: "Backup")
     @ObservationIgnored private let archive: BackupArchive
     /// 待写入的每日快照。同一统计日只留最新一份；跨日界的快照各自保留，前一天的最终状态不丢。
     @ObservationIgnored private var pending: [PendingDaily] = []

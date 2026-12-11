@@ -9,7 +9,7 @@ import OSLog
 
 @MainActor
 final class SQLiteSessionStore: SessionStore {
-    private static let logger = Logger(subsystem: "FocusDesk", category: "Persistence")
+    private static let logger = Logger(subsystem: AppIdentity.subsystem, category: "Persistence")
     private let connection: SQLiteConnection
     private var committedSnapshot: WorkspaceSnapshot?
     private var committedDataVersion: Int64?
@@ -73,6 +73,12 @@ final class SQLiteSessionStore: SessionStore {
             committedSnapshot = snapshot
             committedDataVersion = version
         } catch { throw Self.storageError(error, operation: "无法写入本地数据库") }
+    }
+
+    /// 正常退出前尽力合并并截断 WAL，保持主库紧凑；失败不影响已提交数据。
+    func checkpointWAL() {
+        do { try connection.checkpointWAL() }
+        catch { _ = Self.storageError(error, operation: "WAL 合并未完成") }
     }
 
     // MARK: - 一致性值快照

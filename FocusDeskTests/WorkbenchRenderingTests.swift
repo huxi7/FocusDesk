@@ -232,11 +232,6 @@ struct WorkbenchRenderingTests {
             let size = NSSize(width: 460, height: 640)
             try await render(content, size: size, scheme: .light,
                              at: output.appendingPathComponent("pace-\(mode).png"))
-            let original = SettingsPage {
-                MenuBarSettings(form: SettingsForm(controller: controller), showsPaceDetails: true, paceLayout: .original)
-            }.groupBoxStyle(FocusGroupBoxStyle())
-            try await render(original, size: size, scheme: .light,
-                             at: output.appendingPathComponent("pace-original-\(mode).png"))
         }
         try await render(DailyGoalEditor(controller: controller, plan: plan),
                          size: NSSize(width: FocusDesign.editorWidth, height: 540), scheme: .light,

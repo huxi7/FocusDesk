@@ -28,15 +28,20 @@ final class AppServices {
     @ObservationIgnored private var celebrationCard: CelebrationCardHost?
     /// 开发预览的提醒试播宿主。与真实提醒外壳分开，真实求值收不走它，它也不回报动作。
     @ObservationIgnored var reminderTrial: StatusItemController?
+    @ObservationIgnored private var activeStore: SQLiteSessionStore?
 
-    /// 开发预览走真实宿主；庆祝同时脉冲，仪式只收起不保存，提醒的计时动作落在示例工作区。正式身份不提供。
+    /// 界面预览走真实宿主；庆祝同时脉冲，仪式只收起不保存，提醒的计时动作落在示例工作区。关闭预览开关时不提供。
     var previewFeedbackActions: PreviewFeedbackActions? {
-        guard AppIdentity.current.supportsInterfacePreview else { return nil }
+        guard AppIdentity.currentShowsInterfacePreview else { return nil }
         return PreviewFeedbackActions(
             celebrate: { [weak self] in self?.feedback?.presentCelebration($0) },
             ritual: { [weak self] in self?.ritualPanel?.presentPreview($0) },
             reminder: { [weak self] in self?.presentReminderPanelTrial($0, controller: $1, navigation: $2) },
             stopReminder: { [weak self] in self?.stopReminderTrial() })
+    }
+
+    func checkpointStore() {
+        activeStore?.checkpointWAL()
     }
 
     func stopReminderTrial() {
@@ -70,18 +75,19 @@ final class AppServices {
                 ? FileManager.default.temporaryDirectory.appendingPathComponent("FocusDesk-UI-\(UUID().uuidString)") : nil)
             let backup = try BackupService(directory: directory)
             controller.backupService = backup
+            self.activeStore = store
             self.backup = backup
             self.controller = controller
             self.plan = FocusPlanController(workspace: controller.workspace, now: { controller.now })
             navigation.selectedDate = controller.now
-            if AppIdentity.current.supportsInterfacePreview && arguments.contains("--show-interface-preview") { navigation.showPreview() }
+            if AppIdentity.currentShowsInterfacePreview && arguments.contains("--show-interface-preview") { navigation.showPreview() }
             startupError = nil
             if !controller.snapshot.sessions.isEmpty || !controller.snapshot.countdowns.isEmpty || controller.snapshot.dailyGoal != nil {
                 backup.schedule(controller.snapshot, at: controller.now)
             }
             if statusItem != nil { startReminders() }
         } catch {
-            Logger(subsystem: "local.focusdesk.app", category: "Startup").error("本地存储启动失败，保留原文件。")
+            Logger(subsystem: AppIdentity.subsystem, category: "Startup").error("本地存储启动失败，保留原文件。")
             startupError = "无法打开本地数据。原始文件已保留。\n\(error.localizedDescription)"
         }
     }

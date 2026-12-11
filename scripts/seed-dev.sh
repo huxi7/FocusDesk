@@ -1,7 +1,7 @@
 #!/bin/bash
-# [INPUT]: 业务源文件、seed-sample.swift、toolchain.sh 与显式写入参数。
-# [OUTPUT]: 独立编译的 Dev 模拟数据工具；空库填充或无备份重置。
-# [POS]: 不装入正式应用；工具仅访问 Dev，拒绝并发进程。
+# [INPUT]: 业务源文件、seed-sample.swift、toolchain.sh 与校验或隔离目录参数。
+# [OUTPUT]: 独立编译的 120 日沙盒示例工具；验证样本或写入指定隔离目录。
+# [POS]: 不装入正式应用；拒绝写入真实学习库目录。
 # [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 set -euo pipefail
 PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"

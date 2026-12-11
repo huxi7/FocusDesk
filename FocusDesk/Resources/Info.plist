@@ -21,6 +21,7 @@
     <key>CFBundleVersion</key><string>37</string>
     <key>LSMinimumSystemVersion</key><string>26.0</string>
     <key>LSUIElement</key><true/>
+    <key>FocusDeskShowsPreview</key><true/>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSHumanReadableCopyright</key><string>FocusDesk contributors</string>
 </dict>
