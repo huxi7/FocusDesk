@@ -2,7 +2,7 @@
 > L2 | 父级: ../CLAUDE.md
 
 ViewState.swift: 仅为 SwiftUI.State 定义别名，避开 SDK 27 同名宏。
-LifecycleBridge.swift: 装配提醒服务，隔离参数可直开提醒宿主。退出前保存、等待后台备份并截断合并 WAL。
+LifecycleBridge.swift: 装配提醒服务，隔离参数可直开提醒宿主。退出前保存、等待备份并合并 WAL。写入冲突时可选择保留磁盘数据并退出。
 WindowAttachment.swift: 定位所属窗口；分栏装配后配置约束动画，保留原生侧栏按钮。
 LoginItem.swift: 封装 SMAppService.mainApp；系统状态是唯一事实来源，开关不停留在请求值。
 PresenceMonitor.swift: 从空闲秒数、锁屏、屏幕与会话事件生成在场切换；双时钟跳变后等待新输入。

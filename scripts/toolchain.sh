@@ -7,7 +7,7 @@ set -euo pipefail
 export DEVELOPER_DIR="${FOCUSDESK_DEVELOPER_DIR:-/Library/Developer/CommandLineTools}"
 FOCUSDESK_SDK="${FOCUSDESK_SDK:-$(/usr/bin/xcrun --sdk macosx --show-sdk-path)}"
 if [ ! -d "$FOCUSDESK_SDK" ]; then
-  echo "找不到 macOS SDK：$FOCUSDESK_SDK。请通过 FOCUSDESK_SDK 指定已安装的 SDK。" >&2
+  echo "找不到 macOS SDK：${FOCUSDESK_SDK}。请通过 FOCUSDESK_SDK 指定已安装的 SDK。" >&2
   exit 1
 fi
 FOCUSDESK_SWIFT="$(/usr/bin/xcrun --find swift)"

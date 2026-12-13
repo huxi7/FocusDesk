@@ -3,12 +3,12 @@
 
 build.sh: 核对 SDK 和图标摘要，装配分层资源并签名输出唯一 FocusDesk.app；默认开启界面预览，--public 剥离预览。
 check.sh: 统一质量硬闸门；串联核心测试、图标摘要、GEB 结构校验、120 日示例校验与发布包构建。
-check_geb.py: 校验全仓 L3 头部、L2 成员同构、生产文件行数上限与统一日志子系统。
+check_geb.py: 校验全仓 L3 头部、L2 成员同构、生产文件行数、日志与 Bash 变量边界。
 deploy.sh: 一键安全更新 /Applications/FocusDesk.app；先测后构、保护活跃计时、升级前 SQLite 快照备份、原子替换并验签重开。
 generate_project.py: 生成含预编译图标的统一 FocusDesk Xcode 工程与测试方案。
 icon-build.yml: 私有图标构建仓库的工作流模板；选择最新已安装 Xcode。
 native-icon.py: 编译或校验图标；向应用包写入分层图标资源。
-sandbox.sh: 以 --test-data-directory 在 /tmp 启动隔离 FocusDesk 进程；支持空库、120 日示例与真实库只读副本。
+sandbox.sh: 以 --test-data-directory 在独立临时目录启动隔离 FocusDesk 进程；支持空库、120 日示例与真实库只读副本。
 seed-dev.sh: 编译独立 120 日示例工具；验证样本或写入指定隔离沙盒目录。
 seed-dev.swift: 校验 30 组 V5 快照或写入隔离目录；硬拒绝写入真实学习库。
 seed-sample.swift: 生成 120 日学习进度、V5 分类配色、变动节奏、暂停与跨夜片段、到达和计划；不连接存储。

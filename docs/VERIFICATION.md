@@ -1,4 +1,11 @@
-# 阶段收尾验收 · 2026-11-20
+# FocusDesk 验收记录
+
+## 0.4.5（41）· 2026-12-13
+
+- 对照 `01645bd`，`FocusDesk/Features` 和 `FocusDeskApp.swift` 无差异。日常安装包通过严格验签，已打开原工作区。升级前快照与启动后的记录、片段、分类、倒计时和偏好一致。
+- `scripts/test-core.sh` 报告 48 个套件、503 项，25 项按条件跳过，零失败。临时库覆盖 V5 扩展列、检查点双时间戳回滚、跨连接冲突与写入锁。
+- `FOCUSDESK_PERFORMANCE=1 scripts/test-core.sh --skip-build --filter checkpointPerformance` 使用调试构建。五万条历史加一条运行记录，预热后测量 31 次检查点。中位数 0.083 毫秒，P95 为 0.133 毫秒，重开快照一致。该数字只覆盖计时检查点。
+- 未在实际学习库启动测试计时，未运行完整 Xcode 界面测试。
 
 ## 2026-11-23 概览补充
 

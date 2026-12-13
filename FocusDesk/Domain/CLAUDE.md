@@ -8,7 +8,7 @@ CategoryTotals.swift: 按统计日裁切片段，派生每个分类的累计投�
 FocusHistory.swift: 为仪式与庆祝扫描逐日历史，派生档位、保底连续天数与当日名次。FocusYardstick 向概览提供与筛选同范围的当前目标。
 RitualRule.swift: 判断日结束仪式到期与达成庆祝。收工钟点已到、当天有专注且无未结束记录时，今日仪式具备资格。
 FeedbackContract.swift: 定义庆祝与仪式事实、三个呈现协议和试播占用状态。庆祝只含事实，首次与里程碑只多一行文案。
-WorkspaceState.swift: 持有唯一快照；统一提交、错误与备份。成功替换更新标识，检查点不刷新备份。
+WorkspaceState.swift: 持有唯一快照；按基线提交快照，独立推进计时检查点。成功替换更新标识，检查点不刷新备份。
 DayBoundary.swift: 定义公历日期 CalendarDay 与统计日界 DayBoundary；统计日的唯一实现。
 FocusPlan.swift: 定义每日目标与公历倒计时；计算日期流逝进度。倒计时的今天由调用方按统计日传入。
 FocusPlanController.swift: 从共享快照保存目标、置顶和归档。
@@ -22,12 +22,12 @@ ReminderPresence.swift: 保存已观察在场区间。回溯离场时扣除误�
 ReminderPresentation.swift: 从片段派生当日事实，从可见最近事项取开工建议。提供菜单栏配速呈现与收工卡文案。
 ReviewInsights.swift: 按统计日交集派生单日片段、聚合事项、峰值小时与上一同期总量。
 ReviewSummary.swift: 按统计日计算七日汇总，周从周一的日界开始；摘要沿用日期和分类范围。
-SessionStore.swift: 定义存储、备份能力边界和统一错误。
+SessionStore.swift: 定义快照存储、计时检查点、备份协议与写入冲突错误。
 FocusClock.swift: 注入墙上时间与包含睡眠的持续时间。
 TimeMath.swift: 按统计日区间做单次片段交集，供记录筛选与分类累计复用；calendar 只做钟点计算。
 SnapshotValidator.swift: 校验状态、引用、颜色令牌与重叠，未来校验容忍 1 毫秒序列化误差。
 SnapshotCodec.swift: 编解码版本化 JSON；冻结导出副本。
-SessionController.swift: 维护计时状态机与开始草稿；提交交回 WorkspaceState。
+SessionController.swift: 维护计时状态机与开始草稿。按运行标识请求 WorkspaceState 推进检查点。
 SessionEditing.swift: 统一提交补记、修正、日界、分类颜色与提醒事实；分类删除要求无记录引用且不在每日目标范围内；仪式账本只前进不后退；恢复核对完整保护基线并发布替换标识。
 
 时钟跳变时保留检查点前的事实，暂停等待核对。

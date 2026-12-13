@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 [INPUT]: 仓库全部 Swift 源码、各目录 CLAUDE.md 与可执行脚本。
-[OUTPUT]: 校验 L3 头部完备性、L2 成员同构、生产文件行数上限与统一日志子系统；违规返回非零退出码。
+[OUTPUT]: 校验 L3 头部、L2 成员、生产文件行数、日志子系统与 Bash 变量边界。
 [POS]: 仓库结构与工程规范的自动化硬闸门，供 check.sh 调用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 """
@@ -22,6 +22,11 @@ errors: list[str] = []
 
 
 def check_l3_and_code_rules():
+    adjacent_unicode = re.compile(r"\$[A-Za-z_][A-Za-z_0-9]*(?=[^\x00-\x7F])")
+    for script in sorted((ROOT / "scripts").glob("*.sh")):
+        for number, line in enumerate(script.read_text(encoding="utf-8").splitlines(), 1):
+            if match := adjacent_unicode.search(line):
+                errors.append(f"[Bash 变量边界] {script.name}:{number} 请为 {match.group()} 加上花括号")
     for folder_name in ("FocusDesk", "FocusDeskTests", "FocusDeskUITests"):
         base = ROOT / folder_name
         for swift_file in sorted(base.rglob("*.swift")):

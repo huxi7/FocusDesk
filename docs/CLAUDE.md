@@ -10,6 +10,6 @@ ROADMAP.md: 记录两条路线的阶段划分、已定取舍与未做事项；�
 PHASE2_CONTRACT.md: 2026-11-13 的实施契约，作为开发记录保留；顶部列出已作废的条款。
 previews/: 保存由真实原生视图渲染的隔离示例截图。
 icon-exploration/: 保存四款生图、推荐款矢量图层与 Icon Composer 装配说明。
-VERIFICATION.md: 保存 2026-11-20 阶段收尾的回归、渲染与构建结果；性能数据沿用 2026-11-16；注明验证边界。
+VERIFICATION.md: 记录回归、计时检查点性能、界面渲染、安装与数据核对结果。
 
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md

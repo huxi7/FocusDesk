@@ -42,7 +42,7 @@ python3 scripts/native-icon.py
 BIN_PATH="$("$FOCUSDESK_SWIFT" build --sdk "$FOCUSDESK_SDK" --scratch-path .build/standalone -c release "${FOCUSDESK_LINK_ARGUMENTS[@]}" --show-bin-path)"
 BUILT_SDK="$(/usr/bin/xcrun vtool -show-build "$BIN_PATH/FocusDesk" | awk '$1 == "sdk" { print $2; exit }')"
 if [ "$BUILT_SDK" != "$FOCUSDESK_SDK_VERSION" ]; then
-  echo "构建 SDK 标识不一致：预期 $FOCUSDESK_SDK_VERSION，实际 $BUILT_SDK。停止打包。" >&2
+  echo "构建 SDK 标识不一致：预期 ${FOCUSDESK_SDK_VERSION}，实际 ${BUILT_SDK}。停止打包。" >&2
   exit 1
 fi
 

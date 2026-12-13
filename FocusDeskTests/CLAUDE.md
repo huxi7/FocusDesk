@@ -26,7 +26,7 @@ ReviewPeriodFactsTests.swift: 验证相同输入与仅账本变化不重算，�
 SnapshotCodecTests.swift: JSON 往返、运行副本冻结与替换事务失败。
 SerializationPrecisionTests.swift: 小数 Date 往返、即时文件恢复与未来时间拒绝。
 SQLiteTestAccess.swift: 独立 SQLite3 连接注入 trigger 故障并读取落盘证据。
-PersistenceTests.swift: SQLite 回滚、差量写入、回拨证据、精确重开、WAL 截断合并和坏库保留。
+PersistenceTests.swift: 验证写入锁、扩展列兼容、旧快照冲突、检查点性能与回滚、精确重开和坏库保留。
 FocusPlanTests.swift: 验证计划交错提交、日期边界和分类摘要范围。
 ReviewInsightsTests.swift: 验证事项聚合、日时间轴、小时交集、回拨一致与夏令时边界；显式设日界 0。
 ReviewPerformanceTests.swift: 验证原生侧栏身份与窗口边界。窗口固定在所有显示器外，不激活应用。Release 连续缩放覆盖概览、预览与设置，布局 P95 必须低于一帧 16.7 毫秒。

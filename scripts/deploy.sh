@@ -133,9 +133,9 @@ if [ "$NO_LAUNCH" -eq 0 ]; then
   if pgrep -f "$TARGET_APP/Contents/MacOS/FocusDesk" >/dev/null 2>&1; then
     echo "完成：已更新并启动 $TARGET_APP"
   else
-    echo "警告：已更新 $TARGET_APP，但未检测到启动进程，请手动打开核查。" >&2
+    echo "警告：已更新 ${TARGET_APP}，但未检测到启动进程，请手动打开核查。" >&2
     exit 1
   fi
 else
-  echo "完成：已更新 $TARGET_APP（未启动，--no-launch）"
+  echo "完成：已更新 ${TARGET_APP}（未启动，--no-launch）"
 fi

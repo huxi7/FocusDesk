@@ -1,6 +1,6 @@
 #!/bin/bash
 # [INPUT]: build.sh、seed-dev.sh 与可选的真实库只读备份。
-# [OUTPUT]: 在 /tmp 隔离目录中以新进程启动 FocusDesk.app，零触碰真实学习库。
+# [OUTPUT]: 在 /tmp 独立临时目录中以新进程启动 FocusDesk.app，零触碰真实学习库。
 # [POS]: 替代独立 Dev 应用的轻量实验沙盒；支持空库、120 日示例与真实库只读副本。
 # [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 set -euo pipefail
@@ -31,9 +31,7 @@ if [ "$REBUILD" -eq 1 ] || [ ! -d "$APP_PATH" ]; then
   scripts/build.sh personal >/dev/null
 fi
 
-SANDBOX_DIR="/tmp/focusdesk-sandbox-$MODE"
-rm -rf "$SANDBOX_DIR"
-mkdir -p "$SANDBOX_DIR"
+SANDBOX_DIR="$(mktemp -d "/tmp/focusdesk-sandbox-$MODE.XXXXXXXX")"
 
 case "$MODE" in
   empty)
@@ -56,5 +54,5 @@ PY
     ;;
 esac
 
-echo "正在启动隔离沙盒（$MODE）：$SANDBOX_DIR"
+echo "正在启动隔离沙盒（${MODE}）：$SANDBOX_DIR"
 open -n "$APP_PATH" --args --test-data-directory "$SANDBOX_DIR" "${LAUNCH_ARGS[@]}"

@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 WorkspaceState、FocusClock 和时间不变量。
  * [OUTPUT]: 提供唯一串行计时入口及界面观察状态。
- * [POS]: 拥有计时状态机；与计划共用 WorkspaceState 保存边界。运行检查点声明为 checkpoint 提交，不刷新备份。
+ * [POS]: 与计划共用 WorkspaceState 保存边界；运行中只推进检查点的确认时刻。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -26,7 +26,10 @@ final class SessionController {
     @ObservationIgnored var lastReading: ClockReading?
     @ObservationIgnored let runID = UUID()
 
-    var currentSession: SessionRecord? { snapshot.sessions.first { $0.status != .ended } }
+    var currentSession: SessionRecord? {
+        if let last = snapshot.sessions.last, last.status != .ended { return last }
+        return snapshot.sessions.first { $0.status != .ended }
+    }
     var isRecovering: Bool { snapshot.recovery?.isPending == true }
     var now: Date {
         let reading = clock.read()
@@ -124,9 +127,8 @@ final class SessionController {
     func checkpoint() throws {
         guard currentSession?.status == .running, !isRecovering else { return }
         let reading = try checkedReading()
-        var next = snapshot
-        next.recovery = checkpoint(for: currentSession!, at: reading.wall)
-        try commit(next, at: reading, kind: .checkpoint)
+        try workspace.advanceTimer(to: reading.wall, runID: runID)
+        lastReading = reading
     }
 
     func prepareToQuit() throws {

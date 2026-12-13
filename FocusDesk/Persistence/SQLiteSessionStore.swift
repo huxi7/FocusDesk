@@ -1,14 +1,14 @@
 /**
  * [INPUT]: 依赖 SQLite V5 六表结构、计划与提醒账本 JSON 存储和快照校验。
- * [OUTPUT]: 提供完整 V5 快照的一致读取、差量保存、最近事项移除状态与事务回滚。
- * [POS]: 唯一业务存储；主线程在 COMMIT 成功后才更新已保存快照。
+ * [OUTPUT]: 提供 V5 快照、带基线检查的差量提交、计时检查点。
+ * [POS]: 事务内核对工作区基线。提交成功才更新已保存快照。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
 import OSLog
 
 @MainActor
-final class SQLiteSessionStore: SessionStore {
+final class SQLiteSessionStore: TimerCheckpointStore {
     private static let logger = Logger(subsystem: AppIdentity.subsystem, category: "Persistence")
     private let connection: SQLiteConnection
     private var committedSnapshot: WorkspaceSnapshot?
@@ -48,8 +48,8 @@ final class SQLiteSessionStore: SessionStore {
                 return value
             }
             let after = try connection.integer("PRAGMA data_version")
-            // 外部连接在读取期间提交时，本次快照仍一致；下次写入重新取基线。
-            committedSnapshot = before == after ? snapshot : nil
+            // 读取期间有外部提交时，保留本次读取的基线，下一次写入核对内容。
+            committedSnapshot = snapshot
             committedDataVersion = before == after ? after : nil
             return snapshot
         } catch { throw Self.storageError(error, operation: "无法读取本地数据库") }
@@ -57,22 +57,51 @@ final class SQLiteSessionStore: SessionStore {
 
     func save(_ snapshot: WorkspaceSnapshot) throws {
         try SnapshotValidator.validate(snapshot, now: SnapshotValidator.evidenceDate(snapshot, now: snapshot.exportedAt))
+        try write { previous in
+            try writeChanges(from: previous, to: snapshot)
+            return snapshot
+        }
+    }
+
+    func save(_ snapshot: WorkspaceSnapshot, replacing expected: WorkspaceSnapshot) throws {
+        guard committedSnapshot == expected else { throw FocusDeskError.workspaceChanged }
+        try save(snapshot)
+    }
+
+    private func write(_ changes: (WorkspaceSnapshot) throws -> WorkspaceSnapshot) throws {
         do {
-            let version = try connection.transaction(immediate: true) {
+            let committed = try connection.transaction(immediate: true) {
                 try SQLiteSchema.verifyIdentity(connection)
                 let dataVersion = try connection.integer("PRAGMA data_version")
-                let previous: WorkspaceSnapshot?
-                if dataVersion == committedDataVersion { previous = committedSnapshot }
-                else { previous = try readSnapshot() }
-                guard let previous else {
-                    throw FocusDeskError.persistence("数据库缺少工作区元数据。原有文件已保留。")
+                guard let previous = committedSnapshot else { throw FocusDeskError.workspaceChanged }
+                // 仅索引或触发器变化时可以继续。业务内容变化时拒绝旧快照。
+                if dataVersion != committedDataVersion {
+                    guard try readSnapshot() == previous else { throw FocusDeskError.workspaceChanged }
                 }
-                try writeChanges(from: previous, to: snapshot)
-                return dataVersion
+                return (try changes(previous), dataVersion)
             }
-            committedSnapshot = snapshot
-            committedDataVersion = version
+            committedSnapshot = committed.0
+            committedDataVersion = committed.1
         } catch { throw Self.storageError(error, operation: "无法写入本地数据库") }
+    }
+
+    func advance(_ checkpoint: TimerCheckpoint) throws {
+        try write { snapshot in
+            let next = try checkpoint.advancing(snapshot)
+            let previous = checkpoint.previous
+            try connection.execute("""
+                UPDATE recovery SET last_confirmed_at = ?
+                WHERE id = 1 AND session_id = ? COLLATE NOCASE AND segment_id = ? COLLATE NOCASE
+                    AND run_id = ? COLLATE NOCASE AND last_confirmed_at = ?
+                    AND clean_exit = 0 AND pending_start IS NULL
+                """, [.date(checkpoint.date), .uuid(previous.sessionID), .uuid(previous.segmentID),
+                      .uuid(previous.runID), .date(previous.lastConfirmedAt)])
+            guard try connection.integer("SELECT changes()") == 1 else { throw FocusDeskError.workspaceChanged }
+            try connection.execute("UPDATE workspace SET exported_at = ? WHERE id = 1 AND exported_at = ?",
+                                   [.date(checkpoint.date), .date(snapshot.exportedAt)])
+            guard try connection.integer("SELECT changes()") == 1 else { throw FocusDeskError.workspaceChanged }
+            return next
+        }
     }
 
     /// 正常退出前尽力合并并截断 WAL，保持主库紧凑；失败不影响已提交数据。

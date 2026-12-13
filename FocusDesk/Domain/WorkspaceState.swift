@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 SessionStore、SnapshotValidator 和备份协议。
- * [OUTPUT]: 提供唯一可观察快照、替换标识、事务提交和操作错误；同步与异步动作共用错误呈现。
+ * [OUTPUT]: 提供可观察快照、计时检查点、替换标识和操作错误。
  * [POS]: 计时与计划共享保存边界；提交成功才发布状态，再把快照交给后台备份。检查点提交不刷新备份。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -30,12 +30,26 @@ final class WorkspaceState {
         snapshot = try store.load()
     }
 
+    func advanceTimer(to date: Date, runID: UUID) throws {
+        guard let previous = snapshot.recovery, previous.runID == runID else {
+            throw FocusDeskError.invalid("当前计时身份已变化。")
+        }
+        let checkpoint = try TimerCheckpoint(previous: previous, date: date)
+        let next = try checkpoint.advancing(snapshot)
+        if let timer = store as? TimerCheckpointStore {
+            try timer.advance(checkpoint)
+            snapshot = next
+        } else {
+            try commit(next, at: date, kind: .checkpoint)
+        }
+    }
+
     func commit(_ candidate: WorkspaceSnapshot, at date: Date, kind: CommitKind = .change) throws {
         var next = candidate
         next.exportedAt = date
         let evidence = max(SnapshotValidator.evidenceDate(snapshot, now: date), snapshot.recovery?.lastConfirmedAt ?? date)
         try SnapshotValidator.validate(next, now: evidence)
-        do { try store.save(next) }
+        do { try store.save(next, replacing: snapshot) }
         catch let error as FocusDeskError { throw error }
         catch { throw FocusDeskError.persistence(error.localizedDescription) }
         snapshot = next

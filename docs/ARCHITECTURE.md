@@ -7,7 +7,7 @@ WorkspaceState 持有唯一快照、错误与备份入口。
 WorkbenchNavigation 只保存选择和表单草稿。
 WorkbenchView 独占普通窗口与外层 NavigationSplitView。
 概览、记录、计划和设置都嵌入该窗口。
-开发版在设置上方增加界面预览；正式身份拒绝该导航目标。
+自用包在设置上方提供界面预览，公开包关闭预览。
 预览独占内存 SQLite 和固定时钟，复用真实组件，不接入业务备份。
 目标与日期编辑使用同一窗口的附属弹层。
 LifecycleBridge 装配系统外壳，转发退出与检查点事件。
@@ -28,8 +28,8 @@ AppIdentity 将 Bundle ID 映射为名称与数据目录。
 数据库、每日备份和恢复保护快照均按版本隔离。
 历史记录不自动复制；日常版继续读取原库。
 
-命令行默认构建开发版；production 参数生成日常版。
-日常产物置于 production.noindex，避免 Spotlight 重复收录。
+命令行默认构建自用包，--public 生成公开包。两者使用日常身份。
+自用包与公开包分别置于 staging.noindex 和 public.noindex。
 Xcode Debug 与 Release 分别使用开发、日常身份。
 Swift 模块和可执行文件名称始终为 FocusDesk。
 
@@ -37,6 +37,9 @@ Swift 模块和可执行文件名称始终为 FocusDesk。
 
 WorkspaceSnapshot 是业务值类型边界。
 SQLite 连接只由 MainActor 内的存储实现持有。
+AppServices 在打开工作区前取得文件锁。存储在写事务内核对基线。
+运行中的检查点核对会话、片段、运行标识与上次确认时刻。
+SQLite 原子推进 recovery.last_confirmed_at 和 workspace.exported_at。
 控制器构造候选快照，WorkspaceState 校验并保存。
 保存成功后，Observation 才发布快照。
 保存失败保留旧快照及用户草稿。

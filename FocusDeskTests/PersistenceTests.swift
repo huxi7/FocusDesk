@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖真实 SQLite 存储、独立连接与可控时钟。
- * [OUTPUT]: 验证事务回滚、日期精度、重开一致与坏库保留。
+ * [OUTPUT]: 验证写入互斥、V5 扩展列兼容、冲突、运行检查点、事务回滚、日期精度与重开一致。
  * [POS]: 存储集成验收；每个用例只访问独占临时目录。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -11,6 +11,130 @@ import Testing
 @Suite("SQLite 存储", .serialized)
 @MainActor
 struct PersistenceTests {
+    @Test("带扩展列的 V5 工作区可计时、保存和重开，保留原列值")
+    func v5ExtraColumnsSurviveCheckpoint() throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("Workspace.sqlite")
+        let clock = TestClock()
+        var sample = validSnapshot(now: clock.read().wall)
+        let day = DayBoundary(sample).day(containing: sample.exportedAt)
+        sample.countdowns = [CountdownRecord(title: "考试", startDay: day, targetDay: day.adding(days: 14))]
+        try SQLiteSessionStore(url: url).save(sample)
+        try SQLiteTestAccess.execute("""
+            ALTER TABLE workspace ADD COLUMN agent_access TEXT NOT NULL DEFAULT 'disabled';
+            ALTER TABLE countdowns ADD COLUMN category_ids TEXT;
+            UPDATE countdowns SET category_ids = '[]';
+            """, at: url)
+        let controller = try SessionController(store: SQLiteSessionStore(url: url), clock: clock)
+        #expect(controller.snapshot == sample)
+        try controller.start(title: "练习", categoryID: sample.categories.first?.id)
+        clock.advance(TimingPolicy.checkpointInterval)
+        try controller.checkpoint()
+        clock.advance(60)
+        try controller.end()
+        #expect(try SQLiteSessionStore(url: url).load() == controller.snapshot)
+        #expect(try SQLiteTestAccess.strings("SELECT agent_access FROM workspace", at: url) == ["disabled"])
+        #expect(try SQLiteTestAccess.strings("SELECT category_ids FROM countdowns", at: url) == ["[]"])
+    }
+
+    @Test("应用写入权按库互斥，进程释放后可重获，查询不争用写入权")
+    func writerLifetime() throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("Workspace.sqlite")
+        do {
+            let lease = try WorkspaceWriter(database: url)
+            defer { withExtendedLifetime(lease) {} }
+            #expect(throws: FocusDeskError.self) { try WorkspaceWriter(database: url) }
+            _ = try WorkspaceWriter(database: directory.appendingPathComponent("other.sqlite"))
+            let store = try SQLiteSessionStore(url: url)
+            #expect(try SQLiteSessionStore(url: url).load() == store.load())
+        }
+        _ = try WorkspaceWriter(database: url)
+    }
+
+    @Test("两份控制器并行，旧设置不能删除新记录", arguments: [false, true])
+    func stalePreferencesCannotOverwriteRecords(reloadStore: Bool) throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("Workspace.sqlite")
+        let clock = TestClock()
+        let a = try SessionController(store: SQLiteSessionStore(url: url), clock: clock)
+        let other = try SQLiteSessionStore(url: url)
+        let b = try SessionController(store: other, clock: clock)
+        let original = b.snapshot
+        b.draftTitle = "保留草稿"
+        try a.start(title: "已写入", categoryID: nil)
+        clock.advance(600)
+        try a.end()
+        if reloadStore { _ = try other.load() }
+        var preferences = b.snapshot.reminderPreferences
+        preferences.showsTitle.toggle()
+        #expect(throws: FocusDeskError.workspaceChanged) { try b.savePreferences(preferences) }
+        #expect(throws: FocusDeskError.workspaceChanged) { try b.prepareToQuit() }
+        #expect(b.snapshot == original)
+        #expect(b.draftTitle == "保留草稿")
+        #expect(try SQLiteSessionStore(url: url).load() == a.snapshot)
+    }
+
+    @Test("检查点第二次更新失败时完整回滚，外部数据变化后拒写")
+    func checkpointRollbackAndConflict() throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("Workspace.sqlite")
+        let clock = TestClock()
+        let controller = try SessionController(store: SQLiteSessionStore(url: url), clock: clock)
+        try controller.start(title: "高数", categoryID: nil)
+        let original = controller.snapshot
+        clock.advance(30)
+        try SQLiteTestAccess.execute("""
+            CREATE TRIGGER abort_timestamp BEFORE UPDATE OF exported_at ON workspace
+            BEGIN SELECT RAISE(ABORT, 'FAIL'); END;
+            """, at: url)
+        #expect(throws: FocusDeskError.self) { try controller.checkpoint() }
+        #expect(controller.snapshot == original)
+        #expect(try SQLiteSessionStore(url: url).load() == original)
+        try SQLiteTestAccess.execute("DROP TRIGGER abort_timestamp;", at: url)
+        try controller.checkpoint()
+        let saved = controller.snapshot
+        #expect(saved.recovery?.lastConfirmedAt == clock.read().wall)
+        #expect(try SQLiteSessionStore(url: url).load() == saved)
+        try SQLiteTestAccess.execute("UPDATE sessions SET note = '另一份笔记'", at: url)
+        clock.advance(30)
+        #expect(throws: FocusDeskError.workspaceChanged) { try controller.checkpoint() }
+        #expect(controller.snapshot == saved)
+        #expect(try SQLiteSessionStore(url: url).load().sessions.first?.note == "另一份笔记")
+    }
+
+    @Test("五万条历史的计时检查点不重复遍历历史", .enabled(if: ProcessInfo.processInfo.environment["FOCUSDESK_PERFORMANCE"] != nil))
+    func checkpointPerformance() throws {
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let clock = TestClock()
+        let now = clock.read().wall
+        let url = directory.appendingPathComponent("Workspace.sqlite")
+        let store = try SQLiteSessionStore(url: url)
+        var snapshot = WorkspaceSnapshot.empty(now: now)
+        snapshot.sessions = (1...50_000).map { index in
+            let start = now.addingTimeInterval(-3600 * Double(50_001 - index))
+            return endedSession(start: start, end: start.addingTimeInterval(1500))
+        }
+        try store.save(snapshot)
+        let controller = try SessionController(store: store, clock: clock)
+        try controller.start(title: "运行中", categoryID: nil)
+        var times: [Double] = []
+        for sample in 0...31 {
+            clock.advance(TimingPolicy.checkpointInterval)
+            let time = try measureMilliseconds { try controller.checkpoint() }
+            if sample > 0 { times.append(time) }
+        }
+        reportPerformance("checkpoint-controller-50000", samples: times)
+        let p95 = times.sorted()[Int(Double(times.count - 1) * 0.95)]
+        #expect(p95 < 1_000 / 60)
+        #expect(try SQLiteSessionStore(url: url).load() == controller.snapshot)
+    }
+
     @Test("全部字段、多分类和多片段的小数 Date 重开后精确一致")
     func onDiskStoreReopensWithExactValues() throws {
         let directory = try temporaryDirectory()

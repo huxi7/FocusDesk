@@ -18,7 +18,7 @@
     <key>CFBundleIconName</key><string>FocusDesk</string>
     <key>CFBundleIconFile</key><string>FocusDesk</string>
     <key>CFBundleShortVersionString</key><string>0.4.5</string>
-    <key>CFBundleVersion</key><string>37</string>
+    <key>CFBundleVersion</key><string>41</string>
     <key>LSMinimumSystemVersion</key><string>26.0</string>
     <key>LSUIElement</key><true/>
     <key>FocusDeskShowsPreview</key><true/>
