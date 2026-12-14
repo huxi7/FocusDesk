@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 Bundle 的应用标识与 Info.plist 预览开关；不读取业务数据。
- * [OUTPUT]: 提供日常应用与未打包隔离环境的名称、目录名、统一日志子系统及界面预览开关。
+ * [OUTPUT]: 提供日常应用与未打包隔离环境的名称、目录名、反馈邮箱、统一日志子系统及界面预览开关。
  * [POS]: 应用身份与预览能力的唯一运行时映射；界面与存储共用。
  *        未打包与未知 Bundle ID 固定回落隔离目录，防止测试或裸进程写入真实学习库。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -10,6 +10,8 @@ import Foundation
 enum AppIdentity: String, Sendable {
     case production = "local.focusdesk.app"
     case development = "local.focusdesk.app.dev"
+
+    static let feedbackEmail = "0x7link@gmail.com"
 
     /// 全应用统一的 OSLog 日志子系统标识。
     static let subsystem = AppIdentity.production.rawValue

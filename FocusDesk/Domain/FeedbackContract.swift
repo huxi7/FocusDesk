@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 FocusHistory 的逐日历史与尺子、TimeMath 的单日分类汇总、快照的仪式账本。
+ * [INPUT]: 依赖 L10n、FocusHistory 的逐日历史与尺子、TimeMath 的单日分类汇总、快照的仪式账本。
  * [OUTPUT]: 提供只含事实的达成庆祝 Celebration、仪式面板事实 RitualSummary，
  *           以及三个呈现协议；仪式协议公开试播占用与工作区替换后的重置。
  * [POS]: 正向反馈的值契约。规则在 RitualRule，副作用在 App 的反馈协调器，呈现在 Platform 与 Features。
@@ -18,12 +18,12 @@ struct Celebration: Equatable, Sendable {
     /// 历史上第一次达到当前目标。
     var isFirstAchievement: Bool
 
-    var title: String { "今日目标达成" }
+    var title: String { L10n.text("今日目标达成", "Goal reached") }
 
     /// 日常达成没有副文案。连续天数平时只在仪式面板出现。
     var detail: String? {
-        if isFirstAchievement { return "第一次达成每日目标" }
-        if RitualRule.streakMilestones.contains(streakDays) { return "连续第 \(streakDays) 天" }
+        if isFirstAchievement { return L10n.text("第一次达成每日目标", "First daily goal") }
+        if RitualRule.streakMilestones.contains(streakDays) { return L10n.text("连续第 \(streakDays) 天", "\(streakDays)-day streak") }
         return nil
     }
 }

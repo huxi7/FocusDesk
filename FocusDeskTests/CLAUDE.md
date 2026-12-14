@@ -3,6 +3,8 @@
 
 TestSupport.swift: 可控双时钟、失败存储、独立快照与基准计时，隔离真实用户数据；TestRig 可指定日界。
 PanelChromeCapture.swift: 为仪式、提醒与庆祝捕获同一灰色背景上的真实合成。保留系统阴影，检测四角之外沿矩形出现的亮度锐边。
+AppLanguageTests.swift: 验证双语匹配、计时切换、保存回滚、备份恢复和日期格式。
+LanguageRenderingTests.swift: 离屏触发关于卡片的按钮验证邮箱复制。通过独立输出目录验收双语窄窗和工具栏。
 AppIdentityTests.swift: 验证日常原库保留、开发记录隔离与同日备份互不覆盖。
 SessionControllerTests.swift: 计时闭环、重复动作、正常退出与失败重试。
 SessionCompletionTests.swift: 验证结束反馈、备注基线冲突、明确重新载入与失败重试。
@@ -37,7 +39,7 @@ CategoryViewTests.swift: 验证分类新建配色、归档与恢复、空分类�
 PlanPersistenceTests.swift: 验证 V1–V4 到 V5 的原子迁移与分类补色、DDL 与完整快照校验回滚、计划和账本往返。
 BackupTests.swift: 分级轮换、轮换时机、等价不重写、检查点不触发、写盘故障和手动导出；显式启用一年规模基准。
 BackupRetentionTests.swift: 验证按日、周、月保留的并集、跨年 ISO 周与空缺月份。
-LoginItemTests.swift: 注入假登录项，验证状态映射、失败回读、需要批准与错误转换。
+LoginItemTests.swift: 提供离屏截图复用的假登录项，验证状态映射、失败回读、需要批准与错误转换。
 PresenceMonitorTests.swift: 用假系统信号验证空闲、锁屏、唤醒、时钟异常与监听释放。
 StatusItemTests.swift: 验证模式、开始事项预填、菜单栏样式和低频截止时刻。
 StatusItemNativeTests.swift: 验证提醒外壳不创建或改写系统状态项；隔离验证主动提醒的完整玻璃轮廓、尺寸与焦点，合成截图必须取得真实 key 状态。

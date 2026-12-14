@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖系统语义颜色、字体、原生 GroupBox 与 SwiftUI 布局。
+ * [INPUT]: L10n、依赖系统语义颜色、字体、原生 GroupBox 与 SwiftUI 布局。
  * [OUTPUT]: 提供共享边距、字体与达成小卡令牌。EditorRow 对齐自定义标签与原生控件。
  * [POS]: 工作台与设置共用卡片；浮窗四边外边距共用 16 点常量。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -142,9 +142,9 @@ struct EditorDatePicker: View {
             DatePicker(title, selection: $date, displayedComponents: .date)
                 .labelsHidden().datePickerStyle(.field).fixedSize()
                 .accessibilityIdentifier(identifier)
-            Button("选择日期", systemImage: "calendar") { showingCalendar.toggle() }
+            Button(L10n.text("选择日期", "Choose date"), systemImage: "calendar") { showingCalendar.toggle() }
                 .labelStyle(.iconOnly).buttonStyle(.borderless)
-                .help("选择\(title)").accessibilityIdentifier("\(identifier).showCalendar")
+                .help(L10n.text("选择\(title)", "Choose \(title)")).accessibilityIdentifier("\(identifier).showCalendar")
                 .popover(isPresented: $showingCalendar) {
                     DatePicker(title, selection: $date, displayedComponents: .date)
                         .datePickerStyle(.graphical).labelsHidden()
@@ -197,7 +197,7 @@ struct RowDisclosureStyle: DisclosureGroupStyle {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityValue(configuration.isExpanded ? "已展开" : "已折叠")
+            .accessibilityValue(configuration.isExpanded ? L10n.text("已展开", "Expanded") : L10n.text("已折叠", "Collapsed"))
             if configuration.isExpanded { configuration.content }
         }
     }

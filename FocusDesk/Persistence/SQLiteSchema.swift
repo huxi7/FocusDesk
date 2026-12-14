@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 SQLiteConnection 的事务、PRAGMA 查询与存储提供的完整快照校验。
+ * [INPUT]: 依赖 L10n、SQLiteConnection 的事务、PRAGMA 查询与存储提供的完整快照校验。
  * [OUTPUT]: 提供 V5 六表结构；V1–V4 原子升级，旧库原子补齐账本与最近事项列。
  * [POS]: SQLite 唯一结构定义；完整快照校验先于迁移提交，失败回滚 DDL、目标 JSON 与版本。
  *        V5 迁移按创建顺序为分类补齐颜色令牌。
@@ -19,27 +19,27 @@ enum SQLiteSchema {
         let isEmpty = identity == 0 && existingVersion == 0 && objects.isEmpty
         if !isEmpty {
             guard identity == applicationID, (1...version).contains(existingVersion) else {
-                throw FocusDeskError.persistence("数据库身份或版本不受支持。原有文件已保留。")
+                throw FocusDeskError.persistence(L10n.text("数据库身份或版本不受支持。原有文件已保留。", "Unsupported database ID or version. The original file is intact."))
             }
             try verifyIntegrity(connection)
             let tables = try connection.query("SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
             let expected = existingVersion == 1 ? tableNames.subtracting(["countdowns"]) : tableNames
             guard try Set(tables.map { try $0.text(0) }) == expected else {
-                throw FocusDeskError.persistence("数据库结构与版本不一致。原有数据已保留。")
+                throw FocusDeskError.persistence(L10n.text("数据库结构与版本不一致。原有数据已保留。", "The database structure doesn’t match its version. Your data is intact."))
             }
         }
 
         try connection.execute("PRAGMA foreign_keys = ON")
         guard try connection.integer("PRAGMA foreign_keys") == 1 else {
-            throw FocusDeskError.persistence("数据库无法启用外键约束。")
+            throw FocusDeskError.persistence(L10n.text("数据库无法启用外键约束。", "Couldn’t enable foreign keys."))
         }
         let journal = try connection.query(inMemory ? "PRAGMA journal_mode = MEMORY" : "PRAGMA journal_mode = WAL")
         guard journal.count == 1, try journal[0].text(0) == (inMemory ? "memory" : "wal") else {
-            throw FocusDeskError.persistence("数据库无法启用要求的日志模式。")
+            throw FocusDeskError.persistence(L10n.text("数据库无法启用要求的日志模式。", "Couldn’t enable the required database journal mode."))
         }
         try connection.execute("PRAGMA synchronous = FULL")
         guard try connection.integer("PRAGMA synchronous") == 2 else {
-            throw FocusDeskError.persistence("数据库无法启用完整写入同步。")
+            throw FocusDeskError.persistence(L10n.text("数据库无法启用完整写入同步。", "Couldn’t enable full write synchronization."))
         }
         if isEmpty {
             try connection.transaction(immediate: true) {
@@ -71,7 +71,7 @@ enum SQLiteSchema {
         try verifyIdentity(connection)
         let tables = try connection.query("SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
         guard try Set(tables.map { try $0.text(0) }) == tableNames else {
-            throw FocusDeskError.persistence("数据库结构与版本不一致。原有数据已保留。")
+            throw FocusDeskError.persistence(L10n.text("数据库结构与版本不一致。原有数据已保留。", "The database structure doesn’t match its version. Your data is intact."))
         }
         try verifyIntegrity(connection)
     }
@@ -93,16 +93,16 @@ enum SQLiteSchema {
         let integrity = try connection.query("PRAGMA quick_check(1)")
         guard integrity.count == 1, try integrity[0].text(0) == "ok",
               try connection.query("PRAGMA foreign_key_check").isEmpty else {
-            throw FocusDeskError.persistence("数据库完整性检查失败。原有数据已保留。")
+            throw FocusDeskError.persistence(L10n.text("数据库完整性检查失败。原有数据已保留。", "Database integrity check failed. Your data is intact."))
         }
     }
 
     static func verifyIdentity(_ connection: SQLiteConnection) throws {
         guard try connection.integer("PRAGMA application_id") == applicationID else {
-            throw FocusDeskError.persistence("所选文件不是 FocusDesk 数据库。原有文件已保留。")
+            throw FocusDeskError.persistence(L10n.text("所选文件不是 FocusDesk 数据库。原有文件已保留。", "The selected file isn’t a FocusDesk database. The original file is intact."))
         }
         guard try connection.integer("PRAGMA user_version") == version else {
-            throw FocusDeskError.persistence("数据库版本不受支持。原有文件已保留。")
+            throw FocusDeskError.persistence(L10n.text("数据库版本不受支持。原有文件已保留。", "Unsupported database version. The original file is intact."))
         }
     }
 

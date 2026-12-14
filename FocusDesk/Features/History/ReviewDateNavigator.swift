@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖共享导航、DayBoundary 的统计日与 SessionTimeView 显示时钟。
+ * [INPUT]: 依赖 L10n、共享导航、DayBoundary 的统计日与 SessionTimeView 显示时钟。
  * [OUTPUT]: 提供居中的日期入口与翻日组；编辑期间禁用日期切换。月历按所点公历日期换算统计日。
  * [POS]: 日期入口随窗口密度重新测量；翻日项保持身份，侧栏收放不触发变化。日界前的时刻显示前一统计日。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -43,14 +43,14 @@ struct ReviewDayControls: View {
 
     var body: some View {
         ControlGroup {
-            Button("前一天", systemImage: "chevron.left") { shift(-1) }
-                .labelStyle(.iconOnly).help("前一天")
+            Button(L10n.text("前一天", "Previous day"), systemImage: "chevron.left") { shift(-1) }
+                .labelStyle(.iconOnly).help(L10n.text("前一天", "Previous day"))
                 .accessibilityIdentifier("history.previousDay")
-            Button("今天") { select(now) }
-                .disabled(isToday).help("回到今天")
+            Button(L10n.text("今天", "Today")) { select(now) }
+                .disabled(isToday).help(L10n.text("回到今天", "Go to today"))
                 .accessibilityIdentifier("history.today")
-            Button("后一天", systemImage: "chevron.right") { shift(1) }
-                .labelStyle(.iconOnly).disabled(isToday).help("后一天")
+            Button(L10n.text("后一天", "Next day"), systemImage: "chevron.right") { shift(1) }
+                .labelStyle(.iconOnly).disabled(isToday).help(L10n.text("后一天", "Next day"))
                 .accessibilityIdentifier("history.nextDay")
         }
         .controlGroupStyle(.navigation)
@@ -83,7 +83,7 @@ struct ReviewDateButton: View {
             }
         }
         .help(FocusPresentation.dayLabel(dayStart, timeZone: boundary.timeZone)).accessibilityIdentifier("history.date")
-        .accessibilityLabel("选择日期")
+        .accessibilityLabel(L10n.text("选择日期", "Choose date"))
         .accessibilityValue(FocusPresentation.dayLabel(dayStart, timeZone: boundary.timeZone))
         .popover(isPresented: $showingCalendar, arrowEdge: .bottom) {
             ReviewCalendar(date: date, now: now, boundary: boundary, select: select)
@@ -114,10 +114,10 @@ struct ReviewCalendar: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            DatePicker("日期", selection: $draft, in: ...boundary.start(containing: now), displayedComponents: .date)
+            DatePicker(L10n.text("日期", "Date"), selection: $draft, in: ...boundary.start(containing: now), displayedComponents: .date)
                 .datePickerStyle(.graphical).labelsHidden()
                 .accessibilityIdentifier("history.calendar")
-            Button("今天") {
+            Button(L10n.text("今天", "Today")) {
                 draft = boundary.start(containing: now)
                 select(now)
             }.frame(maxWidth: .infinity, alignment: .trailing)

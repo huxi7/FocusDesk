@@ -2,9 +2,9 @@
 > L2 | 父级: ../CLAUDE.md
 
 RitualPanel.swift: 日结束仪式面板的内容，宽 360 点。只接收事实值与收束回调；没有输入，仪式只收束当天。大号时长用 HeroDuration。
-RitualWording.swift: 仪式文案与分类行折叠。超过四行时其余合并为“其他”；当天只有未分类记录时不列构成。
+RitualWording.swift: 通过 L10n 生成双语日期说明、历史对比与收束动作。分类超过四行时合并尾部。只有未分类记录时隐藏构成。
 CelebrationAnimation.swift: 纯值编舞，三拍：画满圆环，匀速填成实心，对勾落笔。声音从满环起播；单次波纹消散后停止取帧，统一停留 4.5 秒。
-CelebrationCard.swift: 224 × 96 点达成小卡，左章右文。只有圆章创建动画时钟，文字保持稳定，静态预览不创建时钟。
+CelebrationCard.swift: 224 × 96 点达成小卡，左章右文。按界面语言组合读屏说明。动画时钟仅驱动动态圆章。
 CelebrationEmblem.swift: 无状态圆章。环线向内加粗成实心强调色圆章，外径不变；白色对勾，系统标准明暗过渡加静态软影，荡开一圈细波纹。
 
 仪式面板与达成小卡的 SwiftUI 内容。窗口宿主在 Platform，规则在 Domain，副作用在 App。

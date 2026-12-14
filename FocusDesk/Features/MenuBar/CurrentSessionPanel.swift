@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖浮窗间距、计时状态、显示时钟、动作成功回调与 CategoryLabel 的分类色点。
+ * [INPUT]: 依赖 L10n 的中英文文案、浮窗间距、计时状态、显示时钟、动作成功回调与 CategoryLabel 的分类色点。
  * [OUTPUT]: 提供原计时按钮与 MenuSessionActions；成功提交后才回报提醒动作。当前事项的分类名前带色点。
  * [POS]: 暂停与继续共用 Command-Shift-P；动作回报不要求集成方再次提交。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -26,7 +26,7 @@ struct CurrentSessionPanel: View {
                     Text(TimeMath.clockDuration(TimeMath.duration(of: session, at: now)))
                         .font(.system(size: 40, weight: .regular, design: .rounded).monospacedDigit())
                         .contentTransition(.identity).lineLimit(1).minimumScaleFactor(0.7)
-                        .accessibilityLabel("本次累计专注")
+                        .accessibilityLabel(L10n.text("本次累计专注", "Session focus time"))
                         .accessibilityValue(TimeMath.formatDuration(TimeMath.duration(of: session, at: now)))
                         .accessibilityIdentifier("session.duration")
                     if session.status == .paused && !session.note.isEmpty {
@@ -37,28 +37,28 @@ struct CurrentSessionPanel: View {
                             Button {
                                 _ = controller.perform { try controller.pause() }
                             } label: {
-                                Label("暂停", systemImage: "pause.fill").frame(maxWidth: .infinity)
+                                Label(L10n.text("暂停", "Pause"), systemImage: "pause.fill").frame(maxWidth: .infinity)
                             }
                             .buttonStyle(.glassProminent)
                             .keyboardShortcut("p", modifiers: [.command, .shift])
-                            .help("暂停专注（Command-Shift-P）")
+                            .help(L10n.text("暂停专注（Command-Shift-P）", "Pause session (Command-Shift-P)"))
                             .accessibilityIdentifier("session.pause")
                         } else {
                             Button {
                                 MenuSessionActions.resume(controller, onSuccess: onReminderAction)
                             } label: {
-                                Label("继续", systemImage: "play.fill").frame(maxWidth: .infinity)
+                                Label(L10n.text("继续", "Resume"), systemImage: "play.fill").frame(maxWidth: .infinity)
                             }
                             .buttonStyle(.glassProminent)
                             .keyboardShortcut("p", modifiers: [.command, .shift])
-                            .help("继续专注（Command-Shift-P）")
+                            .help(L10n.text("继续专注（Command-Shift-P）", "Resume session (Command-Shift-P)"))
                             .accessibilityIdentifier("session.resume")
                         }
-                        Button("结束专注", systemImage: "stop.fill") {
+                        Button(L10n.text("结束专注", "End session"), systemImage: "stop.fill") {
                             MenuSessionActions.end(controller, onEnd: onEnd, onSuccess: onReminderAction)
                         }
                         .buttonStyle(.glass).fixedSize()
-                        .help("结束专注").accessibilityIdentifier("session.end")
+                        .help(L10n.text("结束专注", "End session")).accessibilityIdentifier("session.end")
                     }
                     .controlSize(.large)
                     .buttonBorderShape(.capsule)

@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 WorkspaceState、FocusClock 和时间不变量。
+ * [INPUT]: 依赖 L10n、WorkspaceState、FocusClock 和时间不变量。
  * [OUTPUT]: 提供唯一串行计时入口及界面观察状态。
  * [POS]: 与计划共用 WorkspaceState 保存边界；运行中只推进检查点的确认时刻。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -45,7 +45,7 @@ final class SessionController {
         let reading = clock.read()
         try SnapshotValidator.validate(snapshot, now: SnapshotValidator.evidenceDate(snapshot, now: reading.wall))
         if !isRecovering, currentSession?.status == .running {
-            try establishRecovery(at: reading, reason: "上次运行意外结束，请核对离线期间的工作时间。")
+            try establishRecovery(at: reading, reason: RecoveryRecord.unexpectedExit)
         }
         lastReading = reading
     }
@@ -93,7 +93,7 @@ final class SessionController {
         var next = snapshot
         let index = try activeIndex(in: next)
         guard allRecordedEnds(in: next).allSatisfy({ $0 <= reading.wall }) else {
-            throw FocusDeskError.invalid("系统时间早于已记录时间，请先核对系统时钟。")
+            throw FocusDeskError.invalid(L10n.text("系统时间早于已记录时间，请先核对系统时钟。", "The system clock is behind your saved records. Check the time on your Mac."))
         }
         next.sessions[index].segments.append(SegmentRecord(sessionID: next.sessions[index].id, startedAt: reading.wall))
         next.sessions[index].status = .running
@@ -149,7 +149,7 @@ final class SessionController {
         let index = try activeIndex(in: next)
         for range in ranges {
             guard range.start >= start, range.end <= end, range.start < range.end, range.end <= reading.wall else {
-                throw FocusDeskError.invalid("修正片段必须位于待确认区间内，且不能在未来。")
+                throw FocusDeskError.invalid(L10n.text("修正片段必须位于待确认区间内，且不能在未来。", "Adjusted intervals must fall within the time under review and end by now."))
             }
             next.sessions[index].segments.append(SegmentRecord(sessionID: next.sessions[index].id,
                 startedAt: range.start, endedAt: range.end, source: .manual, isEdited: true))
@@ -186,7 +186,7 @@ final class SessionController {
     func checkedReading() throws -> ClockReading {
         let reading = clock.read()
         if currentSession?.status == .running, clockChanged(reading) {
-            try establishRecovery(at: reading, reason: "系统时钟发生变化，已保留最后确认的时间。请核对待确认区间。")
+            try establishRecovery(at: reading, reason: RecoveryRecord.clockChange)
             throw FocusDeskError.recoveryRequired
         }
         return reading
@@ -203,7 +203,7 @@ final class SessionController {
         var next = snapshot
         let index = try activeIndex(in: next)
         guard let open = next.sessions[index].segments.first(where: { $0.endedAt == nil }) else {
-            throw FocusDeskError.invalid("无法定位未结束片段，原始数据已保留。")
+            throw FocusDeskError.invalid(L10n.text("无法定位未结束片段，原始数据已保留。", "Couldn’t find the open interval. Your data is intact."))
         }
         let confirmed = max(open.startedAt, next.recovery?.lastConfirmedAt ?? open.startedAt)
         closeOpen(in: &next.sessions[index], at: confirmed)
@@ -223,7 +223,7 @@ final class SessionController {
         let title = try validateTitle(title)
         try validateCategory(categoryID)
         guard allRecordedEnds(in: snapshot).allSatisfy({ $0 <= date }) else {
-            throw FocusDeskError.invalid("系统时间早于已记录时间，请先核对系统时钟。")
+            throw FocusDeskError.invalid(L10n.text("系统时间早于已记录时间，请先核对系统时钟。", "The system clock is behind your saved records. Check the time on your Mac."))
         }
         var session = SessionRecord(title: title, categoryID: categoryID, status: .running,
             createdAt: date, updatedAt: date)
@@ -246,13 +246,13 @@ final class SessionController {
 
     func validateTitle(_ title: String) throws -> String {
         let cleaned = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !cleaned.isEmpty else { throw FocusDeskError.invalid("请输入具体事项。") }
+        guard !cleaned.isEmpty else { throw FocusDeskError.invalid(L10n.text("请输入具体事项。", "Enter a task name.")) }
         return cleaned
     }
 
     func validateCategory(_ id: UUID?) throws {
         if let id, !snapshot.categories.contains(where: { $0.id == id }) {
-            throw FocusDeskError.invalid("所选分类不存在。")
+            throw FocusDeskError.invalid(L10n.text("所选分类不存在。", "The selected category doesn’t exist."))
         }
     }
 

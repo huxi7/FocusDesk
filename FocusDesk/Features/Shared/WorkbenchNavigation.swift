@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖记录标识、DayBoundary 的统计日和 Observation。
+ * [INPUT]: L10n、依赖记录标识、DayBoundary 的统计日和 Observation。
  * [OUTPUT]: 提供最近事项管理直达、页面定位、计划页内的目标与倒计时编辑、开发预览权限与编辑拦截反馈。
  * [POS]: 编辑期间锁定页面；浮窗只唤起现有草稿，导航不提交业务快照。
  *        WorkbenchPage 的声明顺序即侧栏顺序：分类排在计划之后，预览与设置固定在侧栏底部。
@@ -11,11 +11,29 @@ import Observation
 enum WorkbenchPage: String, CaseIterable, Identifiable {
     case overview = "概览", records = "记录", plan = "计划", categories = "分类"
     case preview = "界面预览", settings = "设置"
+
+    var title: String {
+        switch self {
+        case .overview: L10n.text(rawValue, "Overview")
+        case .records: L10n.text(rawValue, "Records")
+        case .plan: L10n.text(rawValue, "Plan")
+        case .categories: L10n.text(rawValue, "Categories")
+        case .preview: L10n.text(rawValue, "Preview")
+        case .settings: L10n.text(rawValue, "Settings")
+        }
+    }
     var id: Self { self }
 }
 
 enum CategorySection: String, CaseIterable {
     case categories = "分类", recentItems = "最近事项"
+
+    var title: String {
+        switch self {
+        case .categories: L10n.text(rawValue, "Categories")
+        case .recentItems: L10n.text(rawValue, "Recent tasks")
+        }
+    }
 }
 
 enum PlanEditorTarget: Identifiable {
@@ -82,7 +100,7 @@ final class WorkbenchNavigation {
 
     private func allowNavigation() -> Bool {
         guard !isPresentingEditor else {
-            notice = "请先保存或取消当前编辑。"
+            notice = L10n.text("请先保存或取消当前编辑。", "Save or cancel your edits first.")
             return false
         }
         notice = nil

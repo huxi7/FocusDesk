@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 Celebration 事实、CelebrationAnimation 时序、CelebrationEmblem 圆章与 FocusDesign。
+ * [INPUT]: 依赖 L10n 的中英文文案、Celebration 事实、CelebrationAnimation 时序、CelebrationEmblem 圆章与 FocusDesign。
  * [OUTPUT]: 提供固定尺寸的达成小卡与读屏事实；验收可注入动画时刻。
  * [POS]: 左章右文的紧凑构图。圆章到左、上、下三边的可见留白相等，卡宽贴合最长文案。
  *        只有圆章取动画帧，文字与玻璃保持安静。
@@ -26,7 +26,7 @@ struct CelebrationCard: View {
     private var reducesMotion: Bool { reduceMotionOverride ?? reduceMotion }
 
     static func accessibilityText(for celebration: Celebration) -> String {
-        [celebration.title, celebration.detail].compactMap { $0 }.joined(separator: "，")
+        [celebration.title, celebration.detail].compactMap { $0 }.joined(separator: L10n.text("，", ", "))
     }
 
     var body: some View {

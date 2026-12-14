@@ -1,25 +1,27 @@
 #!/bin/bash
 # [INPUT]: test-core.sh、build.sh、本机运行状态与 ~/Library/Application Support/FocusDesk。
-# [OUTPUT]: 测试、构建、退出前保护备份并原子替换 /Applications/FocusDesk.app，验签后清理旧包并重开。
-# [POS]: 个人日常一键更新入口；只替换应用本体，绝不改写业务库、设置与每日备份。
+# [OUTPUT]: 校验本机包的预览开关，备份数据库后替换 /Applications/FocusDesk.app。
+# [POS]: 本机日常更新入口。对外打包由 build.sh --public 执行。
 # [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 set -euo pipefail
 PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$PROJECT_ROOT"
 
-BUILD_MODE="personal"
 SKIP_TESTS=0
 CONFIRM_RUNNING=0
 NO_LAUNCH=0
 
 for arg in "$@"; do
   case "$arg" in
-    --public) BUILD_MODE="--public" ;;
+    --public)
+      echo "本机更新保留界面预览。生成对外分享包请运行 scripts/build.sh --public。" >&2
+      exit 2
+      ;;
     --skip-tests) SKIP_TESTS=1 ;;
     --yes|-y) CONFIRM_RUNNING=1 ;;
     --no-launch) NO_LAUNCH=1 ;;
     *)
-      echo "用法：scripts/deploy.sh [--public] [--skip-tests] [--yes] [--no-launch]" >&2
+      echo "用法：scripts/deploy.sh [--skip-tests] [--yes] [--no-launch]" >&2
       exit 2
       ;;
   esac
@@ -38,15 +40,14 @@ else
   echo "==> [1/5] 已跳过测试（--skip-tests）"
 fi
 
-echo "==> [2/5] 构建 FocusDesk.app ($BUILD_MODE)..."
-if [ "$BUILD_MODE" = "--public" ]; then
-  scripts/build.sh --public >/dev/null
-  SOURCE_APP="$PROJECT_ROOT/build/public.noindex/FocusDesk.app"
-else
-  scripts/build.sh personal >/dev/null
-  SOURCE_APP="$PROJECT_ROOT/build/staging.noindex/FocusDesk.app"
-fi
+echo "==> [2/5] 构建带界面预览的本机 FocusDesk.app..."
+scripts/build.sh personal >/dev/null
+SOURCE_APP="$PROJECT_ROOT/build/staging.noindex/FocusDesk.app"
 codesign --verify --strict "$SOURCE_APP"
+if [ "$(plutil -extract FocusDeskShowsPreview raw -expect bool -o - "$SOURCE_APP/Contents/Info.plist")" != "true" ]; then
+  echo "构建包未开启界面预览，已停止本机更新。" >&2
+  exit 1
+fi
 
 echo "==> [3/5] 检查运行状态与活跃计时..."
 IS_RUNNING=0

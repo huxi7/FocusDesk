@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 SessionController 的快照与分类动作、CategoryRows 与 CategoryUsage 的派生、
+ * [INPUT]: 依赖 L10n、SessionController 的快照与分类动作、CategoryRows 与 CategoryUsage 的派生、
  *          SessionTimeView 的节流时钟、CategoryDot、FocusDesign 与 WorkbenchNavigation 的编辑保护。
  *          ViewState 复用系统 State。
  * [OUTPUT]: 提供工作台分类与最近事项的分段管理。
@@ -39,8 +39,8 @@ struct CategoryView: View {
         .accessibilityIdentifier("category.content")
         .toolbar {
             ToolbarItem(id: "category.section", placement: .principal) {
-                Picker("管理内容", selection: $navigation.categorySection) {
-                    ForEach(CategorySection.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                Picker(L10n.text("管理内容", "Manage"), selection: $navigation.categorySection) {
+                    ForEach(CategorySection.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented).labelsHidden()
                 .disabled(draft != nil)
@@ -71,9 +71,9 @@ struct CategoryView: View {
 
     private var titleRow: some View {
         HStack {
-            Text("分类").font(FocusDesign.sectionTitle)
+            Text(L10n.text("分类", "Categories")).font(FocusDesign.sectionTitle)
             Spacer()
-            Button("新建分类", systemImage: "plus") {
+            Button(L10n.text("新建分类", "New category"), systemImage: "plus") {
                 draft = CategoryDraft(newIn: controller.snapshot)
             }
             .disabled(controller.isRecovering)
@@ -86,7 +86,7 @@ struct CategoryView: View {
     @ViewBuilder
     private func list(_ rows: CategoryRows) -> some View {
         if rows.active.isEmpty && rows.archived.isEmpty {
-            Text("暂无分类").font(.callout).foregroundStyle(.secondary)
+            Text(L10n.text("暂无分类", "No categories yet")).font(.callout).foregroundStyle(.secondary)
         } else {
             // 归档行留在同一网格内，数字列与活动行对齐。分隔线上下各留 8 点。
             Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: FocusDesign.Space.group,
@@ -97,7 +97,7 @@ struct CategoryView: View {
                 }
                 if rows.active.isEmpty {
                     // 归档区收起时网格内没有数据行。这一行撑满卡片，分隔线与展开标题随之铺满。
-                    Text("分类均已归档").font(.callout).foregroundStyle(.secondary)
+                    Text(L10n.text("分类均已归档", "All categories are archived")).font(.callout).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 ForEach(Array(rows.active.enumerated()), id: \.element.id) { index, row in
@@ -109,7 +109,7 @@ struct CategoryView: View {
                     // 展开区的内容是下方的网格行，这里只借用统一的展开标题。
                     // 网格以零宽度测量不参与列宽的单元；标题固定为单行，行高不随测量宽度膨胀。
                     DisclosureGroup(isExpanded: $showArchived) { EmptyView() } label: {
-                        Text("已归档（\(rows.archived.count)）").fixedSize()
+                        Text(L10n.text("已归档（\(rows.archived.count)）", "Archived (\(rows.archived.count))")).fixedSize()
                     }
                     .disclosureGroupStyle(RowDisclosureStyle())
                     .gridCellUnsizedAxes(.horizontal)
@@ -132,8 +132,8 @@ struct CategoryView: View {
     private var columnTitles: some View {
         GridRow {
             Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
-            Text("全部").gridColumnAlignment(.trailing)
-            Text("近 \(CategoryUsage.recentDays) 天").gridColumnAlignment(.trailing)
+            Text(L10n.text("全部", "All time")).gridColumnAlignment(.trailing)
+            Text(L10n.text("近 \(CategoryUsage.recentDays) 天", "Last \(CategoryUsage.recentDays) days")).gridColumnAlignment(.trailing)
         }
         .font(.caption).foregroundStyle(.secondary)
     }
@@ -161,22 +161,23 @@ struct CategoryView: View {
 
     private func actions(_ row: CategoryRow) -> some View {
         let category = row.category
+        let archiveAction = category.isArchived ? L10n.text("恢复", "Restore") : L10n.text("归档", "Archive")
         return HStack(spacing: FocusDesign.Space.row) {
-            Button("编辑") { draft = CategoryDraft(editing: category) }
-                .accessibilityLabel("编辑分类 \(category.name)")
+            Button(L10n.text("编辑", "Edit")) { draft = CategoryDraft(editing: category) }
+                .accessibilityLabel(L10n.text("编辑分类 \(category.name)", "Edit category \(category.name)"))
                 .accessibilityIdentifier("category.edit.\(category.id.uuidString)")
-            Button(category.isArchived ? "恢复" : "归档") {
+            Button(archiveAction) {
                 _ = controller.perform { try controller.archiveCategory(id: category.id) }
             }
             .foregroundStyle(.secondary)
-            .accessibilityLabel("\(category.isArchived ? "恢复" : "归档")分类 \(category.name)")
+            .accessibilityLabel(L10n.text("\(archiveAction)分类 \(category.name)", "\(archiveAction) category \(category.name)"))
             .accessibilityIdentifier("category.\(category.isArchived ? "restore" : "archive").\(category.id.uuidString)")
             if !row.hasRecords {
                 // 空分类直接删除。控制器拒绝时，错误显示在页面底部。
-                Button("删除", role: .destructive) {
+                Button(L10n.text("删除", "Delete"), role: .destructive) {
                     _ = controller.perform { try controller.deleteCategory(id: category.id) }
                 }
-                .accessibilityLabel("删除分类 \(category.name)")
+                .accessibilityLabel(L10n.text("删除分类 \(category.name)", "Delete category \(category.name)"))
                 .accessibilityIdentifier("category.delete.\(category.id.uuidString)")
             }
         }

@@ -1,7 +1,7 @@
 # App/
 > L2 | 父级: ../CLAUDE.md
 
-AppServices.swift: 打开数据库前取得写入锁。装配共享服务与反馈宿主，接入隔离提醒试播，提供退出前 WAL 合并入口。
+AppServices.swift: 打开数据库前取得写入锁。绑定工作区与界面语言。装配共享服务与反馈宿主，接入隔离提醒试播，提供退出前 WAL 合并入口。
 FocusDeskApp.swift: 用 MenuBarExtra.window 承载日常浮窗。AppKit 只承载主动提醒，日常浮窗由菜单栏点击打开。标签读取达成脉冲帧与菜单展开态，保持高亮对比。
 MenuBarTicker.swift: 显式接收控制器。运行与暂停每秒，空闲每分钟、离场五分钟。优先日界与收工。
 ReminderCoordinator.swift: 先保存再按在场显示主动浮窗。返回时重算待呈现内容。替换工作区后重建引擎。

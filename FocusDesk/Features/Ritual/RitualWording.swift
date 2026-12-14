@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 RitualSummary 的事实、TimeMath 的时长格式与 FocusPresentation 的日期格式。
+ * [INPUT]: 依赖 L10n 的中英文文案、RitualSummary 的事实、TimeMath 的时长格式与 FocusPresentation 的日期格式。
  * [OUTPUT]: 提供仪式面板文案与分类行折叠：日期、时长差、连续、纪录与动作名。
  * [POS]: Ritual 的文案层，RitualPanel 只排版这里给出的字符串。
  *        事实缺席时返回 nil，面板整行不出现；这里不产生差距、评价与口号。
@@ -37,11 +37,11 @@ enum RitualWording {
 
     /// 补做只发生在次日，被收束的一天就是昨天。
     static func makeupNote(_ summary: RitualSummary) -> String? {
-        summary.isMakeup ? "昨天" : nil
+        summary.isMakeup ? L10n.text("昨天", "Yesterday") : nil
     }
 
     static func actionTitle(_ summary: RitualSummary) -> String {
-        summary.isMakeup ? "收束昨天" : "收束今天"
+        summary.isMakeup ? L10n.text("收束昨天", "Wrap up yesterday") : L10n.text("收束今天", "Wrap up today")
     }
 
     // MARK: - 当天的独特事实
@@ -50,19 +50,22 @@ enum RitualWording {
     static func delta(_ summary: RitualSummary) -> String? {
         guard let previous = summary.previousTotal else { return nil }
         let difference = summary.total - previous
-        if abs(difference) < sameTotalTolerance { return "与前一天相同" }
-        return "比前一天\(difference > 0 ? "多" : "少") \(TimeMath.formatDuration(abs(difference)))"
+        if abs(difference) < sameTotalTolerance { return L10n.text("与前一天相同", "Same as the day before") }
+        let duration = TimeMath.formatDuration(abs(difference))
+        return difference > 0
+            ? L10n.text("比前一天多 \(duration)", "\(duration) more than the day before")
+            : L10n.text("比前一天少 \(duration)", "\(duration) less than the day before")
     }
 
     /// 当天未达保底时不提连续，也不提中断。
     static func streak(_ summary: RitualSummary) -> String? {
-        summary.streakDays.map { "连续第 \($0) 天" }
+        summary.streakDays.map { L10n.text("连续第 \($0) 天", "\($0)-day streak") }
     }
 
     static func record(_ summary: RitualSummary) -> String? {
         switch summary.recordNote {
-        case .newRecord: "新的单日纪录"
-        case .rank(let rank): "历史第 \(rank) 长的一天"
+        case .newRecord: L10n.text("新的单日纪录", "New daily record")
+        case .rank(let rank): L10n.text("历史第 \(rank) 长的一天", "Ranked #\(rank) for focus time")
         case nil: nil
         }
     }
@@ -74,10 +77,10 @@ enum RitualWording {
     static func shareRows(_ summary: RitualSummary) -> [RitualShareRow] {
         let shares = summary.categories.filter { $0.seconds > 0 }
         guard shares.contains(where: { $0.categoryID != nil }) else { return [] }
-        let rows = shares.map { RitualShareRow(id: $0.id, name: $0.name, colorToken: $0.colorToken, seconds: $0.seconds) }
+        let rows = shares.map { RitualShareRow(id: $0.id, name: $0.categoryID == nil ? L10n.text("未分类", "Uncategorized") : $0.name, colorToken: $0.colorToken, seconds: $0.seconds) }
         guard rows.count > shareRowLimit else { return rows }
         let kept = rows.prefix(shareRowLimit - 1)
         let remainder = rows.dropFirst(shareRowLimit - 1).reduce(0) { $0 + $1.seconds }
-        return kept + [RitualShareRow(id: "remainder", name: "其他", colorToken: nil, seconds: remainder, isRemainder: true)]
+        return kept + [RitualShareRow(id: "remainder", name: L10n.text("其他", "Other"), colorToken: nil, seconds: remainder, isRemainder: true)]
     }
 }

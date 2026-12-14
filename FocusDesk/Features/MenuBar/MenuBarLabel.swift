@@ -1,8 +1,8 @@
 /**
- * [INPUT]: 依赖控制器、AppIdentity、TimeMath 的时长和统计日总量，以及 GoalRing 的目标环图像。
+ * [INPUT]: 依赖 L10n 的中英文文案、控制器、AppIdentity、TimeMath 的时长和统计日总量，以及 GoalRing 的目标环图像。
  * [OUTPUT]: 提供系统菜单栏标签与悬停原因；显示目标环、显示偏好与提示等级，开发版带 Dev 前缀。
  * [POS]: 读取提醒引擎的呈现值；未装配引擎时使用计时状态快照。
- *        标签是呈现值、时刻、脉冲帧的纯函数。脉冲只替换目标环图像，文字照常刷新。
+ *        标签随语言、呈现值、时刻、脉冲帧刷新。脉冲只替换目标环图像。
  *        MenuBarExtra 只取标签里的第一张图像和第一段文字，分别交给系统按钮的图像与纯文字标题。
  *        因此目标环是独立图像，排在整段文字之前；行内图像在纯文字标题里只剩占位符。
  *        脉冲保留 GoalRing 的系统强调色，高亮时增加对比描边；圆点样式的提示色由目标环承担。
@@ -76,22 +76,25 @@ enum LegacyMenuBarPresentation {
     }
 
     private static func labelText(controller: SessionController, now: Date) -> String {
-        if controller.isRecovering { return "待确认" }
+        if controller.isRecovering { return L10n.text("待确认", "Review") }
         if let session = controller.currentSession {
             let title = session.title.components(separatedBy: .newlines).joined(separator: " ")
             let shortTitle = String(title.prefix(10)) + (title.count > 10 ? "…" : "")
             let duration = TimeMath.clockDuration(TimeMath.duration(of: session, at: now))
-            let prefix = session.status == .paused ? "暂停 · " : ""
+            let prefix = session.status == .paused ? L10n.text("暂停 · ", "Paused · ") : ""
             return "\(prefix)\(shortTitle) \(duration)"
         }
         let total = TimeMath.summary(snapshot: controller.snapshot, on: now, now: now).total
-        return total > 0 ? "今日 \(TimeMath.formatDuration(total))" : "FocusDesk"
+        return total > 0 ? L10n.text("今日 ", "Today ") + TimeMath.formatDuration(total) : "FocusDesk"
     }
 
     private static func accessibilityText(controller: SessionController, now: Date) -> String {
         let name = AppIdentity.current.displayName
-        if controller.isRecovering { return "\(name)，有时间待确认" }
-        guard let session = controller.currentSession else { return "\(name)，未开始专注" }
-        return "\(name)，\(session.title)，\(FocusPresentation.status(session.status))，累计 \(TimeMath.formatDuration(TimeMath.duration(of: session, at: now)))"
+        if controller.isRecovering { return L10n.text("\(name)，有时间待确认", "\(name), time to review") }
+        guard let session = controller.currentSession else { return L10n.text("\(name)，未开始专注", "\(name), no active session") }
+        let status = FocusPresentation.status(session.status)
+        let duration = TimeMath.formatDuration(TimeMath.duration(of: session, at: now))
+        return L10n.text("\(name)，\(session.title)，\(status)，累计 \(duration)",
+                         "\(name), \(session.title), \(status), \(duration) total")
     }
 }

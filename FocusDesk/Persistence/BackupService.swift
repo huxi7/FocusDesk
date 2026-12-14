@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 BackupArchive 的后台文件操作、DayBoundary 的统计日与 Observation。
+ * [INPUT]: 依赖 L10n、BackupArchive 的后台文件操作、DayBoundary 的统计日与 Observation。
  * [OUTPUT]: 提供 BackupService：提交后排队的每日备份、等待空闲，以及保护、导出、读取的异步入口；发布 lastSuccess、lastError。
  * [POS]: Persistence 的主线程门面。主线程只交出快照并接收结果；编码、写盘、校验与轮换都在 BackupArchive 中执行。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -29,7 +29,7 @@ final class BackupService: SnapshotBackup {
             try AppPaths.createDirectory(directory)
             archive = BackupArchive(directory: directory)
         } catch {
-            throw Self.logged(error, operation: "无法打开本地备份目录")
+            throw Self.logged(error, operation: L10n.text("无法打开本地备份目录", "Couldn’t open the local backup folder"))
         }
         // 启动扫描在后台解码最新文件，打开应用不等待备份目录。
         scan = Task { [weak self, archive] in
@@ -60,7 +60,7 @@ final class BackupService: SnapshotBackup {
                 let result = try await archive.backup(next.snapshot, now: next.now, force: false)
                 applyDaily(result)
             } catch {
-                lastError = Self.logged(error, operation: "无法写入每日备份").localizedDescription
+                lastError = Self.logged(error, operation: L10n.text("无法写入每日备份", "Couldn’t save the daily backup")).localizedDescription
             }
         }
         drain = nil
@@ -77,7 +77,7 @@ final class BackupService: SnapshotBackup {
     @discardableResult
     func backup(_ snapshot: WorkspaceSnapshot, now: Date, force: Bool = false) async throws -> URL {
         await idle()
-        let result = try await capture("无法读写备份文件") { try await archive.backup(snapshot, now: now, force: force) }
+        let result = try await capture(L10n.text("无法读写备份文件", "Couldn’t access the backup file")) { try await archive.backup(snapshot, now: now, force: force) }
         applyDaily(result)
         return result.url
     }
@@ -85,17 +85,17 @@ final class BackupService: SnapshotBackup {
     /// 导入前的保护快照：返回前已写入并校验，确认页只在它成功后出现。
     @discardableResult
     func protect(_ snapshot: WorkspaceSnapshot, now: Date) async throws -> URL {
-        let url = try await capture("无法读写备份文件") { try await archive.protect(snapshot, now: now) }
+        let url = try await capture(L10n.text("无法读写备份文件", "Couldn’t access the backup file")) { try await archive.protect(snapshot, now: now) }
         recordSuccess(now)
         return url
     }
 
     func export(_ snapshot: WorkspaceSnapshot, to url: URL, now: Date) async throws {
-        try await capture("无法读写备份文件") { try await archive.export(snapshot, to: url, now: now) }
+        try await capture(L10n.text("无法读写备份文件", "Couldn’t access the backup file")) { try await archive.export(snapshot, to: url, now: now) }
     }
 
     func read(from url: URL, now: Date) async throws -> WorkspaceSnapshot {
-        try await capture("无法读写备份文件") { try await archive.read(from: url, now: now) }
+        try await capture(L10n.text("无法读写备份文件", "Couldn’t access the backup file")) { try await archive.read(from: url, now: now) }
     }
 
     // MARK: - 结果交回主线程

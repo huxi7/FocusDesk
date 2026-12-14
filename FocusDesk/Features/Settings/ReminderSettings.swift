@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 SettingsForm 的偏好绑定与行内失败、ReminderPreferences 的取值范围、快照的收工钟点与共享设置控件。
+ * [INPUT]: 依赖 L10n、SettingsForm 的偏好绑定与行内失败、ReminderPreferences 的取值范围、快照的收工钟点与共享设置控件。
  * [OUTPUT]: 提供 ReminderSettings：开工、暂停、收工提醒的开关与分钟数，收工时间的只读展示与计划页入口。开关与分钟数直接控制浮窗。
  * [POS]: 设置的提醒分区。开关与分钟数同排；关闭开关后分钟数保留原位与原值。
  *        收工钟点只在计划页编辑；本页不持有目标草稿。
@@ -19,32 +19,32 @@ struct ReminderSettings: View {
         SettingsPage {
             GroupBox {
                 VStack(alignment: .leading, spacing: FocusDesign.Space.control) {
-                    reminderRow("开工提醒", field: .startReminder,
+                    reminderRow(L10n.text("开工提醒", "Start reminder"), field: .startReminder,
                                 enabled: \.startReminderEnabled, minutes: \.startReminderMinutes,
-                                range: ReminderPreferences.startReminderRange, unit: "分钟后",
+                                range: ReminderPreferences.startReminderRange, unit: L10n.text("分钟后", "min later"),
                                 toggleID: "settings.startReminder", numberID: "settings.startMinutes")
                     Divider()
-                    reminderRow("暂停提醒", field: .pauseReminder,
+                    reminderRow(L10n.text("暂停提醒", "Break reminder"), field: .pauseReminder,
                                 enabled: \.pauseReminderEnabled, minutes: \.pauseReminderMinutes,
-                                range: ReminderPreferences.pauseReminderRange, unit: "分钟后",
+                                range: ReminderPreferences.pauseReminderRange, unit: L10n.text("分钟后", "min later"),
                                 toggleID: "settings.pauseReminder", numberID: "settings.pauseMinutes")
                     Divider()
-                    reminderRow("收工提醒", field: .wrapUp,
+                    reminderRow(L10n.text("收工提醒", "Wrap-up reminder"), field: .wrapUp,
                                 enabled: \.wrapUpEnabled, minutes: \.wrapUpLeadMinutes,
-                                range: ReminderPreferences.wrapUpLeadRange, unit: "分钟前",
+                                range: ReminderPreferences.wrapUpLeadRange, unit: L10n.text("分钟前", "min before"),
                                 toggleID: "settings.wrapUp", numberID: "settings.wrapUpMinutes")
-                    SettingsRow("收工时间") {
+                    SettingsRow(L10n.text("收工时间", "Wrap-up time")) {
                         HStack(spacing: FocusDesign.Space.row) {
                             Text(cutoffLabel).monospacedDigit().foregroundStyle(.secondary)
                                 .accessibilityIdentifier("settings.cutoff")
-                            Button("在计划页修改", action: editCutoff)
+                            Button(L10n.text("在计划页修改", "Edit in Plan"), action: editCutoff)
                                 .buttonStyle(.borderless)
-                                .accessibilityLabel("在计划页修改收工时间，当前 \(cutoffLabel)")
+                                .accessibilityLabel(L10n.text("在计划页修改收工时间，当前 \(cutoffLabel)", "Edit wrap-up time in Plan, currently \(cutoffLabel)"))
                                 .accessibilityIdentifier("settings.editCutoff")
                         }
                     }
                 }
-            } label: { Text("提醒") }
+            } label: { Text(L10n.text("提醒", "Reminders")) }
         }
     }
 

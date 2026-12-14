@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 Platform 的 LoginItemSetting、系统状态映射和统一错误；注入假登录项，不调用系统注册。
- * [OUTPUT]: 验证状态映射、失败回读系统状态、需要批准时的动作与外部变化回读。
+ * [OUTPUT]: 向双语渲染测试提供 FakeLoginItem。验证状态映射、失败回读系统状态、需要批准时的动作与外部变化回读。
  * [POS]: 登录时打开的单元验收；真实注册由用户在开发版验证。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -84,7 +84,7 @@ struct LoginItemTests {
 }
 
 @MainActor
-private final class FakeLoginItem: LoginItemService {
+final class FakeLoginItem: LoginItemService {
     var status: LoginItemStatus
     var statusAfterRegister: LoginItemStatus = .enabled
     var failure: FocusDeskError?

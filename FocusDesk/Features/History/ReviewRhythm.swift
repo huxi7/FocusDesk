@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖逐日片段、小时投入峰值、快照的分类、DayBoundary、CategoryColor 的分类色、ReviewHoverBubble 与 SwiftUI Layout。
+ * [INPUT]: 依赖 L10n、AppLanguage、逐日片段、小时投入峰值、快照的分类、DayBoundary、CategoryColor 的分类色、ReviewHoverBubble 与 SwiftUI Layout。
  * [OUTPUT]: 提供带时刻刻度的七日时间带、片段摘要与投入最多的时段；片段几何 RhythmSpanGeometry 可脱离视图测试。
  * [POS]: 固定七个日期槽位；每条时间带从日界到次日日界，刻度标真实钟点。布局只定位现有子视图，日期和文字在布局外生成。
  *        片段取所属分类的颜色，未分类取系统灰：一眼看出哪段时间给了哪个分类，下方的投入分配就是图例。
@@ -29,17 +29,19 @@ struct ReviewRhythm: View {
         GroupBox {
             VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
                 HStack(alignment: .firstTextBaseline, spacing: FocusDesign.Space.row) {
-                    Text("\(insights.segmentCount) 个片段")
-                    Text("平均 \(duration(insights.averageSegment))")
+                    Text(L10n.text("\(insights.segmentCount) 个片段",
+                                   insights.segmentCount == 1 ? "1 interval" : "\(insights.segmentCount) intervals"))
+                    Text(L10n.text("平均 \(duration(insights.averageSegment))", "Average \(duration(insights.averageSegment))"))
                     Spacer(minLength: 0)
                 }.font(.caption).foregroundStyle(.secondary)
-                    .help("片段按所选时段裁切；跨日界的同一个片段只计一次。最长片段 \(duration(insights.longestSegment))。")
+                    .help(L10n.text("片段按所选时段裁切；跨日界的同一个片段只计一次。最长片段 \(duration(insights.longestSegment))。",
+                                    "Only time in this period counts. Intervals spanning two days count once. The longest lasted \(duration(insights.longestSegment))."))
                 if let hour = insights.peakHour {
                     HStack(alignment: .firstTextBaseline, spacing: FocusDesign.Space.control) {
-                        Text("投入最多的时段").font(.caption).foregroundStyle(.secondary)
+                        Text(L10n.text("投入最多的时段", "Peak hour")).font(.caption).foregroundStyle(.secondary)
                         Text(String(format: "%02d:00 — %02d:00", hour, hour + 1))
                             .font(.callout.weight(.medium)).monospacedDigit()
-                        Text("累计 \(FocusPresentation.shortDuration(insights.peakHourDuration))")
+                        Text(L10n.text("累计 \(FocusPresentation.shortDuration(insights.peakHourDuration))", "\(FocusPresentation.shortDuration(insights.peakHourDuration)) total"))
                             .font(.caption).foregroundStyle(.secondary)
                         Spacer(minLength: 0)
                     }.accessibilityElement(children: .combine)
@@ -51,7 +53,7 @@ struct ReviewRhythm: View {
                         RhythmDayRow(day: day, interval: interval,
                                      spans: insights.spans.filter { $0.id.day == day.date }.map { span in
                                          let category = span.categoryID.flatMap { categories[$0] }
-                                         return RhythmSpan(span: span, categoryName: category?.name ?? "未分类",
+                                         return RhythmSpan(span: span, categoryName: category?.name ?? L10n.text("未分类", "Uncategorized"),
                                                            colorToken: category?.colorToken,
                                                            color: usesCategoryColor ? CategoryColor.color(for: category?.colorToken) : .accentColor)
                                      },
@@ -60,7 +62,7 @@ struct ReviewRhythm: View {
                     }
                 }
             }
-        } label: { Text("专注节奏").font(.headline) }
+        } label: { Text(L10n.text("专注节奏", "Focus rhythm")).font(.headline) }
     }
 
     private func duration(_ seconds: TimeInterval) -> String {
@@ -163,7 +165,7 @@ private struct RhythmDayRow: View {
     }
 
     /// 日期列与时长列的宽度。
-    private static let dateWidth: CGFloat = 54
+    private static var dateWidth: CGFloat { AppLanguage.current == .english ? 64 : 54 }
     private static let totalWidth: CGFloat = 64
     /// 悬停描边比片段各边多出的距离与线宽。
     private static let outlineInset: CGFloat = 2
@@ -182,6 +184,7 @@ private struct RhythmDayRow: View {
         Button { select(day.date, hoveredSpan?.span.sessionID) } label: {
             HStack(alignment: .bottom, spacing: FocusDesign.Space.control) {
                 Text(FocusPresentation.dayLabel(day.date, timeZone: zone, format: "E M/d"))
+                    .lineLimit(1).minimumScaleFactor(0.9)
                     .font(.caption).foregroundStyle(.secondary).frame(width: Self.dateWidth, alignment: .leading)
                     .frame(height: RhythmSpanGeometry.bandHeight)
                 RhythmBandLayout(showScale: showScale) {
@@ -199,7 +202,7 @@ private struct RhythmDayRow: View {
                             .layoutValue(key: RhythmElement.self, value: .span(geometries[index]))
                     }
                     if spans.isEmpty {
-                        Text(day.isFuture ? "未到" : "未记录").font(.caption2).foregroundStyle(.tertiary)
+                        Text(day.isFuture ? L10n.text("未到", "Future") : L10n.text("未记录", "No data")).font(.caption2).foregroundStyle(.tertiary)
                             .frame(maxWidth: .infinity)
                     }
                 }
@@ -214,10 +217,17 @@ private struct RhythmDayRow: View {
         .buttonStyle(.plain).disabled(day.isFuture)
         // 气泡向上越出本行，盖在上一行之上。
         .zIndex(hovered == nil ? 0 : 1)
-        .accessibilityLabel("\(FocusPresentation.dayLabel(day.date, timeZone: zone))，\(spans.count) 段，\(TimeMath.formatDuration(day.total))")
-        .accessibilityHint("查看当天记录")
+        .accessibilityLabel(spokenLabel)
+        .accessibilityHint(L10n.text("查看当天记录", "View records for this day"))
         .accessibilityIdentifier("review.rhythm.\(boundary.day(containing: day.date).storageValue)")
         .onChange(of: spans.map(\.id)) { _, _ in hovered = nil }
+    }
+
+    private var spokenLabel: String {
+        let date = FocusPresentation.dayLabel(day.date, timeZone: zone)
+        let duration = TimeMath.formatDuration(day.total)
+        return L10n.text("\(date)，\(spans.count) 段，\(duration)",
+                         "\(date), \(spans.count) \(spans.count == 1 ? "interval" : "intervals"), \(duration)")
     }
 
     // MARK: - 悬停

@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖值类型记录、日期和 DayBoundary 的统计日区间。
+ * [INPUT]: L10n、依赖值类型记录、日期和 DayBoundary 的统计日区间。
  * [OUTPUT]: 提供统计时区公历、片段交集、统计日分类汇总及统一时长格式。
  * [POS]: 纯计算层；统计日区间只求一次，片段贡献供筛选与分类累计共用。calendar 只做钟点计算。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -43,7 +43,7 @@ enum TimeMath {
         for row in rows {
             let session = row.session
             let key = session.categoryID?.uuidString ?? "uncategorized"
-            let name = session.categoryID.flatMap { categoryNames[$0] } ?? "未分类"
+            let name = session.categoryID.flatMap { categoryNames[$0] } ?? L10n.text("未分类", "Uncategorized")
             var entry = totals[key] ?? CategoryTotal(categoryID: session.categoryID, name: name, duration: 0)
             entry.duration += row.seconds
             totals[key] = entry
@@ -56,10 +56,10 @@ enum TimeMath {
 
     static func formatDuration(_ seconds: TimeInterval) -> String {
         let value = wholeSeconds(seconds)
-        if value < 60 { return "\(value)秒" }
+        if value < 60 { return L10n.text("\(value)秒", "\(value)s") }
         let hours = value / 3600
         let minutes = value % 3600 / 60
-        return hours > 0 ? "\(hours)时\(minutes)分" : "\(minutes)分"
+        return hours > 0 ? L10n.text("\(hours)时\(minutes)分", "\(hours)h \(minutes)m") : L10n.text("\(minutes)分", "\(minutes)m")
     }
 
     static func clockDuration(_ seconds: TimeInterval) -> String {

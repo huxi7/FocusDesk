@@ -1,10 +1,10 @@
 # Category/
 > L2 | 父级: ../CLAUDE.md
 
-CategoryView.swift: 工具栏切换分类与最近事项。分类网格共用活动行与归档行的列宽，累计投入在后台派生。
-RecentItemsView.swift: 管理全部最近事项，支持逐项移除、确认清空和撤销。
+CategoryView.swift: 工具栏按当前语言显示分类与最近事项。分类网格共用活动行与归档行的列宽，累计投入在后台派生。
+RecentItemsView.swift: 按当前语言显示最近事项操作。清空确认保留任务数。
 CategoryRows.swift: 值状态，不引用 SwiftUI；提供累计投入 CategoryUsage、刷新凭据 Stamp 与按名称排序的行。
-CategoryEditor.swift: 新建与编辑共用的 EditorSheet 弹层；草稿 CategoryDraft 自己提交，附十个色点的中文名称。
+CategoryEditor.swift: 新建与编辑共用的 EditorSheet 弹层；草稿 CategoryDraft 自己提交，附十个色点的双语名称。
 
 分类页是侧栏一级页，顺序在计划之后。设置页不再编辑分类。
 每行依次显示色点、名称、全部累计、近 30 天累计与行内动作。
@@ -27,7 +27,7 @@ Stamp 相等时不重新派生。改名、改色、归档不改变 Stamp。
 新建草稿预选下一个未使用的颜色，与控制器自动分配的结果一致。
 编辑弹层的色点沿用 CategoryPalette 的令牌顺序，相近色相不相邻。
 保存调用 saveCategory(id:name:colorToken:)。失败保留草稿，弹层不关闭。
-色点选中态用外圈描边表达，不依赖色相；每个色点有中文无障碍名称与标识。
+色点选中态用外圈描边表达，不依赖色相；每个色点有双语无障碍名称与标识。
 弹层由 CategoryView 持有。打开期间登记 isPagePresenting，侧栏不切走草稿。
 弹层挂在时钟刷新点之外，计时状态切换不重建弹层。
 

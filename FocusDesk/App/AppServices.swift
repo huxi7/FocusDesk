@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖 WorkspaceWriter、SQLite、后台备份、菜单栏外壳、提醒、仪式与庆祝宿主。
- * [OUTPUT]: 装配共享快照、计划、备注、显示时钟、唯一提醒协调器与唯一反馈协调器；
+ * [INPUT]: 依赖 L10n、WorkspaceWriter、SQLite、后台备份、菜单栏外壳、提醒、仪式与庆祝宿主。
+ * [OUTPUT]: 绑定工作区语言，装配共享快照、计划、备注、显示时钟、唯一提醒协调器与唯一反馈协调器；
  *           提供试播动作。提醒试播持有独立浮窗。
  * [POS]: 应用依赖根；系统菜单栏观察外壳与呈现值，隔离验收关闭主动系统提醒与正向反馈。
  *        各线只认识协议，具体宿主在这里接到一起。仪式面板锚在状态项下方，
@@ -52,13 +52,16 @@ final class AppServices {
 
     func openWorkbenchWindow() {
         guard let openWorkbenchAction else {
-            controller?.errorMessage = "工作台尚未就绪，请重试。"
+            controller?.errorMessage = L10n.text("工作台尚未就绪，请重试。", "The dashboard isn’t ready. Try again.")
             return
         }
         openWorkbenchAction()
     }
 
-    private init() { openStore() }
+    private init() {
+        L10n.context.apply(nil)
+        openStore()
+    }
 
     func openStore() {
         do {
@@ -77,6 +80,7 @@ final class AppServices {
             let directory = testRoot?.appendingPathComponent("Backups") ?? (testing
                 ? FileManager.default.temporaryDirectory.appendingPathComponent("FocusDesk-UI-\(UUID().uuidString)") : nil)
             let backup = try BackupService(directory: directory)
+            L10n.context.bind(to: controller.workspace)
             controller.backupService = backup
             self.activeStore = store
             self.writer = lease
@@ -92,15 +96,15 @@ final class AppServices {
             if statusItem != nil { startReminders() }
         } catch {
             Logger(subsystem: AppIdentity.subsystem, category: "Startup").error("本地存储启动失败，保留原文件。")
-            startupError = "无法打开本地数据。原始文件已保留。\n\(error.localizedDescription)"
+            startupError = L10n.text("无法打开本地数据。原始文件已保留。\n\(error.localizedDescription)", "Couldn’t open local data. Your files are intact.\n\(error.localizedDescription)")
         }
     }
 
     func startReminders() {
         stopReminders()
         guard let controller, let statusItem else {
-            statusItem?.render(MenuBarPresentation(text: "数据未打开", severity: .normal,
-                style: .coloredText, accessibilityText: "本地数据暂不可用"))
+            statusItem?.render(MenuBarPresentation(text: L10n.text("数据未打开", "Data unavailable"), severity: .normal,
+                style: .coloredText, accessibilityText: L10n.text("本地数据暂不可用", "Local data unavailable")))
             return
         }
         let arguments = ProcessInfo.processInfo.arguments

@@ -1,11 +1,10 @@
 /**
- * [INPUT]: 依赖工作台导航、窗口工具栏密度、时间轴、详情、计时控制器与 DayBoundary 的补记默认时段。
+ * [INPUT]: 依赖 L10n、Clipboard、工作台导航、窗口工具栏密度、时间轴、详情、计时控制器与 DayBoundary 的补记默认时段。
  *          ViewState 复用系统 State，避开 SDK 27 同名宏。
  * [OUTPUT]: 提供概览与按日时间轴；组合全部编辑弹层的导航锁。
  * [POS]: 嵌入 WorkbenchView；备注与记录草稿共用页面导航保护。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
-import AppKit
 import SwiftUI
 
 struct HistoryView: View {
@@ -31,9 +30,9 @@ struct HistoryView: View {
         .toolbar {
             if navigation.page == .overview {
                 ToolbarItem(id: "review.period", placement: .principal) {
-                    Picker("回顾时段", selection: $navigation.period) {
+                    Picker(L10n.text("回顾时段", "Date range"), selection: $navigation.period) {
                         ForEach(ReviewPeriod.allCases) { period in
-                            Text(period.rawValue).tag(period)
+                            Text(period.title).tag(period)
                         }
                     }
                     .pickerStyle(.segmented).labelsHidden().disabled(isPresenting)
@@ -48,18 +47,19 @@ struct HistoryView: View {
             }
             if navigation.page == .records {
                 ToolbarItem(id: "history.copy", placement: .automatic) {
-                    Button(copied ? "已复制" : "复制当天摘要", systemImage: copied ? "checkmark" : "doc.on.doc", action: copySummary)
+                    let title = copied ? L10n.text("已复制", "Copied") : L10n.text("复制当天摘要", "Copy daily summary")
+                    Button(title, systemImage: copied ? "checkmark" : "doc.on.doc", action: copySummary)
                         .labelStyle(.iconOnly)
-                        .help(copied ? "已复制" : "复制当天摘要")
+                        .help(title)
                         .accessibilityIdentifier("history.copy")
                 }
             }
             if navigation.page == .records {
                 ToolbarItem(id: "history.add", placement: .automatic) {
-                    Button("补记专注", systemImage: "plus") {
+                    Button(L10n.text("补记专注", "Add session"), systemImage: "plus") {
                         editorTarget = .manual(on: navigation.selectedDate, now: controller.now, boundary: DayBoundary(controller.snapshot))
                     }
-                    .labelStyle(.iconOnly).help("补记专注")
+                    .labelStyle(.iconOnly).help(L10n.text("补记专注", "Add session"))
                     .disabled(controller.isRecovering || isPresenting).keyboardShortcut("n", modifiers: .command)
                     .accessibilityIdentifier("history.add")
                 }
@@ -67,13 +67,13 @@ struct HistoryView: View {
         }
         .sheet(item: $editorTarget) { SessionEditor(controller: controller, target: $0) }
         .sheet(isPresented: $showingRecovery) { RecoveryEditor(controller: controller) }
-        .alert("删除这条记录？", isPresented: Binding(get: { pendingDeletion != nil }, set: { if !$0 { pendingDeletion = nil } }), presenting: pendingDeletion) { session in
-            Button("取消", role: .cancel) { pendingDeletion = nil }
-            Button("删除记录", role: .destructive) {
+        .alert(L10n.text("删除这条记录？", "Delete this session?"), isPresented: Binding(get: { pendingDeletion != nil }, set: { if !$0 { pendingDeletion = nil } }), presenting: pendingDeletion) { session in
+            Button(L10n.text("取消", "Cancel"), role: .cancel) { pendingDeletion = nil }
+            Button(L10n.text("删除记录", "Delete session"), role: .destructive) {
                 if controller.perform({ try controller.deleteSession(id: session.id) }) { navigation.selectedSessionID = nil }
                 pendingDeletion = nil
             }
-        } message: { session in Text("“\(session.title)”及其全部专注片段将被删除。") }
+        } message: { session in Text(L10n.text("“\(session.title)”及其全部专注片段将被删除。", "“\(session.title)” and all its focus intervals will be deleted.")) }
         .environment(\.timeZone, timeZone)
         .onChange(of: isPresenting, initial: true) { _, presented in
             navigation.isPagePresenting = presented
@@ -101,9 +101,9 @@ struct HistoryView: View {
             if controller.errorMessage != nil { ControllerErrorNotice(controller: controller).padding() }
             if controller.isRecovering {
                 HStack {
-                    Label("有一段时间需要核对，暂未计入统计。", systemImage: "clock.badge.exclamationmark")
+                    Label(L10n.text("有一段时间需要核对，暂未计入统计。", "An interval needs review before it can be counted."), systemImage: "clock.badge.exclamationmark")
                     Spacer()
-                    Button("核对时间") { showingRecovery = true }.accessibilityIdentifier("recovery.open")
+                    Button(L10n.text("核对时间", "Review time")) { showingRecovery = true }.accessibilityIdentifier("recovery.open")
                 }.font(.callout).padding(12)
             }
             if navigation.page == .overview {
@@ -132,9 +132,9 @@ struct HistoryView: View {
                     .id(session.id)
             } else {
                 VStack(spacing: 12) {
-                    Text(navigation.filter == .all ? "当天暂无记录" : "当前分类下暂无记录").foregroundStyle(.secondary)
+                    Text(navigation.filter == .all ? L10n.text("当天暂无记录", "No records for this day") : L10n.text("当前分类下暂无记录", "No records in this category")).foregroundStyle(.secondary)
                     if navigation.filter != .all {
-                        Button("查看全部分类") { navigation.filter = .all }
+                        Button(L10n.text("查看全部分类", "Show all categories")) { navigation.filter = .all }
                     }
                 }
             }
@@ -161,8 +161,7 @@ struct HistoryView: View {
     }
     private func copySummary() {
         let text = ReviewSummary.dayText(snapshot: controller.snapshot, date: navigation.selectedDate, now: controller.now, filter: navigation.filter)
-        NSPasteboard.general.clearContents()
-        copied = NSPasteboard.general.setString(text, forType: .string)
+        copied = Clipboard.copy(text)
     }
     private func edit(_ session: SessionRecord) {
         guard !controller.isRecovering else { return }

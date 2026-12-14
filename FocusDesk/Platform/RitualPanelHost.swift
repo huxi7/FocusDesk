@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 StatusPanel 的非激活面板与共享玻璃宿主、StatusItemController 的锚定算法、
+ * [INPUT]: 依赖 L10n、StatusPanel 的非激活面板与共享玻璃宿主、StatusItemController 的锚定算法、
  *          RitualPanelState 的事实，以及 RitualPanel 的内容。状态项位置与让位条件由两个闭包注入。
  * [OUTPUT]: 实现 RitualPresenting，并提供真实宿主试播；试播结束通知装配根恢复真实求值。
  * [POS]: 仪式面板的窗口宿主，独立于提醒浮窗的面板实例。只面向闭包与协议，不认识状态项控制器的实例。
@@ -46,7 +46,7 @@ final class RitualPanelHost: RitualPresenting {
         self.anchor = anchor
         self.isBlocked = isBlocked
         self.visibleFrame = visibleFrame
-        panel.title = "\(AppIdentity.current.displayName) 日结束仪式"
+        panel.title = L10n.text("\(AppIdentity.current.displayName) 日结束仪式", "\(AppIdentity.current.displayName) Daily recap")
         panel.identifier = NSUserInterfaceItemIdentifier("ritual.panel")
         panel.contentViewController = container
         container.setContent(AnyView(RitualPanelRoot(state: state) { [weak self] in self?.completeRitual() }))

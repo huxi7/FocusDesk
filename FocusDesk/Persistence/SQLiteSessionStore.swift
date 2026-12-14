@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 SQLite V5 六表结构、计划与提醒账本 JSON 存储和快照校验。
+ * [INPUT]: 依赖 L10n、SQLite V5 六表结构、计划与提醒账本 JSON 存储和快照校验。
  * [OUTPUT]: 提供 V5 快照、带基线检查的差量提交、计时检查点。
  * [POS]: 事务内核对工作区基线。提交成功才更新已保存快照。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -20,7 +20,7 @@ final class SQLiteSessionStore: TimerCheckpointStore {
             if inMemory { path = ":memory:" }
             else {
                 let location = try url ?? AppPaths.storeURL()
-                guard location.isFileURL else { throw FocusDeskError.invalid("数据库位置必须是本地文件。") }
+                guard location.isFileURL else { throw FocusDeskError.invalid(L10n.text("数据库位置必须是本地文件。", "The database must be a local file.")) }
                 try AppPaths.createDirectory(location.deletingLastPathComponent())
                 path = location.path
             }
@@ -34,7 +34,7 @@ final class SQLiteSessionStore: TimerCheckpointStore {
             }
             committedSnapshot = initial.0
             committedDataVersion = initial.1
-        } catch { throw Self.storageError(error, operation: "无法打开本地数据库") }
+        } catch { throw Self.storageError(error, operation: L10n.text("无法打开本地数据库", "Couldn’t open the local database")) }
     }
 
     func load() throws -> WorkspaceSnapshot {
@@ -43,7 +43,7 @@ final class SQLiteSessionStore: TimerCheckpointStore {
             let snapshot = try connection.transaction(immediate: false) {
                 try SQLiteSchema.verifyIdentity(connection)
                 guard let value = try readSnapshot() else {
-                    throw FocusDeskError.persistence("数据库缺少工作区元数据。原有记录已保留。")
+                    throw FocusDeskError.persistence(L10n.text("数据库缺少工作区元数据。原有记录已保留。", "Workspace metadata is missing. Your records are intact."))
                 }
                 return value
             }
@@ -52,7 +52,7 @@ final class SQLiteSessionStore: TimerCheckpointStore {
             committedSnapshot = snapshot
             committedDataVersion = before == after ? after : nil
             return snapshot
-        } catch { throw Self.storageError(error, operation: "无法读取本地数据库") }
+        } catch { throw Self.storageError(error, operation: L10n.text("无法读取本地数据库", "Couldn’t read the local database")) }
     }
 
     func save(_ snapshot: WorkspaceSnapshot) throws {
@@ -82,7 +82,7 @@ final class SQLiteSessionStore: TimerCheckpointStore {
             }
             committedSnapshot = committed.0
             committedDataVersion = committed.1
-        } catch { throw Self.storageError(error, operation: "无法写入本地数据库") }
+        } catch { throw Self.storageError(error, operation: L10n.text("无法写入本地数据库", "Couldn’t write to the local database")) }
     }
 
     func advance(_ checkpoint: TimerCheckpoint) throws {
@@ -107,7 +107,7 @@ final class SQLiteSessionStore: TimerCheckpointStore {
     /// 正常退出前尽力合并并截断 WAL，保持主库紧凑；失败不影响已提交数据。
     func checkpointWAL() {
         do { try connection.checkpointWAL() }
-        catch { _ = Self.storageError(error, operation: "WAL 合并未完成") }
+        catch { _ = Self.storageError(error, operation: L10n.text("WAL 合并未完成", "WAL checkpoint incomplete")) }
     }
 
     // MARK: - 一致性值快照
@@ -120,15 +120,15 @@ final class SQLiteSessionStore: TimerCheckpointStore {
         let countdowns = try SQLitePlanStorage.readCountdowns(connection)
         let recovery = try connection.query("SELECT id, session_id, segment_id, last_confirmed_at, clean_exit, run_id, pending_start, pending_end, reason FROM recovery")
         guard workspace.count <= 1, recovery.count <= 1 else {
-            throw FocusDeskError.persistence("数据库含重复工作区或恢复依据。")
+            throw FocusDeskError.persistence(L10n.text("数据库含重复工作区或恢复依据。", "Duplicate workspace or recovery data."))
         }
         guard let metadata = workspace.first else {
             guard categories.isEmpty, sessions.isEmpty, segments.isEmpty, recovery.isEmpty, countdowns.isEmpty else {
-                throw FocusDeskError.persistence("数据库缺少工作区元数据。原有记录已保留。")
+                throw FocusDeskError.persistence(L10n.text("数据库缺少工作区元数据。原有记录已保留。", "Workspace metadata is missing. Your records are intact."))
             }
             return nil
         }
-        guard try metadata.integer(0) == 1 else { throw FocusDeskError.persistence("工作区标识无效。") }
+        guard try metadata.integer(0) == 1 else { throw FocusDeskError.persistence(L10n.text("工作区标识无效。", "Invalid workspace ID.")) }
         let categoryRecords = try categories.map { row in
             CategoryRecord(id: try row.uuid(0), name: try row.text(1), createdAt: try row.date(3),
                            updatedAt: try row.date(4), isArchived: try row.bool(5),
@@ -136,7 +136,7 @@ final class SQLiteSessionStore: TimerCheckpointStore {
         }
         let segmentRecords = try segments.map { row in
             guard let source = RecordSource(rawValue: try row.text(4)) else {
-                throw FocusDeskError.persistence("数据库片段来源无效。")
+                throw FocusDeskError.persistence(L10n.text("数据库片段来源无效。", "Invalid interval source."))
             }
             return SegmentRecord(id: try row.uuid(0), sessionID: try row.uuid(1), startedAt: try row.date(2),
                                  endedAt: try row.optionalDate(3), source: source, isEdited: try row.bool(5))
@@ -145,7 +145,7 @@ final class SQLiteSessionStore: TimerCheckpointStore {
         let sessionRecords = try sessions.map { row in
             guard let status = SessionStatus(rawValue: try row.text(4)),
                   let source = RecordSource(rawValue: try row.text(8)) else {
-                throw FocusDeskError.persistence("数据库记录状态或来源无效。")
+                throw FocusDeskError.persistence(L10n.text("数据库记录状态或来源无效。", "Invalid record status or source."))
             }
             let id = try row.uuid(0)
             return SessionRecord(id: id, title: try row.text(1), categoryID: try row.optionalUUID(2),
@@ -155,10 +155,10 @@ final class SQLiteSessionStore: TimerCheckpointStore {
         }
         let sessionIDs = Set(sessionRecords.map(\.id))
         guard segmentRecords.allSatisfy({ sessionIDs.contains($0.sessionID) }) else {
-            throw FocusDeskError.persistence("数据库包含无所属记录的片段。")
+            throw FocusDeskError.persistence(L10n.text("数据库包含无所属记录的片段。", "An interval has no matching record."))
         }
         let checkpoint = try recovery.first.map { row in
-            guard try row.integer(0) == 1 else { throw FocusDeskError.persistence("恢复依据标识无效。") }
+            guard try row.integer(0) == 1 else { throw FocusDeskError.persistence(L10n.text("恢复依据标识无效。", "Invalid recovery ID.")) }
             return RecoveryRecord(sessionID: try row.optionalUUID(1), segmentID: try row.optionalUUID(2),
                                   lastConfirmedAt: try row.date(3), cleanExit: try row.bool(4), runID: try row.uuid(5),
                                   pendingStart: try row.optionalDate(6), pendingEnd: try row.optionalDate(7),
@@ -279,6 +279,6 @@ final class SQLiteSessionStore: TimerCheckpointStore {
         let code = (error as? SQLiteFailure).map { Int($0.code) } ?? detail.code
         logger.error("本地存储失败，错误域：\(detail.domain, privacy: .public)，代码：\(code, privacy: .public)")
         if let known = error as? FocusDeskError { return known }
-        return .persistence("\(operation)。原有数据已保留。错误代码：\(code)。")
+        return .persistence(L10n.text("\(operation)。原有数据已保留。错误代码：\(code)。", "\(operation). Your data is intact. Error \(code)."))
     }
 }

@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 SettingsForm 的偏好绑定、ReminderPace 的当日分界、SessionTimeView 与设置控件。
+ * [INPUT]: 依赖 L10n、SettingsForm 的偏好绑定、ReminderPace 的当日分界、SessionTimeView 与设置控件。
  * [OUTPUT]: 提供配速开关、说明浮层与可展开的提示条件。展开行承载方式选择。
  * [POS]: 菜单栏卡片的末组。各行左对齐；关闭配速后，分界留在原位并降透明度禁用。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -17,11 +17,11 @@ struct PaceSettings: View {
     var body: some View {
         SettingsRow(failure: form.failure(.paceColor)) {
             HStack(spacing: 0) {
-                Text("配速提示")
+                Text(L10n.text("配速提示", "Pace alerts"))
                 PaceHelpButton()
             }
         } content: {
-            SettingsSwitch(title: "配速提示", isOn: form.preference(\.paceColorEnabled, field: .paceColor),
+            SettingsSwitch(title: L10n.text("配速提示", "Pace alerts"), isOn: form.preference(\.paceColorEnabled, field: .paceColor),
                            identifier: "settings.paceColor")
         }
         details.settingsParameter(active: preferences.paceColorEnabled)
@@ -32,7 +32,7 @@ struct PaceSettings: View {
             SettingsRow(failure: showsDetails ? form.failure(.paceMode) : nil) {
                 Button { showsDetails.toggle() } label: {
                     HStack(spacing: FocusDesign.Space.tight) {
-                        Text("提示条件")
+                        Text(L10n.text("提示条件", "Alert thresholds"))
                         Image(systemName: showsDetails ? "chevron.down" : "chevron.right")
                             .font(.caption).foregroundStyle(.secondary)
                             .accessibilityHidden(true)
@@ -40,7 +40,7 @@ struct PaceSettings: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityValue(showsDetails ? "已展开" : "已折叠")
+                .accessibilityValue(showsDetails ? L10n.text("已展开", "Expanded") : L10n.text("已折叠", "Collapsed"))
                 .accessibilityIdentifier("settings.paceDetails")
             } content: {
                 if showsDetails {
@@ -54,13 +54,13 @@ struct PaceSettings: View {
     }
 
     private var modeSummary: some View {
-        Text(isManual ? "手动" : "自动").foregroundStyle(.secondary)
+        Text(isManual ? L10n.text("手动", "Manual") : L10n.text("自动", "Automatic")).foregroundStyle(.secondary)
     }
 
     private var modePicker: some View {
-        Picker("分界方式", selection: form.preference(\.paceMode, field: .paceMode)) {
-            Text("自动").tag(ReminderPreferences.PaceMode.automatic)
-            Text("手动").tag(ReminderPreferences.PaceMode.manual)
+        Picker(L10n.text("分界方式", "Threshold mode"), selection: form.preference(\.paceMode, field: .paceMode)) {
+            Text(L10n.text("自动", "Automatic")).tag(ReminderPreferences.PaceMode.automatic)
+            Text(L10n.text("手动", "Manual")).tag(ReminderPreferences.PaceMode.manual)
         }
         .pickerStyle(.segmented).labelsHidden()
         .accessibilityIdentifier("settings.paceMode")
@@ -79,11 +79,11 @@ struct PaceSettings: View {
 
     private func thresholds(automatic: PaceThresholds? = nil) -> some View {
         VStack(alignment: .leading, spacing: FocusDesign.Space.control) {
-            threshold("配速偏紧", comparison: "达到",
+            threshold(L10n.text("配速偏紧", "Time is tight"), comparison: L10n.text("达到", "At"),
                       field: .paceAttention, value: form.preference(\.manualAttentionPercent, field: .paceAttention),
                       automatic: automatic.map { Self.percent($0.attention) },
                       range: 1...max(1, preferences.manualCriticalPercent - 1), identifier: "settings.attention")
-            threshold("优先保底", comparison: "超过",
+            threshold(L10n.text("优先保底", "Prioritize minimum"), comparison: L10n.text("超过", "Above"),
                       field: .paceCritical, value: form.preference(\.manualCriticalPercent, field: .paceCritical),
                       automatic: automatic.map { Self.percent($0.critical) },
                       range: min(100, preferences.manualAttentionPercent + 1)...100, identifier: "settings.critical")
@@ -137,8 +137,8 @@ private struct PaceHelpButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("配速说明")
-        .accessibilityHint("\(Self.formula)。\(Self.conditions)")
+        .accessibilityLabel(L10n.text("配速说明", "About pace alerts"))
+        .accessibilityHint(Self.formula + L10n.text("。", ". ") + Self.conditions)
         .accessibilityIdentifier("settings.paceHelp")
         .onHover { hovering in
             guard presentation != .pinned else { return }
@@ -160,6 +160,6 @@ private struct PaceHelpButton: View {
         }
     }
 
-    private static let formula = "配速 = 目标还差的时长 ÷ 收工前剩余时长"
-    private static let conditions = "达到橙线且未超过红线，提示配速偏紧。\n超过红线且保底未达，提示先完成保底。"
+    private static var formula: String { L10n.text("配速 = 目标还差的时长 ÷ 收工前剩余时长", "Pace = time needed to reach your goal ÷ time until wrap-up") }
+    private static var conditions: String { L10n.text("达到橙线且未超过红线，提示配速偏紧。\n超过红线且保底未达，提示先完成保底。", "Orange means time is tight.\nAbove the red threshold, focus on reaching your minimum first.") }
 }

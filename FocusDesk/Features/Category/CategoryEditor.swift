@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖 SessionController 的 saveCategory 与错误呈现、CategoryPalette 的令牌序列、
+ * [INPUT]: 依赖 L10n、SessionController 的 saveCategory 与错误呈现、CategoryPalette 的令牌序列、
  *          CategoryColor 与 CategoryDot 的颜色映射、EditorSheet 与 EditorTextField。ViewState 复用系统 State。
- * [OUTPUT]: 提供分类草稿 CategoryDraft、新建与编辑共用的弹层 CategoryRecordEditor，以及色点的中文名称。
+ * [OUTPUT]: 提供分类草稿 CategoryDraft、新建与编辑共用的弹层 CategoryRecordEditor，以及色点的双语名称。
  * [POS]: Category 的唯一编辑入口，由 CategoryView 以弹层呈现。草稿自己提交；保存失败保留草稿，弹层不关闭。
  *        选中态用外圈描边表达，不依赖色相。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -58,12 +58,12 @@ struct CategoryRecordEditor: View {
     }
 
     var body: some View {
-        EditorSheet(title: draft.isNew ? "新建分类" : "编辑分类", controller: controller) {
+        EditorSheet(title: draft.isNew ? L10n.text("新建分类", "New category") : L10n.text("编辑分类", "Edit category"), controller: controller) {
             VStack(alignment: .leading, spacing: FocusDesign.Space.group) {
-                EditorTextField(title: "名称", prompt: "输入分类名称", text: $draft.name,
+                EditorTextField(title: L10n.text("名称", "Name"), prompt: L10n.text("输入分类名称", "Enter a category name"), text: $draft.name,
                                 identifier: "category.name")
                 HStack(spacing: FocusDesign.Space.row) {
-                    Text("颜色").font(FocusDesign.fieldLabel)
+                    Text(L10n.text("颜色", "Color")).font(FocusDesign.fieldLabel)
                     Spacer(minLength: FocusDesign.Space.row)
                     HStack(spacing: FocusDesign.Space.tight) {
                         ForEach(CategoryPalette.tokens, id: \.self) { swatch($0) }
@@ -72,9 +72,9 @@ struct CategoryRecordEditor: View {
             }
         } actions: {
             Spacer()
-            Button("取消", role: .cancel) { dismiss() }
+            Button(L10n.text("取消", "Cancel"), role: .cancel) { dismiss() }
                 .keyboardShortcut(.cancelAction)
-            Button(draft.isNew ? "添加" : "保存") {
+            Button(draft.isNew ? L10n.text("添加", "Add") : L10n.text("保存", "Save")) {
                 if draft.save(with: controller) { dismiss() }
             }
             .keyboardShortcut(.defaultAction)
@@ -107,20 +107,20 @@ struct CategoryRecordEditor: View {
 // MARK: - 颜色名称
 
 extension CategoryColor {
-    /// 色点的中文名称。未分配与未知令牌回落为灰色，与 color(for:) 的回落一致。
+    /// 色点的双语名称。未分配与未知令牌回落为灰色，与 color(for:) 的回落一致。
     static func name(for token: String?) -> String {
         switch token {
-        case "blue": "蓝色"
-        case "purple": "紫色"
-        case "pink": "粉色"
-        case "red": "红色"
-        case "orange": "橙色"
-        case "yellow": "黄色"
-        case "green": "绿色"
-        case "teal": "青绿色"
-        case "indigo": "靛蓝色"
-        case "brown": "棕色"
-        default: "灰色"
+        case "blue": L10n.text("蓝色", "Blue")
+        case "purple": L10n.text("紫色", "Purple")
+        case "pink": L10n.text("粉色", "Pink")
+        case "red": L10n.text("红色", "Red")
+        case "orange": L10n.text("橙色", "Orange")
+        case "yellow": L10n.text("黄色", "Yellow")
+        case "green": L10n.text("绿色", "Green")
+        case "teal": L10n.text("青绿色", "Teal")
+        case "indigo": L10n.text("靛蓝色", "Indigo")
+        case "brown": L10n.text("棕色", "Brown")
+        default: L10n.text("灰色", "Gray")
         }
     }
 }

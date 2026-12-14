@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 [INPUT]: 仓库全部 Swift 源码、各目录 CLAUDE.md 与可执行脚本。
-[OUTPUT]: 校验 L3 头部、L2 成员、生产文件行数、日志子系统与 Bash 变量边界。
+[OUTPUT]: 校验 L3 头部、L2 成员、生产文件行数、界面文案、日志子系统与 Bash 变量边界。
 [POS]: 仓库结构与工程规范的自动化硬闸门，供 check.sh 调用。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 """
@@ -16,6 +16,12 @@ REQUIRED_L3_MARKERS = (
     "[OUTPUT]:",
     "[POS]:",
     "[PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md",
+)
+
+# 检查直接传给界面控件的单语字面量。插值内容、日期格式与用户数据由行为测试覆盖。
+UNLOCALIZED_LABEL = re.compile(
+    r'\b(?:Button|Text|Label|TextField|Picker|Toggle|Menu|GroupBox|CommandMenu|DatePicker|'
+    r'SettingsRow|EditorRow|accessibilityLabel|accessibilityHint|help|alert)\(\s*"[^"\\]*[\u4e00-\u9fff]'
 )
 
 errors: list[str] = []
@@ -41,6 +47,8 @@ def check_l3_and_code_rules():
                 if len(lines) > MAX_PRODUCTION_LINES:
                     errors.append(f"[规模超限] {rel} 达到 {len(lines)} 行（上限 {MAX_PRODUCTION_LINES}）")
                 for lineno, line in enumerate(lines, start=1):
+                    if not line.lstrip().startswith(("//", "*")) and UNLOCALIZED_LABEL.search(line):
+                        errors.append(f"[界面单语文案] {rel}:{lineno} 请提供中英文标题")
                     if "Logger(subsystem:" in line and "AppIdentity.subsystem" not in line:
                         errors.append(f"[日志不统一] {rel}:{lineno} 必须使用 AppIdentity.subsystem")
 

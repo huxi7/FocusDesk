@@ -2,13 +2,15 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
 [INPUT]: 构建脚本或 Xcode 提供的名称、可执行文件与应用标识。
-[OUTPUT]: 声明版本身份、原生图标名称和菜单栏模式；SDK 信息由构建脚本写入。
+[OUTPUT]: 声明简体中文与英文、版本身份、原生图标名称和菜单栏模式；SDK 信息由构建脚本写入。
 [POS]: 应用包元数据模板；构建时展开占位符。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 -->
 <plist version="1.0">
 <dict>
     <key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
+    <key>CFBundleLocalizations</key>
+    <array><string>zh-Hans</string><string>en</string></array>
     <key>CFBundleDisplayName</key><string>$(PRODUCT_NAME)</string>
     <key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
     <key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
@@ -17,8 +19,8 @@
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleIconName</key><string>FocusDesk</string>
     <key>CFBundleIconFile</key><string>FocusDesk</string>
-    <key>CFBundleShortVersionString</key><string>0.4.5</string>
-    <key>CFBundleVersion</key><string>41</string>
+    <key>CFBundleShortVersionString</key><string>0.4.6</string>
+    <key>CFBundleVersion</key><string>43</string>
     <key>LSMinimumSystemVersion</key><string>26.0</string>
     <key>LSUIElement</key><true/>
     <key>FocusDeskShowsPreview</key><true/>

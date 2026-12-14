@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 SwiftUI 列宽光标、拖动手势与紧凑详情绑定。
+ * [INPUT]: 依赖 L10n、SwiftUI 列宽光标、拖动手势与紧凑详情绑定。
  * [OUTPUT]: 宽窗为事项详情保留主空间，左侧时间轴默认 280 点；窄窗优先时间轴并允许返回。
  * [POS]: 细线对齐时间轴右缘，拖动热区留在详情侧；详情至少保留 340 点。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -35,7 +35,7 @@ struct ReviewRecordsSplit<Records: View, Detail: View>: View {
             } else if showingDetail {
                 VStack(spacing: 0) {
                     HStack {
-                        Button("返回时间轴", systemImage: "chevron.left") { showingDetail = false }
+                        Button(L10n.text("返回时间轴", "Back to timeline"), systemImage: "chevron.left") { showingDetail = false }
                             .buttonStyle(.borderless)
                             .accessibilityIdentifier("history.backToTimeline")
                         Spacer()
@@ -62,8 +62,8 @@ struct ReviewRecordsSplit<Records: View, Detail: View>: View {
                     preferredWidth = min(maximumWidth, max(minimumTimelineWidth, restingWidth + value.translation.width))
                 })
             .accessibilityElement()
-            .accessibilityLabel("时间轴宽度")
-            .accessibilityValue("\(Int(restingWidth)) 点")
+            .accessibilityLabel(L10n.text("时间轴宽度", "Timeline width"))
+            .accessibilityValue(L10n.text("\(Int(restingWidth)) 点", "\(Int(restingWidth)) points"))
             .accessibilityAdjustableAction { direction in
                 switch direction {
                 case .increment: preferredWidth = min(maximumWidth, restingWidth + 20)
@@ -71,7 +71,7 @@ struct ReviewRecordsSplit<Records: View, Detail: View>: View {
                 @unknown default: break
                 }
             }
-            .help("拖动调整时间轴宽度")
+            .help(L10n.text("拖动调整时间轴宽度", "Drag to resize the timeline"))
             .accessibilityIdentifier("history.contentDivider")
     }
 }

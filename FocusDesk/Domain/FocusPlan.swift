@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 DayBoundary 的 CalendarDay、分类标识和片段统计。
+ * [INPUT]: 依赖 L10n、DayBoundary 的 CalendarDay、分类标识和片段统计。
  * [OUTPUT]: 提供日期倒计时、每日目标（含保底与收工钟点）及其纯计算规则。
  * [POS]: 计划独立于计时状态；缺失保底取目标与 2 小时的较小值。停用目标不停止校验收工钟点。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -24,8 +24,9 @@ struct CountdownRecord: Identifiable, Codable, Equatable, Sendable {
 
     func remainingLabel(on today: CalendarDay) -> String {
         let days = remainingDays(on: today)
-        if days == 0 { return "就是今天" }
-        return days > 0 ? "还剩 \(days) 天" : "已过 \(-days) 天"
+        if days == 0 { return L10n.text("就是今天", "Today") }
+        if AppLanguage.current == .english && abs(days) == 1 { return days > 0 ? "1 day left" : "1 day ago" }
+        return days > 0 ? L10n.text("还剩 \(days) 天", "\(days) days left") : L10n.text("已过 \(-days) 天", "\(-days) days ago")
     }
 }
 
@@ -86,34 +87,34 @@ enum FocusPlanValidation {
     static func validate(_ snapshot: WorkspaceSnapshot) throws {
         if let goal = snapshot.dailyGoal {
             guard goal.targetSeconds.isFinite, DailyGoal.durationRange.contains(goal.targetSeconds) else {
-                throw FocusDeskError.invalid("每日目标应在 15 分钟到 24 小时之间。")
+                throw FocusDeskError.invalid(L10n.text("每日目标应在 15 分钟到 24 小时之间。", "Set a daily goal between 15 minutes and 24 hours."))
             }
             guard goal.floorSeconds.isFinite, goal.floorSeconds >= DailyGoal.durationRange.lowerBound,
                   goal.floorSeconds <= goal.targetSeconds else {
-                throw FocusDeskError.invalid("保底应在 15 分钟到目标时长之间。")
+                throw FocusDeskError.invalid(L10n.text("保底应在 15 分钟到目标时长之间。", "Set a minimum between 15 minutes and your daily goal."))
             }
             if let ids = goal.categoryIDs {
                 guard !ids.isEmpty, Set(ids).count == ids.count,
                       ids.allSatisfy({ id in snapshot.categories.contains { $0.id == id } }) else {
-                    throw FocusDeskError.invalid("请为每日目标选择有效分类。")
+                    throw FocusDeskError.invalid(L10n.text("请为每日目标选择有效分类。", "Choose valid categories for the daily goal."))
                 }
             }
         }
         guard (0..<1440).contains(snapshot.endOfDayMinutes), snapshot.endOfDayMinutes != snapshot.dayStartHour * 60 else {
-            throw FocusDeskError.invalid("收工时间应在 00:00 到 23:59 之间，且不能等于一天开始时间。")
+            throw FocusDeskError.invalid(L10n.text("收工时间应在 00:00 到 23:59 之间，且不能等于一天开始时间。", "Choose a wrap-up time from 00:00 to 23:59 that differs from the start of your day."))
         }
         guard Set(snapshot.countdowns.map(\.id)).count == snapshot.countdowns.count else {
-            throw FocusDeskError.invalid("倒计时 ID 重复。")
+            throw FocusDeskError.invalid(L10n.text("倒计时 ID 重复。", "Duplicate countdown ID."))
         }
         guard snapshot.countdowns.filter({ $0.isPinned && !$0.isArchived }).count <= 2 else {
-            throw FocusDeskError.invalid("主面板最多置顶两个倒计时，请先取消一个置顶。")
+            throw FocusDeskError.invalid(L10n.text("主面板最多置顶两个倒计时，请先取消一个置顶。", "You can pin up to two countdowns. Unpin one first."))
         }
         for record in snapshot.countdowns {
             guard !record.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                throw FocusDeskError.invalid("请输入倒计时名称。")
+                throw FocusDeskError.invalid(L10n.text("请输入倒计时名称。", "Enter a countdown name."))
             }
             guard record.startDay.isValid, record.targetDay.isValid, record.startDay <= record.targetDay else {
-                throw FocusDeskError.invalid("截止日期不能早于开始日期。")
+                throw FocusDeskError.invalid(L10n.text("截止日期不能早于开始日期。", "The target date can’t precede the start date."))
             }
         }
     }

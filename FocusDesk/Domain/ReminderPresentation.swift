@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖快照片段、每日目标、TimeMath 时长格式与 ReminderContract 的呈现值。
+ * [INPUT]: L10n、依赖快照片段、每日目标、TimeMath 时长格式与 ReminderContract 的呈现值。
  * [OUTPUT]: 提供日内贡献缓存、菜单栏事实与收工倒计时。关闭配速不切换菜单栏保底文案。
  * [POS]: 引擎的只读呈现层。开工预填跳过已从最近事项移除的记录。关闭片段缓存，开放片段按 now 延伸；不写计时记录。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -82,11 +82,11 @@ enum ReminderPresentation {
         var goalProgress: Double?
         func result(_ text: String, _ severity: ReminderSeverity, _ accessibility: String) -> MenuBarPresentation {
             MenuBarPresentation(text: text, severity: severity, style: preferences.alertStyle,
-                                accessibilityText: accessibility + (hint.map { "，" + $0 } ?? ""), hint: hint,
+                                accessibilityText: accessibility + (hint.map { L10n.text("，", ", ") + $0 } ?? ""), hint: hint,
                                 goalProgress: goalProgress)
         }
         if snapshot.recovery?.isPending == true {
-            return result("待确认", .normal, "FocusDesk，计时待确认")
+            return result(L10n.text("待确认", "Review"), .normal, L10n.text("FocusDesk，计时待确认", "FocusDesk, time needs review"))
         }
         let totals = facts.totals(at: now)
         // 目标环在计时、暂停与空闲时都显示；进度不受收工钟点影响。
@@ -100,7 +100,7 @@ enum ReminderPresentation {
         let effectivePace = paceSeverity == .critical && floorReached ? .normal : paceSeverity
         let severity = now <= cutoff ? effectivePace : .normal
         if severity != .normal {
-            hint = severity == .critical ? "优先保底" : "配速偏紧 · 留意目标剩余时间"
+            hint = severity == .critical ? L10n.text("优先保底", "Prioritize minimum") : L10n.text("配速偏紧 · 留意目标剩余时间", "Time is tight. Check your remaining goal.")
         }
         if let session = facts.active {
             let title = preferences.showsTitle ? String(session.title.prefix(10)) + " " : ""
@@ -108,40 +108,43 @@ enum ReminderPresentation {
             if session.status == .running {
                 hint = nil
                 return result(title + TimeMath.clockDuration(duration), .normal,
-                              "正在专注，\(session.title)，累计\(TimeMath.formatDuration(duration))")
+                              L10n.text("正在专注，\(session.title)，累计\(TimeMath.formatDuration(duration))", "Focusing on \(session.title), total \(TimeMath.formatDuration(duration))"))
             }
             let elapsed = max(0, now.timeIntervalSince(ReminderDayFacts.pauseStart(session)))
             let seconds = preferences.pausedDisplay == .pauseElapsed ? elapsed : duration
-            let text = title + "暂停 " + TimeMath.clockDuration(seconds)
-            return result(text, severity, "\(session.title)，已暂停\(TimeMath.formatDuration(elapsed))，累计专注\(TimeMath.formatDuration(duration))")
+            let text = title + L10n.text("暂停 ", "Paused ") + TimeMath.clockDuration(seconds)
+            return result(text, severity, L10n.text("\(session.title)，已暂停\(TimeMath.formatDuration(elapsed))，累计专注\(TimeMath.formatDuration(duration))", "\(session.title), paused for \(TimeMath.formatDuration(elapsed)), focus time \(TimeMath.formatDuration(duration))"))
         }
-        let today = "今日" + TimeMath.formatDuration(totals.today)
+        let today = L10n.text("今日", "Today ") + TimeMath.formatDuration(totals.today)
         if preferences.idleDisplay == .remaining, now < cutoff,
            let goal = snapshot.dailyGoal, goal.isEnabled, goal.targetSeconds.isFinite,
            goal.targetSeconds > totals.goal {
             let remaining = goal.targetSeconds - totals.goal
+            let targetGap = TimeMath.formatDuration(remaining)
             let floorRemaining = max(0, goal.floorSeconds - totals.goal)
             if paceSeverity == .critical, floorRemaining > 0, goal.floorSeconds.isFinite {
-                let text = "保底还差" + TimeMath.formatDuration(floorRemaining)
-                return result(text, severity, text + "，目标还差" + TimeMath.formatDuration(remaining))
+                let gap = TimeMath.formatDuration(floorRemaining)
+                let text = L10n.text("保底还差\(gap)", "\(gap) to minimum")
+                return result(text, severity, text + L10n.text("，目标还差\(targetGap)", ", \(targetGap) to goal"))
             }
             // 超过历史红线后按保底判断；保底已达则展示事实。
             if floorRemaining == 0, paceSeverity == .critical {
-                return result(today, .normal, "今日专注\(TimeMath.formatDuration(totals.today))，保底已达成")
+                return result(today, .normal, L10n.text("今日专注\(TimeMath.formatDuration(totals.today))，保底已达成", "Focus today \(TimeMath.formatDuration(totals.today)), minimum reached"))
             }
-            let text = "还差" + TimeMath.formatDuration(remaining)
-            return result(text, severity, "每日目标" + text + "，今日专注" + TimeMath.formatDuration(totals.today))
+            let text = L10n.text("还差\(targetGap)", "\(targetGap) to goal")
+            let focused = TimeMath.formatDuration(totals.today)
+            return result(text, severity, L10n.text("每日目标\(text)，今日专注\(focused)", "\(text), focus today \(focused)"))
         }
         if snapshot.dailyGoal == nil, totals.today == 0 {
-            return result("FocusDesk", severity, "FocusDesk，今日尚无专注记录")
+            return result("FocusDesk", severity, L10n.text("FocusDesk，今日尚无专注记录", "FocusDesk, no focus time today"))
         }
-        return result(today, severity, "今日专注" + TimeMath.formatDuration(totals.today))
+        return result(today, severity, L10n.text("今日专注", "Focus today ") + TimeMath.formatDuration(totals.today))
     }
 
     static func wrapUp(id: UUID, clock: String, remaining: TimeInterval) -> ReminderPrompt {
         let minutes = Int(ceil(max(0, remaining) / 60))
-        let title = minutes > 0 ? "距收工还有 \(minutes) 分钟" : "到计划收工时间了"
-        return ReminderPrompt(id: id, kind: .wrapUp, title: title, detail: "计划收工 \(clock)", actions: [])
+        let title = minutes > 0 ? L10n.text("距收工还有 \(minutes) 分钟", "Wrap up in \(minutes) min") : L10n.text("到计划收工时间了", "Time to wrap up")
+        return ReminderPrompt(id: id, kind: .wrapUp, title: title, detail: L10n.text("计划收工 \(clock)", "Scheduled for \(clock)"), actions: [])
     }
 
     static func clock(_ date: Date, boundary: DayBoundary) -> String {

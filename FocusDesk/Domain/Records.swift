@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖 Foundation、计划值类型、分类颜色令牌、日界默认值、提醒偏好和 ReminderLedger 的恢复账本。
- * [OUTPUT]: 提供含最近事项移除标记的 V5 工作区快照；读取 V1–V4 时补齐分类颜色、仪式账本、提醒、计划与到达默认值。
+ * [INPUT]: 依赖 L10n、Foundation、计划值类型、分类颜色令牌、日界默认值、提醒偏好和 ReminderLedger 的恢复账本。
+ * [OUTPUT]: 提供双语恢复原因和含最近事项移除标记的 V5 工作区快照；读取 V1–V4 时补齐分类颜色、仪式账本、提醒、计划与到达默认值。
  * [POS]: Domain 的数据契约；存储模型不得越过此边界。统计时区与日界共同决定统计日。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -51,6 +51,17 @@ struct RecoveryRecord: Codable, Equatable, Sendable {
     var pendingStart: Date?
     var pendingEnd: Date?
     var reason: String?
+    static let unexpectedExit = "上次运行意外结束，请核对离线期间的工作时间。"
+    static let clockChange = "系统时钟发生变化，已保留最后确认的时间。请核对待确认区间。"
+
+    var localizedReason: String? {
+        switch reason {
+        case Self.unexpectedExit: L10n.text(Self.unexpectedExit, "FocusDesk quit unexpectedly. Review your time while it was closed.")
+        case Self.clockChange: L10n.text(Self.clockChange, "The system clock changed. Review the time since the last checkpoint.")
+        default: reason
+        }
+    }
+
     var isPending: Bool { pendingStart != nil && pendingEnd != nil }
 }
 
@@ -130,7 +141,7 @@ extension WorkspaceSnapshot {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         let version = try values.decode(Int.self, forKey: .schemaVersion)
         guard (1...Self.currentVersion).contains(version) else {
-            throw FocusDeskError.invalid("备份版本不受支持。")
+            throw FocusDeskError.invalid(L10n.text("备份版本不受支持。", "Unsupported backup version."))
         }
         schemaVersion = Self.currentVersion
         exportedAt = try values.decode(Date.self, forKey: .exportedAt)

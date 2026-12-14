@@ -1,13 +1,14 @@
 # Planning/
 > L2 | 父级: ../CLAUDE.md
 
-PlanView.swift: 组合目标、保底、收工摘要与倒计时列表；编辑入口在标题行。指定分类的范围各带色点，“全部分类”不带。
+PlanView.swift: 按界面语言组合目标、保底、收工摘要与倒计时列表。编辑入口在标题行。指定分类各带色点。
 DailyGoalEditor.swift: 编辑目标、保底、收工和统计分类；失败保留草稿，冲突须显式重载。分类勾选项的名称前带色点。
 DailyGoalDraft.swift: 冻结目标编辑基线；缩小目标保留保底，保存值沿用既有分类语义。
 CountdownList.swift: 标题切换进行中与已归档，共用列表卡；整行打开编辑，图标与文字标明浮窗显示状态，按最新记录恢复和撤销。倒计时不属于分类，不带分类色。
 CountdownEditor.swift: 名称使用无框右对齐字段；目标日期优先，起算日期折叠。
 
-弹层复用 EditorSheet 与 EditorRow，不嵌套灰底分组。
+L10n 提供双语操作与提示。倒计时余量由 CountdownRecord 给出。
+弹层复用 EditorSheet 与 EditorRow。
 名称与标签同排。小时和分钟保留数字控件。
 目标与列表标题对齐灰卡外缘；正文使用卡内边距。
 视图通过 FocusPlanController 提交计划。

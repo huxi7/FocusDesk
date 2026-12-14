@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 CategoryColor 的令牌映射、CategoryDot、FocusDesign 间距与 AppKit 图像绘制。
+ * [INPUT]: 依赖 L10n、CategoryColor 的令牌映射、CategoryDot、FocusDesign 间距与 AppKit 图像绘制。
  * [OUTPUT]: 提供色点加分类名的行内标签、系统菜单选项标签，以及各带色点的分类范围文字。
  * [POS]: CategoryColor 的组合层；色点与分类名在此成对出现。
  *        布局内使用 CategoryDot。系统菜单与可换行文字只接受图像，改用同一映射绘成的色点图像。
@@ -65,10 +65,10 @@ struct CategoryScopeText: View {
     var body: some View {
         let list = categories.enumerated().reduce(Text(verbatim: leading)) { list, item in
             let dot = CategoryColor.dotImage(for: item.element.colorToken, in: environment)
-            return Text("\(list)\(Text(verbatim: item.offset > 0 ? "、" : ""))\(dot) \(Text(verbatim: item.element.name))")
+            return Text("\(list)\(Text(verbatim: item.offset > 0 ? L10n.text("、", ", ") : ""))\(dot) \(Text(verbatim: item.element.name))")
         }
         Text("\(list)\(Text(verbatim: trailing))")
-            .accessibilityLabel(leading + categories.map(\.name).joined(separator: "、") + trailing)
+            .accessibilityLabel(leading + categories.map(\.name).joined(separator: L10n.text("、", ", ")) + trailing)
     }
 }
 

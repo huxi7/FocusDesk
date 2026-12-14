@@ -1,16 +1,27 @@
 /**
- * [INPUT]: 依赖 PreviewWorkspace、MenuBarSettings、真实计划页、概览、时间轴、编辑表单与反馈试播组件。
+ * [INPUT]: 依赖 AppLanguage、L10n、PreviewWorkspace、MenuBarSettings、AppPreferencesCard 与 AboutSettingsCard。
+ *          复用计划页、概览、时间轴、编辑表单与反馈试播组件。
  * [OUTPUT]: 提供工具栏分段与六个预览页。页内复用最近事项管理、真实表单、概览、设置与试播宿主。
  * [POS]: 工作台内的开发入口。只载入所选分区；内容、宽度、外观与内存工作区由各分区共用。
- *        切换分区回到页首。编辑弹层出现时锁定分区。
+ *        切换分区回到页首。编辑弹层出现时锁定分区。应用语言改变时重建示例。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
 
-enum PreviewSection: String, CaseIterable, Identifiable {
-    case overview = "概览", plan = "计划", records = "记录"
-    case settings = "设置", reminders = "提醒", feedback = "反馈"
+enum PreviewSection: CaseIterable, Identifiable {
+    case overview, plan, records, settings, reminders, feedback
     var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .overview: L10n.text("概览", "Overview")
+        case .plan: L10n.text("计划", "Plan")
+        case .records: L10n.text("记录", "Records")
+        case .settings: L10n.text("设置", "Settings")
+        case .reminders: L10n.text("提醒", "Alerts")
+        case .feedback: L10n.text("反馈", "Feedback")
+        }
+    }
 }
 
 struct InterfacePreviewView: View {
@@ -38,7 +49,9 @@ struct InterfacePreviewView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: FocusDesign.Space.section) {
                     VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
-                        Text("示例数据 · 改动只在预览中生效")
+                        Text(section == .settings
+                             ? L10n.text("设置仅用于预览 · 复制邮箱会写入剪贴板", "Preview settings only · Copy writes the email address to your clipboard")
+                             : L10n.text("示例数据 · 改动只在预览中生效", "Sample data · Changes stay in the preview"))
                             .font(.callout).foregroundStyle(.secondary)
                         ViewThatFits(in: .horizontal) {
                             HStack(spacing: FocusDesign.Space.group) { controls }
@@ -56,8 +69,9 @@ struct InterfacePreviewView: View {
                         .id(workspace.id)
                         .frame(maxWidth: compact ? 440 : FocusDesign.pageWidth)
                     } else if let error {
-                        ContentUnavailableView("预览暂不可用", systemImage: "exclamationmark.triangle", description: Text(error))
-                        Button("重新载入", action: reload)
+                        ContentUnavailableView(L10n.text("预览暂不可用", "Preview unavailable"),
+                                               systemImage: "exclamationmark.triangle", description: Text(error))
+                        Button(L10n.text("重新载入", "Reload"), action: reload)
                     } else {
                         ProgressView()
                     }
@@ -71,8 +85,8 @@ struct InterfacePreviewView: View {
         }
         .toolbar {
             ToolbarItem(id: "preview.section", placement: .principal) {
-                Picker("预览分区", selection: $section) {
-                    ForEach(PreviewSection.allCases) { Text($0.rawValue).tag($0) }
+                Picker(L10n.text("预览分区", "Preview section"), selection: $section) {
+                    ForEach(PreviewSection.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented).labelsHidden()
                 .disabled(presenting)
@@ -82,21 +96,22 @@ struct InterfacePreviewView: View {
         .preferredColorScheme(appearance.scheme)
         .task { if workspace == nil { reload() } }
         .onChange(of: scenario) { _, _ in reload() }
+        .onChange(of: AppLanguage.current) { _, _ in reload() }
         .onDisappear { onPresentationChange(false) }
     }
 
     @ViewBuilder private var controls: some View {
-        Picker("内容", selection: $scenario) {
-            ForEach(PreviewScenario.allCases) { Text($0.rawValue).tag($0) }
+        Picker(L10n.text("内容", "Sample"), selection: $scenario) {
+            ForEach(PreviewScenario.allCases) { Text($0.title).tag($0) }
         }.pickerStyle(.menu).fixedSize()
-        Picker("布局", selection: $compact) {
-            Text("常规").tag(false)
-            Text("紧凑").tag(true)
+        Picker(L10n.text("布局", "Layout"), selection: $compact) {
+            Text(L10n.text("常规", "Regular")).tag(false)
+            Text(L10n.text("紧凑", "Compact")).tag(true)
         }.pickerStyle(.segmented).fixedSize()
-        Picker("外观", selection: $appearance) {
-            ForEach(PreviewAppearance.allCases) { Text($0.rawValue).tag($0) }
+        Picker(L10n.text("外观", "Appearance"), selection: $appearance) {
+            ForEach(PreviewAppearance.allCases) { Text($0.title).tag($0) }
         }.pickerStyle(.menu).fixedSize()
-        Button("重置示例", systemImage: "arrow.counterclockwise", action: reload)
+        Button(L10n.text("重置示例", "Reset sample"), systemImage: "arrow.counterclockwise", action: reload)
             .accessibilityIdentifier("preview.reset")
     }
 
@@ -109,9 +124,17 @@ struct InterfacePreviewView: View {
     }
 }
 
-enum PreviewAppearance: String, CaseIterable, Identifiable {
-    case system = "跟随系统", light = "浅色", dark = "深色"
+enum PreviewAppearance: CaseIterable, Identifiable {
+    case system, light, dark
     var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .system: L10n.text("跟随系统", "System")
+        case .light: L10n.text("浅色", "Light")
+        case .dark: L10n.text("深色", "Dark")
+        }
+    }
     var scheme: ColorScheme? {
         switch self {
         case .system: nil
@@ -132,7 +155,7 @@ private enum PreviewEditor: Identifiable {
     }
 }
 
-private struct MenuBarSettingsPreview: View {
+private struct DisplaySettingsPreview: View {
     @ViewState private var form: SettingsForm
 
     init(controller: SessionController) {
@@ -140,8 +163,12 @@ private struct MenuBarSettingsPreview: View {
     }
 
     var body: some View {
-        MenuBarSettings(form: form, showsPaceDetails: true)
-            .groupBoxStyle(FocusGroupBoxStyle())
+        VStack(alignment: .leading, spacing: FocusDesign.Space.section) {
+            AppPreferencesCard(form: form)
+            MenuBarSettings(form: form, showsPaceDetails: true)
+            AboutSettingsCard()
+        }
+        .groupBoxStyle(FocusGroupBoxStyle())
     }
 }
 
@@ -151,10 +178,10 @@ private struct PreviewGallery: View {
     var onPresentationChange: (Bool) -> Void
     @ViewState private var editor: PreviewEditor?
     @ViewState private var selectedSessionID: UUID?
-    @ViewState private var fieldTitle = "每周专题复习"
+    @ViewState private var fieldTitle = L10n.text("每周专题复习", "Weekly review")
     @ViewState private var fieldCategory: UUID?
     @ViewState private var fieldEnabled = true
-    @ViewState private var fieldNote = "整理笔记，下次继续。"
+    @ViewState private var fieldNote = L10n.text("整理笔记，下次继续。", "Organize notes and pick up here next time.")
 
     private var presenting: Bool { workspace.navigation.isPresentingEditor || editor != nil }
     private var sampleSession: SessionRecord? {
@@ -189,7 +216,7 @@ private struct PreviewGallery: View {
         case .overview: OverviewPreview(workspace: workspace)
         case .plan: planPreview
         case .records: recordsPreview
-        case .settings: MenuBarSettingsPreview(controller: workspace.controller)
+        case .settings: DisplaySettingsPreview(controller: workspace.controller)
         case .reminders: ReminderPreview(workspace: workspace)
         case .feedback: FeedbackPreview(workspace: workspace)
         }
@@ -198,10 +225,12 @@ private struct PreviewGallery: View {
     private var planPreview: some View {
         VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
             HStack(spacing: FocusDesign.Space.row) {
-                Button("每日目标") { workspace.navigation.showGoalEditor() }
+                Button(L10n.text("每日目标", "Daily goal")) { workspace.navigation.showGoalEditor() }
                     .accessibilityIdentifier("preview.editGoal")
-                Button("添加倒计时") { workspace.navigation.addCountdown(in: workspace.controller.snapshot, now: workspace.controller.now) }
-                    .accessibilityIdentifier("preview.addCountdown")
+                Button(L10n.text("添加倒计时", "Add countdown")) {
+                    workspace.navigation.addCountdown(in: workspace.controller.snapshot, now: workspace.controller.now)
+                }
+                .accessibilityIdentifier("preview.addCountdown")
             }.buttonStyle(.bordered)
             PlanView(controller: workspace.controller, plan: workspace.plan, navigation: workspace.navigation)
                 .frame(height: 370).padding(FocusDesign.Space.control)
@@ -211,7 +240,7 @@ private struct PreviewGallery: View {
 
     private var recordsPreview: some View {
         LazyVStack(alignment: .leading, spacing: FocusDesign.Space.section) {
-            section("当天时间轴") {
+            section(L10n.text("当天时间轴", "Daily timeline")) {
                 ReviewDayTimeline(snapshot: workspace.controller.snapshot, date: workspace.referenceDate, filter: .all,
                                   now: workspace.controller.now, selectedSessionID: selectedSessionID,
                                   isRecovering: false, select: { selectedSessionID = $0 },
@@ -220,7 +249,7 @@ private struct PreviewGallery: View {
                     .overlay { RoundedRectangle(cornerRadius: FocusDesign.cornerRadius).strokeBorder(.separator) }
             }
             RecentItemsView(controller: workspace.controller)
-            section("分类颜色") {
+            section(L10n.text("分类颜色", "Category colors")) {
                 FocusSurface {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), alignment: .leading)], alignment: .leading,
                               spacing: FocusDesign.Space.row) {
@@ -233,30 +262,33 @@ private struct PreviewGallery: View {
                 }
                 .accessibilityIdentifier("preview.categoryColors")
             }
-            section("字段与输入") {
+            section(L10n.text("字段与输入", "Form fields")) {
                 FocusSurface {
                     VStack(alignment: .leading, spacing: FocusDesign.Space.group) {
                         SessionIdentityFields(title: $fieldTitle, categoryID: $fieldCategory,
                                               categories: workspace.controller.snapshot.categories,
                                               initiallyFocused: false, titleIdentifier: "preview.title")
                         Divider()
-                        EditorToggle(title: "启用备注", isOn: $fieldEnabled, identifier: "preview.enabled")
+                        EditorToggle(title: L10n.text("启用备注", "Enable notes"), isOn: $fieldEnabled, identifier: "preview.enabled")
                     }
                 }
                 NoteInput(text: $fieldNote, identifier: "preview.note", height: FocusDesign.noteInputHeight)
                     .disabled(!fieldEnabled)
             }
-            section("编辑记录") {
+            section(L10n.text("编辑记录", "Edit session")) {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), alignment: .leading)], alignment: .leading,
                           spacing: FocusDesign.Space.row) {
-                    Button("补记专注") { editor = .manual }
+                    Button(L10n.text("补记专注", "Add session")) { editor = .manual }
                         .accessibilityIdentifier("preview.addRecord")
-                    Button("编辑记录") { if let sampleSession { editor = .session(sampleSession) } }
+                    Button(L10n.text("编辑记录", "Edit session")) { if let sampleSession { editor = .session(sampleSession) } }
                         .disabled(sampleSession == nil)
-                    Button("编辑备注") { if let sampleSession { editor = .note(sampleSession) } }
+                    Button(L10n.text("编辑备注", "Edit note")) { if let sampleSession { editor = .note(sampleSession) } }
                         .disabled(sampleSession == nil)
-                    Button(workspace.controller.errorMessage == nil ? "显示错误反馈" : "收起错误反馈") {
-                        workspace.controller.errorMessage = workspace.controller.errorMessage == nil ? "保存失败。当前输入已保留，请重试。" : nil
+                    let showError = workspace.controller.errorMessage == nil
+                    Button(showError ? L10n.text("显示错误反馈", "Show error") : L10n.text("收起错误反馈", "Hide error")) {
+                        workspace.controller.errorMessage = showError
+                            ? L10n.text("保存失败。当前输入已保留，请重试。", "Couldn’t save. Your edits are still here. Try again.")
+                            : nil
                     }
                 }.buttonStyle(.bordered)
                 if workspace.controller.errorMessage != nil { ControllerErrorNotice(controller: workspace.controller) }

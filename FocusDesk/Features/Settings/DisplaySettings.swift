@@ -1,8 +1,7 @@
 /**
- * [INPUT]: 依赖 SettingsForm、MenuBarPreview、PaceSettings、LoginItemSetting 与共享设置控件。
+ * [INPUT]: 依赖 L10n、AppPreferencesCard、SettingsForm、MenuBarPreview、PaceSettings、LoginItemSetting 与共享设置控件。
  * [OUTPUT]: 提供显示分区和共用的菜单栏卡片。
- * [POS]: 显示分区将菜单栏与启动分成两张卡片。菜单栏预览放在首行，设置使用并排排布。
- *        登录项从系统回读，失败文案只出现在登录项所在行。
+ * [POS]: 显示分区依次呈现通用与菜单栏。菜单栏卡片首行展示计时预览。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -14,35 +13,9 @@ struct DisplaySettings: View {
 
     var body: some View {
         SettingsPage {
+            AppPreferencesCard(form: form, loginItem: loginItem)
             MenuBarSettings(form: form, showsPaceDetails: showsPaceDetails)
-            launchSection
         }
-    }
-
-    private var launchSection: some View {
-        GroupBox {
-            VStack(alignment: .leading, spacing: FocusDesign.Space.control) {
-                SettingsRow("登录时打开", failure: form.failure(.loginItem)) {
-                    SettingsSwitch(title: "登录时打开", isOn: Binding(get: { loginItem.isOn }, set: { enabled in
-                        form.commit(.loginItem) { try loginItem.setEnabled(enabled) }
-                    }), identifier: "settings.loginItem")
-                }
-                switch loginItem.status {
-                case .requiresApproval:
-                    HStack(spacing: FocusDesign.Space.row) {
-                        Text("系统设置中尚未允许").font(.caption).foregroundStyle(.secondary)
-                        Spacer(minLength: 0)
-                        Button("打开登录项设置") { loginItem.openSystemSettings() }
-                            .buttonStyle(.borderless).font(.callout)
-                            .accessibilityIdentifier("settings.loginItemApproval")
-                    }
-                case .notFound:
-                    Text("系统未找到本应用的登录项").font(.caption).foregroundStyle(.secondary)
-                case .enabled, .disabled:
-                    EmptyView()
-                }
-            }
-        } label: { Text("启动") }
     }
 }
 
@@ -57,39 +30,39 @@ struct MenuBarSettings: View {
     var body: some View {
         GroupBox {
             VStack(alignment: .leading, spacing: FocusDesign.Space.control) {
-                SettingsRow("预览") {
+                SettingsRow(L10n.text("预览", "Preview")) {
                     MenuBarPreview(controller: form.controller, preferences: preferences)
                         .accessibilityIdentifier("settings.menuBarPreview")
                 }
                 Divider()
-                SettingsRow("显示事项名称", failure: form.failure(.showsTitle)) {
-                    SettingsSwitch(title: "显示事项名称", isOn: form.preference(\.showsTitle, field: .showsTitle),
+                SettingsRow(L10n.text("显示事项名称", "Show task name"), failure: form.failure(.showsTitle)) {
+                    SettingsSwitch(title: L10n.text("显示事项名称", "Show task name"), isOn: form.preference(\.showsTitle, field: .showsTitle),
                                    identifier: "settings.showsTitle")
                 }
                 Divider()
-                SettingsRow("空闲时显示", failure: form.failure(.idleDisplay)) {
-                    Picker("空闲时显示", selection: form.preference(\.idleDisplay, field: .idleDisplay)) {
-                        Text("离目标还差").tag(ReminderPreferences.IdleDisplay.remaining)
-                        Text("今日累计").tag(ReminderPreferences.IdleDisplay.todayTotal)
+                SettingsRow(L10n.text("空闲时显示", "When idle"), failure: form.failure(.idleDisplay)) {
+                    Picker(L10n.text("空闲时显示", "When idle"), selection: form.preference(\.idleDisplay, field: .idleDisplay)) {
+                        Text(L10n.text("离目标还差", "Time to goal")).tag(ReminderPreferences.IdleDisplay.remaining)
+                        Text(L10n.text("今日累计", "Focus today")).tag(ReminderPreferences.IdleDisplay.todayTotal)
                     }.accessibilityIdentifier("settings.idleDisplay")
                 }
                 Divider()
-                SettingsRow("暂停时显示", failure: form.failure(.pausedDisplay)) {
-                    Picker("暂停时显示", selection: form.preference(\.pausedDisplay, field: .pausedDisplay)) {
-                        Text("已暂停时长").tag(ReminderPreferences.PausedDisplay.pauseElapsed)
-                        Text("本次累计").tag(ReminderPreferences.PausedDisplay.sessionTotal)
+                SettingsRow(L10n.text("暂停时显示", "When paused"), failure: form.failure(.pausedDisplay)) {
+                    Picker(L10n.text("暂停时显示", "When paused"), selection: form.preference(\.pausedDisplay, field: .pausedDisplay)) {
+                        Text(L10n.text("已暂停时长", "Break duration")).tag(ReminderPreferences.PausedDisplay.pauseElapsed)
+                        Text(L10n.text("本次累计", "Session total")).tag(ReminderPreferences.PausedDisplay.sessionTotal)
                     }.accessibilityIdentifier("settings.pausedDisplay")
                 }
                 Divider()
-                SettingsRow("提示样式", failure: form.failure(.alertStyle)) {
-                    Picker("提示样式", selection: form.preference(\.alertStyle, field: .alertStyle)) {
-                        Text("文字变色").tag(ReminderPreferences.AlertStyle.coloredText)
-                        Text("彩色圆点").tag(ReminderPreferences.AlertStyle.dot)
+                SettingsRow(L10n.text("提示样式", "Alert style"), failure: form.failure(.alertStyle)) {
+                    Picker(L10n.text("提示样式", "Alert style"), selection: form.preference(\.alertStyle, field: .alertStyle)) {
+                        Text(L10n.text("文字变色", "Colored text")).tag(ReminderPreferences.AlertStyle.coloredText)
+                        Text(L10n.text("彩色圆点", "Colored dot")).tag(ReminderPreferences.AlertStyle.dot)
                     }.accessibilityIdentifier("settings.alertStyle")
                 }
                 Divider()
                 PaceSettings(form: form, showsDetails: showsPaceDetails)
             }.pickerStyle(.menu).labelsHidden()
-        } label: { Text("菜单栏") }
+        } label: { Text(L10n.text("菜单栏", "Menu bar")) }
     }
 }

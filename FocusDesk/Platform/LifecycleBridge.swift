@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 AppKit 生命周期、应用装配根与后台备份等待。
+ * [INPUT]: 依赖 L10n、AppKit 生命周期、应用装配根与后台备份等待。
  * [OUTPUT]: 安装提醒协调器及隔离提醒宿主入口；提供写入冲突退出选择，退出最多等待 5 秒备份。
  * [POS]: 平台桥只转发生命周期。计时事实与提醒规则分别留在控制器和 Domain。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -73,13 +73,13 @@ final class LifecycleBridge: NSObject, NSApplicationDelegate {
             return .terminateLater
         } catch {
             let alert = NSAlert()
-            alert.messageText = "退出前未能保存"
-            alert.informativeText = "\(error.localizedDescription)\n应用将继续运行。请重试退出。"
+            alert.messageText = L10n.text("退出前未能保存", "Couldn’t save before quitting")
+            alert.informativeText = L10n.text("\(error.localizedDescription)\n应用将继续运行。请重试退出。", "\(error.localizedDescription)\nFocusDesk will stay open. Try quitting again.")
             alert.alertStyle = .warning
-            alert.addButton(withTitle: "返回应用")
+            alert.addButton(withTitle: L10n.text("返回应用", "Back to FocusDesk"))
             if error as? FocusDeskError == .workspaceChanged {
-                alert.informativeText = "\(error.localizedDescription)\n退出将放弃本窗口未保存的更改。"
-                alert.addButton(withTitle: "保留磁盘数据并退出")
+                alert.informativeText = L10n.text("\(error.localizedDescription)\n退出将放弃本窗口未保存的更改。", "\(error.localizedDescription)\nQuitting will discard unsaved changes in this window.")
+                alert.addButton(withTitle: L10n.text("保留磁盘数据并退出", "Keep saved data and quit"))
             }
             NSApp.activate(ignoringOtherApps: true)
             if alert.runModal() == .alertSecondButtonReturn { return .terminateNow }

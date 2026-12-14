@@ -2,14 +2,16 @@
 > L2 | 父级: ../CLAUDE.md
 
 SettingsView.swift: 设置页外壳。工具栏分段控件切换显示、提醒、时间、数据；持有保存入口与备份动作，导入确认期间锁定页面。
-SettingsForm.swift: 唯一保存边界。按字段提交并记录失败，偏好绑定始终回读快照；失败文案归属字段行。
+SettingsForm.swift: 绑定界面语言与其他偏好。按字段提交并记录失败，偏好绑定始终回读快照；失败文案归属字段行。
 SettingsControls.swift: 提供滚动页、组合标签字段行、开关与可选步进的数字输入。数值回车或失焦后提交。
-DisplaySettings.swift: 组合菜单栏与启动卡片。界面预览复用菜单栏卡片。
-MenuBarPreview.swift: 复用菜单栏标签，呈现空闲与暂停胶囊。暂停样本从 05:20 起走秒，本次累计固定为 13:14。
+AppPreferencesCard.swift: 通用卡片切换界面语言和登录时打开。隔离预览只显示语言。
+AboutSettingsCard.swift: 关于卡片展示应用版本和反馈邮箱。复制结果显示在按钮上。
+DisplaySettings.swift: 组合通用和菜单栏卡片。
+MenuBarPreview.swift: 复用正式版菜单栏标签，呈现空闲与暂停胶囊。暂停样本从 05:20 起走秒，本次累计固定为 13:14。
 PaceSettings.swift: 配速提示与提示条件左对齐。展开行承载自动与手动。标题图标解释配速公式与橙红触发条件。界面预览共用当日分界与保存入口。
 ReminderSettings.swift: 提醒分区。开工、暂停、收工的开关与分钟数直接控制浮窗。收工时间只读并跳到计划页。
 TimeSettings.swift: 时间分区。一天开始于可选 00:00 至 06:00；统计时区与仪式触发时刻只读，仪式触发时刻取收工钟点。
-DataSettings.swift: 数据分区。最近成功备份、导出与恢复入口、信息图标内的保留规则、版本与统计时区合并行。
+DataSettings.swift: 数据分区。组合本机备份和关于卡片。信息图标展示保留规则。
 BackupTransfer.swift: 导出与导入的文件面板和后台动作。先读取校验，再暂停并保护，保护成功才发布待确认导入。
 ImportReview.swift: 展示目标、保底、收工、偏好、到达与提醒账本；替换时核对完整保护基线。
 

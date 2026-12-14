@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖四个分区视图、SettingsForm、BackupTransfer、ImportReview、工作台导航与 LoginItemSetting。
+ * [INPUT]: 依赖 L10n、四个分区视图、SettingsForm、BackupTransfer、ImportReview、工作台导航与 LoginItemSetting。
  *          ViewState 复用系统 State，避开 SDK 27 同名宏。
  * [OUTPUT]: 提供设置分区 SettingsSection 与设置页 SettingsView：工具栏分段控件切换显示、提醒、时间、数据。
  * [POS]: 工作台的设置页外壳。只持有当前分区、保存入口与备份动作；字段由各分区视图呈现。
@@ -12,6 +12,15 @@ import SwiftUI
 
 enum SettingsSection: String, CaseIterable, Identifiable {
     case display = "显示", reminders = "提醒", time = "时间", data = "数据"
+
+    var title: String {
+        switch self {
+        case .display: L10n.text(rawValue, "Display")
+        case .reminders: L10n.text(rawValue, "Reminders")
+        case .time: L10n.text(rawValue, "Time")
+        case .data: L10n.text(rawValue, "Data")
+        }
+    }
     var id: Self { self }
 }
 
@@ -48,8 +57,8 @@ struct SettingsView: View {
         .groupBoxStyle(FocusGroupBoxStyle())
         .toolbar {
             ToolbarItem(id: "settings.section", placement: .principal) {
-                Picker("设置分区", selection: $section) {
-                    ForEach(SettingsSection.allCases) { Text($0.rawValue).tag($0) }
+                Picker(L10n.text("设置分区", "Settings sections"), selection: $section) {
+                    ForEach(SettingsSection.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented).labelsHidden()
                 .accessibilityIdentifier("settings.section")

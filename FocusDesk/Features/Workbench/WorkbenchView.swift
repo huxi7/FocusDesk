@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖共享导航、控制器、功能页面与 WindowAttachment。
- * [OUTPUT]: 提供业务导航与编辑弹层；保留原生侧栏按钮，按窗口宽度选择密度。
+ * [INPUT]: 依赖 L10n、AppLanguage、共享导航、控制器、功能页面与 WindowAttachment。
+ * [OUTPUT]: 提供界面区域设置、业务导航与编辑弹层；保留原生侧栏按钮，按窗口宽度选择密度。
  * [POS]: 唯一普通窗口；系统负责侧栏按钮位置与收放，页面共享编辑保护。
  *        侧栏主导航依次为概览、记录、计划、分类；分类页自己持有编辑弹层，并登记页面保护。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -28,7 +28,7 @@ struct WorkbenchView: View {
                         Label(notice, systemImage: "square.and.pencil")
                             .font(.callout).foregroundStyle(.secondary)
                         Spacer()
-                        Button("关闭", systemImage: "xmark") { navigation.notice = nil }
+                        Button(L10n.text("关闭", "Close"), systemImage: "xmark") { navigation.notice = nil }
                             .labelStyle(.iconOnly).buttonStyle(.borderless)
                     }
                     .padding(FocusDesign.Space.row)
@@ -37,6 +37,7 @@ struct WorkbenchView: View {
                 pageContent
             }
         }
+        .environment(\.locale, AppLanguage.current.locale)
         .navigationSplitViewStyle(.balanced)
         .groupBoxStyle(FocusGroupBoxStyle())
         .navigationTitle(AppIdentity.current.displayName)
@@ -83,13 +84,13 @@ struct WorkbenchView: View {
 
     private var sidebar: some View {
         List(selection: $navigation.page) {
-            Label("概览", systemImage: "chart.bar.xaxis")
+            Label(WorkbenchPage.overview.title, systemImage: "chart.bar.xaxis")
                 .tag(WorkbenchPage.overview).accessibilityIdentifier("review.overview")
-            Label("记录", systemImage: "clock")
+            Label(WorkbenchPage.records.title, systemImage: "clock")
                 .tag(WorkbenchPage.records).accessibilityIdentifier("review.records")
-            Label("计划", systemImage: "calendar")
+            Label(WorkbenchPage.plan.title, systemImage: "calendar")
                 .tag(WorkbenchPage.plan).accessibilityIdentifier("workbench.plan")
-            Label("分类", systemImage: "tag")
+            Label(WorkbenchPage.categories.title, systemImage: "tag")
                 .tag(WorkbenchPage.categories).accessibilityIdentifier("workbench.categories")
         }
         .listStyle(.sidebar)
@@ -111,7 +112,7 @@ struct WorkbenchView: View {
 
     private func sidebarButton(_ page: WorkbenchPage, image: String) -> some View {
         Button { navigation.page = page } label: {
-            Label(page.rawValue, systemImage: image)
+            Label(page.title, systemImage: image)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, FocusDesign.Space.row)
                 .padding(.vertical, FocusDesign.Space.control)

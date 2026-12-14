@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 Foundation 公历、TimeMath.calendar 与工作区快照的统计时区和日界小时。
+ * [INPUT]: 依赖 L10n、Foundation 公历、TimeMath.calendar 与工作区快照的统计时区和日界小时。
  * [OUTPUT]: 提供公历日期、统计日归属和区间，以及精确到分钟的墙上钟点反解。
  * [POS]: Domain 唯一的“天”定义。统计、目标、倒计时、记录导航与备份文件名都经由它求统计日；钟点计算仍用 TimeMath.calendar。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -28,9 +28,9 @@ struct CalendarDay: Codable, Hashable, Comparable, Sendable {
 
     init(storageValue: String) throws {
         let parts = storageValue.split(separator: "-").compactMap { Int($0) }
-        guard parts.count == 3 else { throw FocusDeskError.invalid("日期格式无效。") }
+        guard parts.count == 3 else { throw FocusDeskError.invalid(L10n.text("日期格式无效。", "Invalid date format.")) }
         self.init(year: parts[0], month: parts[1], day: parts[2])
-        guard isValid else { throw FocusDeskError.invalid("日期不存在。") }
+        guard isValid else { throw FocusDeskError.invalid(L10n.text("日期不存在。", "This date doesn’t exist.")) }
     }
 
     func date(in timeZone: TimeZone) -> Date {

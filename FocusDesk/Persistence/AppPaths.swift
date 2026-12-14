@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 Foundation 的用户数据目录与 AppIdentity。
+ * [INPUT]: 依赖 L10n、Foundation 的用户数据目录与 AppIdentity。
  * [OUTPUT]: 提供各版本独立的 Workspace.sqlite 与备份路径。
  * [POS]: Persistence 的路径入口；日常版沿用原库位置。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -33,7 +33,7 @@ enum AppPaths {
     }
 
     static func createDirectory(_ url: URL) throws {
-        guard url.isFileURL else { throw FocusDeskError.invalid("存储位置必须是本地文件。") }
+        guard url.isFileURL else { throw FocusDeskError.invalid(L10n.text("存储位置必须是本地文件。", "Storage must be a local file.")) }
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
     }
 }

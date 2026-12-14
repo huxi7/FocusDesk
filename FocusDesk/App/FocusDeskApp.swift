@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 AppServices、系统 MenuBarExtra 与 SwiftUI 工作台 Scene。
+ * [INPUT]: 依赖 L10n、AppServices、系统 MenuBarExtra 与 SwiftUI 工作台 Scene。
  *          ViewState 复用系统 State，避开 SDK 27 同名宏。
  * [OUTPUT]: 装配系统菜单栏、唯一工作台和验收窗口；命令打开工作台与设置。
  *           标签读取呈现值、脉冲帧与菜单展开态。三级试播由装配根路由；浮窗试播使用独立外壳。
@@ -31,7 +31,7 @@ struct FocusDeskApp: App {
                              pulseFrame: services.statusItem?.state.goalPulseFrame,
                              highlighted: services.statusItem?.state.mode == .ordinary)
             } else {
-                Label("\(AppIdentity.current.displayName) · 数据未打开", systemImage: "exclamationmark.circle")
+                Label(L10n.text("\(AppIdentity.current.displayName) · 数据未打开", "\(AppIdentity.current.displayName) · Data unavailable"), systemImage: "exclamationmark.circle")
             }
         }
         .menuBarExtraStyle(.window)
@@ -48,7 +48,7 @@ struct FocusDeskApp: App {
             || (AppIdentity.currentShowsInterfacePreview && ProcessInfo.processInfo.arguments.contains("--show-interface-preview")) ? .presented : .suppressed)
         .commands { WorkbenchCommands(services: services) }
 
-        Window("\(AppIdentity.current.displayName) 测试面板", id: "test-panel") {
+        Window(L10n.text("\(AppIdentity.current.displayName) 测试面板", "\(AppIdentity.current.displayName) Test Panel"), id: "test-panel") {
             if let controller = services.controller { MenuPanel(controller: controller, navigation: services.navigation, completion: services.completion) }
             else { StartupFailureView(services: services) }
         }
@@ -71,16 +71,16 @@ private struct WorkbenchCommands: Commands {
             NSApp.activate(ignoringOtherApps: true)
         }
         CommandGroup(replacing: .appSettings) {
-            Button("设置…") {
+            Button(L10n.text("设置…", "Settings…")) {
                 navigation.showSettings()
                 openWorkbench()
             }.keyboardShortcut(",", modifiers: .command)
         }
-        CommandMenu("工作台") {
-            Button("打开工作台", action: openWorkbench)
+        CommandMenu(L10n.text("工作台", "Dashboard")) {
+            Button(L10n.text("打开工作台", "Open dashboard"), action: openWorkbench)
                 .keyboardShortcut("1", modifiers: .command)
             if AppIdentity.currentShowsInterfacePreview {
-                Button("界面预览") { navigation.showPreview(); openWorkbench() }
+                Button(L10n.text("界面预览", "Interface preview")) { navigation.showPreview(); openWorkbench() }
             }
         }
     }
@@ -143,12 +143,12 @@ private struct StartupFailureView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Label("本地数据暂不可用", systemImage: "externaldrive.badge.exclamationmark")
+            Label(L10n.text("本地数据暂不可用", "Local data unavailable"), systemImage: "externaldrive.badge.exclamationmark")
                 .font(.headline)
-            Text(services.startupError ?? "正在打开数据…").font(.callout).textSelection(.enabled)
+            Text(services.startupError ?? L10n.text("正在打开数据…", "Opening data…")).font(.callout).textSelection(.enabled)
             HStack {
-                Button("重试") { services.openStore() }
-                Button("退出") { NSApp.terminate(nil) }
+                Button(L10n.text("重试", "Retry")) { services.openStore() }
+                Button(L10n.text("退出", "Quit")) { NSApp.terminate(nil) }
             }
         }
         .padding(20)

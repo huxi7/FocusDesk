@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 SnapshotCodec 的冻结与编解码、DayBoundary 的统计日、BackupRetention 与本地文件系统。
+ * [INPUT]: 依赖 L10n、SnapshotCodec 的冻结与编解码、DayBoundary 的统计日、BackupRetention 与本地文件系统。
  * [OUTPUT]: 提供 actor BackupArchive：每日备份、保护快照、导出、读取与启动扫描的文件操作，以及统一的错误转换；DailyBackup 结果。
  * [POS]: Persistence 的备份文件执行者。actor 串行执行，所有编码、写盘、校验与轮换都离开主线程；不持有界面状态。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -82,7 +82,7 @@ actor BackupArchive {
     // MARK: - 先验证，再替换
 
     private func writeVerified(_ snapshot: WorkspaceSnapshot, to target: URL, now: Date) throws {
-        guard target.isFileURL else { throw FocusDeskError.invalid("备份位置必须是本地文件。") }
+        guard target.isFileURL else { throw FocusDeskError.invalid(L10n.text("备份位置必须是本地文件。", "Backups must be saved locally.")) }
         let data = try SnapshotCodec.encode(snapshot)
         let temporary = target.deletingLastPathComponent()
             .appendingPathComponent("\(Self.temporaryPrefix)\(UUID().uuidString).tmp")
@@ -90,13 +90,13 @@ actor BackupArchive {
 
         try data.write(to: temporary, options: .withoutOverwriting)
         let written = try Data(contentsOf: temporary, options: .mappedIfSafe)
-        guard written == data else { throw FocusDeskError.persistence("备份写入校验失败，旧快照已保留。") }
+        guard written == data else { throw FocusDeskError.persistence(L10n.text("备份写入校验失败，旧快照已保留。", "Backup verification failed. The previous snapshot is intact.")) }
         _ = try SnapshotCodec.decode(written, now: now)
 
         if fileManager.fileExists(atPath: target.path) {
             let values = try target.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
             guard values.isRegularFile == true, values.isSymbolicLink != true else {
-                throw FocusDeskError.persistence("备份目标不是常规文件，旧快照已保留。")
+                throw FocusDeskError.persistence(L10n.text("备份目标不是常规文件，旧快照已保留。", "The destination isn’t a regular file. The previous snapshot is intact."))
             }
             _ = try fileManager.replaceItemAt(target, withItemAt: temporary)
         } else {
@@ -104,14 +104,14 @@ actor BackupArchive {
         }
 
         let committed = try Data(contentsOf: target, options: .mappedIfSafe)
-        guard committed == data else { throw FocusDeskError.persistence("备份替换校验失败，旧日期快照已保留。") }
+        guard committed == data else { throw FocusDeskError.persistence(L10n.text("备份替换校验失败，旧日期快照已保留。", "Couldn’t verify the replacement. The older snapshot is intact.")) }
         _ = try SnapshotCodec.decode(committed, now: now)
     }
 
     private func verifiedSnapshot(at url: URL, now: Date) throws -> WorkspaceSnapshot {
-        guard url.isFileURL else { throw FocusDeskError.invalid("请选择本地备份文件。") }
+        guard url.isFileURL else { throw FocusDeskError.invalid(L10n.text("请选择本地备份文件。", "Choose a local backup file.")) }
         guard try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
-            throw FocusDeskError.invalid("请选择 JSON 备份文件。")
+            throw FocusDeskError.invalid(L10n.text("请选择 JSON 备份文件。", "Choose a JSON backup file."))
         }
         return try SnapshotCodec.decode(Data(contentsOf: url, options: .mappedIfSafe), now: now)
     }
@@ -179,10 +179,10 @@ actor BackupArchive {
 
     private func dailyName(_ snapshot: WorkspaceSnapshot, at now: Date) throws -> String {
         guard TimeZone(identifier: snapshot.timeZoneIdentifier) != nil else {
-            throw FocusDeskError.invalid("统计时区无效。")
+            throw FocusDeskError.invalid(L10n.text("统计时区无效。", "Invalid time zone."))
         }
         let day = DayBoundary(snapshot).day(containing: now)
-        guard day.isValid else { throw FocusDeskError.invalid("备份日期超出支持范围。") }
+        guard day.isValid else { throw FocusDeskError.invalid(L10n.text("备份日期超出支持范围。", "The backup date is out of range.")) }
         return "focusdesk-\(day.storageValue).json"
     }
 
@@ -200,7 +200,7 @@ actor BackupArchive {
         let kept = BackupRetention.keptDays(verified.keys)
         for (day, old) in verified where !kept.contains(day) {
             do { try fileManager.removeItem(at: old) }
-            catch { throw Self.failure(error, operation: "备份已保存，但旧日期快照无法删除") }
+            catch { throw Self.failure(error, operation: L10n.text("备份已保存，但旧日期快照无法删除", "Backup saved, but older snapshots couldn’t be removed")) }
             verifiedStamps[old.lastPathComponent] = nil
         }
     }
@@ -229,7 +229,7 @@ actor BackupArchive {
     // MARK: - 用户文件授权与错误转换
 
     private func withSelectedFile<Value>(_ url: URL, operation: () throws -> Value) throws -> Value {
-        guard url.isFileURL else { throw FocusDeskError.invalid("请选择本地文件。") }
+        guard url.isFileURL else { throw FocusDeskError.invalid(L10n.text("请选择本地文件。", "Choose a local file.")) }
         let accessed = url.startAccessingSecurityScopedResource()
         defer { if accessed { url.stopAccessingSecurityScopedResource() } }
         return try operation()
@@ -238,7 +238,7 @@ actor BackupArchive {
     /// 已知错误原样返回；文件系统错误转为带操作说明和错误代码的统一错误。
     nonisolated static func failure(_ error: Error, operation: String) -> FocusDeskError {
         if let known = error as? FocusDeskError { return known }
-        return .persistence("\(operation)。请检查文件权限与磁盘空间。错误代码：\((error as NSError).code)。")
+        return .persistence(L10n.text("\(operation)。请检查文件权限与磁盘空间。错误代码：\((error as NSError).code)。", "\(operation). Check file permissions and free disk space. Error \((error as NSError).code)."))
     }
 }
 

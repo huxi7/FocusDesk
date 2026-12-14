@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖计时控制器、工作区替换标识、结束草稿、提醒外壳回调与 CategoryMenuLabel 的色点选项。
+ * [INPUT]: 依赖 L10n 的中英文文案、计时控制器、工作区替换标识、结束草稿、提醒外壳回调与 CategoryMenuLabel 的色点选项。
  * [OUTPUT]: 提供即时计时、提醒主体与备注；普通浮窗显示计时、今日摘要与倒计时。
  *           分类选择与最近事项的菜单选项带分类色点，菜单底部直达工作台管理列表。
  * [POS]: 原按钮成功后回报动作；替换工作区后清除旧草稿，窗口模式交回外壳。
@@ -31,7 +31,7 @@ struct MenuPanel: View {
     /// 提醒模式且已有事项名时，主按钮写出事项名：一眼确认，一击开工。
     private var startTitle: String {
         let title = controller.draftTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-        return reminder == nil || title.isEmpty ? "开始专注" : "开始「\(title)」"
+        return reminder == nil || title.isEmpty ? L10n.text("开始专注", "Start session") : L10n.text("开始「\(title)」", "Start “\(title)”")
     }
 
     var body: some View {
@@ -42,6 +42,7 @@ struct MenuPanel: View {
                 timerPanel
             }
         }
+        .environment(\.locale, AppLanguage.current.locale)
         .background(WindowAttachment { panelWindow.window = $0 })
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: completion.isEditing)
         .onAppear {
@@ -122,14 +123,14 @@ struct MenuPanel: View {
 
     private var startForm: some View {
         VStack(alignment: .leading, spacing: FocusDesign.PanelSpace.row) {
-            TextField("事项名称", text: Binding(get: { controller.draftTitle }, set: {
+            TextField(L10n.text("事项名称", "Task name"), text: Binding(get: { controller.draftTitle }, set: {
                 controller.draftTitle = $0
                 statusState?.markStartTitleEdited()
             }))
                 .textFieldStyle(.roundedBorder)
                 .focused($titleFocused)
                 .controlSize(.large)
-                .accessibilityLabel("事项名称").accessibilityIdentifier("session.titleField")
+                .accessibilityLabel(L10n.text("事项名称", "Task name")).accessibilityIdentifier("session.titleField")
                 .onSubmit(start)
             HStack {
                 CategoryPicker(selection: $controller.draftCategoryID, categories: controller.snapshot.categories)
@@ -150,14 +151,14 @@ struct MenuPanel: View {
 
     private var completionReceipt: some View {
         HStack(spacing: 10) {
-            Label("已结束", systemImage: "checkmark.circle")
+            Label(L10n.text("已结束", "Ended"), systemImage: "checkmark.circle")
                 .foregroundStyle(.secondary)
             Text(completion.title).lineLimit(1).foregroundStyle(.secondary)
             Spacer(minLength: 0)
-            Button("备注") { completion.beginEditing() }
+            Button(L10n.text("备注", "Note")) { completion.beginEditing() }
                 .accessibilityIdentifier("completion.addNote")
-            Button("收起", systemImage: "xmark") { completion.clear() }
-                .labelStyle(.iconOnly).help("收起结束提示")
+            Button(L10n.text("收起", "Dismiss"), systemImage: "xmark") { completion.clear() }
+                .labelStyle(.iconOnly).help(L10n.text("收起结束提示", "Dismiss session summary"))
                 .accessibilityIdentifier("completion.dismiss")
         }
         .font(.caption).buttonStyle(.borderless)
@@ -165,8 +166,8 @@ struct MenuPanel: View {
 
     private var recentMenu: some View {
         let items = controller.snapshot.recentItems.prefix(RecentItem.menuLimit)
-        return Menu("最近事项") {
-            if items.isEmpty { Text("暂无最近事项") }
+        return Menu(L10n.text("最近事项", "Recent tasks")) {
+            if items.isEmpty { Text(L10n.text("暂无最近事项", "No recent tasks")) }
             ForEach(items) { item in
                 Button {
                     controller.draftTitle = item.id.title
@@ -179,7 +180,7 @@ struct MenuPanel: View {
                 }
             }
             Divider()
-            Button("管理最近事项…") {
+            Button(L10n.text("管理最近事项…", "Manage recent tasks…")) {
                 navigation.showRecentItems()
                 openWorkbench()
             }
@@ -191,11 +192,11 @@ struct MenuPanel: View {
 
     private var recoveryNotice: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("待确认时间", systemImage: "clock.badge.exclamationmark").font(.headline)
-            Text("待确认时间暂未计入统计。")
+            Label(L10n.text("待确认时间", "Time to review"), systemImage: "clock.badge.exclamationmark").font(.headline)
+            Text(L10n.text("待确认时间暂未计入统计。", "This time won’t count toward your totals until you confirm it."))
                 .font(.callout).foregroundStyle(.secondary)
             if let session = controller.currentSession { Text(session.title).font(.title3) }
-            Button("核对时间") {
+            Button(L10n.text("核对时间", "Review time")) {
                 navigation.showDay(controller.now, sessionID: controller.currentSession?.id)
                 openWorkbench()
             }.buttonStyle(.glassProminent).accessibilityIdentifier("recovery.open")
@@ -204,10 +205,10 @@ struct MenuPanel: View {
 
     private var footer: some View {
         HStack(spacing: FocusDesign.PanelSpace.group) {
-            Button("打开工作台", systemImage: "macwindow", action: openWorkbench)
+            Button(L10n.text("打开工作台", "Open dashboard"), systemImage: "macwindow", action: openWorkbench)
                 .accessibilityIdentifier("workbench.open")
             Spacer()
-            Button("退出") { NSApp.terminate(nil) }
+            Button(L10n.text("退出", "Quit")) { NSApp.terminate(nil) }
                 .keyboardShortcut("q", modifiers: .command).accessibilityIdentifier("application.quit")
         }
         .font(.callout).buttonStyle(.borderless)

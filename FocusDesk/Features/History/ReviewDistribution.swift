@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖分类汇总、聚合事项、片段成员关系、DayBoundary、日期定位回调与 CategoryColor 的分类色。
+ * [INPUT]: 依赖 L10n、AppLanguage、分类汇总、聚合事项、片段成员关系、DayBoundary、日期定位回调与 CategoryColor 的分类色。
  * [OUTPUT]: 提供分类占比与事项展开明细；首尾不叠加卡片边距。
  *           分类行带色点，占比条使用分类色；事项行以所属分类的色点开头。
  * [POS]: 局部观察宽度，避免重算概览统计；汇总行展开来源，日期进入原记录。
@@ -27,8 +27,9 @@ struct ReviewDistribution: View {
                     ForEach(summary.categories) { category in
                         VStack(spacing: FocusDesign.Space.control) {
                             HStack(alignment: .firstTextBaseline) {
-                                CategoryLabel(category.name, token: token(category.categoryID))
-                                    .lineLimit(2).help(category.name)
+                                let name = category.categoryID == nil ? FocusPresentation.categoryName(nil, in: snapshot) : category.name
+                                CategoryLabel(name, token: token(category.categoryID))
+                                    .lineLimit(2).help(name)
                                 Spacer(minLength: 8)
                                 Text(FocusPresentation.shortDuration(category.duration)).monospacedDigit().fixedSize()
                                 Text(proportion(category.duration)).foregroundStyle(.secondary).monospacedDigit().fixedSize()
@@ -39,7 +40,7 @@ struct ReviewDistribution: View {
                         }.accessibilityElement(children: .combine)
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
-            } label: { Text("分类分配").font(.headline) }
+            } label: { Text(L10n.text("分类分配", "Time by category")).font(.headline) }
             GroupBox {
                 VStack(alignment: .leading, spacing: 0) {
                     if insights.tasks.isEmpty { empty }
@@ -50,14 +51,22 @@ struct ReviewDistribution: View {
                 }.frame(maxWidth: .infinity, alignment: .leading)
             } label: {
                 HStack(alignment: .firstTextBaseline) {
-                    Text("事项投入").font(.headline)
+                    Text(L10n.text("事项投入", "Time by task")).font(.headline)
                     Spacer(minLength: 4)
-                    Text(insights.tasks.count > 5 ? "前 5 项 · 共 \(insights.tasks.count) 项" : "共 \(insights.tasks.count) 项").font(.caption).foregroundStyle(.secondary)
+                    Text(taskCountLabel).font(.caption).foregroundStyle(.secondary)
                         .accessibilityIdentifier("review.taskCount")
                 }
             }
         }
         .onGeometryChange(for: Bool.self) { $0.size.width >= 800 - 2 * FocusDesign.Space.page } action: { wide = $0 }
+    }
+
+    private var taskCountLabel: String {
+        let count = insights.tasks.count
+        if count > 5 {
+            return L10n.text("前 5 项 · 共 \(count) 项", "Top 5 of \(count)")
+        }
+        return L10n.text("共 \(count) 项", count == 1 ? "1 task" : "\(count) tasks")
     }
 
     private func taskRow(_ task: ReviewTaskTotal, isFirst: Bool, isLast: Bool) -> some View {
@@ -91,7 +100,7 @@ struct ReviewDistribution: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityValue(expanded ? "已展开" : "已折叠")
+            .accessibilityValue(expanded ? L10n.text("已展开", "Expanded") : L10n.text("已折叠", "Collapsed"))
             .accessibilityIdentifier("review.task.\(task.id.uuidString)")
             if expanded {
                 members(task).padding(.bottom, isLast ? 0 : FocusDesign.Space.control)
@@ -129,7 +138,7 @@ struct ReviewDistribution: View {
                     .padding(.vertical, 2).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityHint("查看这条记录当天的片段与备注")
+                .accessibilityHint(L10n.text("查看这条记录当天的片段与备注", "View intervals and notes for this session"))
                 .accessibilityIdentifier("review.taskRecord.\(entry.key.sessionID.uuidString).\(DayBoundary(snapshot).day(containing: entry.key.day).storageValue)")
             }
         }
@@ -142,11 +151,11 @@ struct ReviewDistribution: View {
     }
 
     private var empty: some View {
-        Text("暂无记录").font(.callout).foregroundStyle(.secondary)
+        Text(L10n.text("暂无记录", "No records")).font(.callout).foregroundStyle(.secondary)
     }
 
     private func proportion(_ duration: TimeInterval) -> String {
         guard summary.total > 0 else { return "0%" }
-        return (duration / summary.total).formatted(.percent.precision(.fractionLength(0)))
+        return (duration / summary.total).formatted(.percent.precision(.fractionLength(0)).locale(AppLanguage.current.locale))
     }
 }

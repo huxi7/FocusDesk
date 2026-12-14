@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖 MenuBarLabel、ReminderPresentation.menu、ViewState 与当前 ReminderPreferences。
+ * [INPUT]: 依赖 AppIdentity 的正式显示身份、MenuBarLabel、ReminderPresentation.menu、ViewState 与当前 ReminderPreferences。
  * [OUTPUT]: 同行展示空闲与暂停胶囊。暂停示例从 05:20 起走秒，本次累计固定为 13:14。
- * [POS]: 菜单栏设置卡的首行内容。胶囊沿用菜单栏读屏文案。
+ * [POS]: 菜单栏设置卡的首行内容。胶囊按正式版展示菜单栏与读屏文案。
  *        预览省略事项名。它只从示例快照派生文案与目标环。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -35,7 +35,7 @@ struct MenuBarPreview: View {
 
     private func badge(_ sample: Sample, elapsed: TimeInterval = 0) -> some View {
         MenuBarLabel(controller: controller, now: Self.referenceDate,
-                     presentation: Self.presentation(preferences, sample: sample, elapsed: elapsed))
+                     presentation: Self.presentation(preferences, sample: sample, elapsed: elapsed), identity: .production)
             .padding(.horizontal, FocusDesign.Space.control)
             .padding(.vertical, FocusDesign.Space.tight)
             .background(.quaternary, in: Capsule())
@@ -50,7 +50,7 @@ struct MenuBarPreview: View {
     private static func example(status: SessionStatus) -> (snapshot: WorkspaceSnapshot, facts: ReminderDayFacts) {
         let segmentEnd = referenceDate.addingTimeInterval(-(5 * 60 + 20))
         let segmentStart = segmentEnd.addingTimeInterval(-(13 * 60 + 14))
-        var session = SessionRecord(title: "专注", status: status, createdAt: segmentStart,
+        var session = SessionRecord(title: "FocusDesk", status: status, createdAt: segmentStart,
                                     endedAt: status == .ended ? segmentEnd : nil, updatedAt: segmentEnd)
         session.segments = [SegmentRecord(sessionID: session.id, startedAt: segmentStart, endedAt: segmentEnd)]
         var snapshot = WorkspaceSnapshot(exportedAt: referenceDate, timeZoneIdentifier: "UTC", sessions: [session])

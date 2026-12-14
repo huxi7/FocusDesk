@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 RitualSummary 的事实、RitualWording 的文案与分类行、HeroDuration 的大号时长、
+ * [INPUT]: 依赖 L10n 的中英文文案、RitualSummary 的事实、RitualWording 的文案与分类行、HeroDuration 的大号时长、
  *          CategoryColor 与 CategoryLabel 的分类色、FocusDesign 的浮窗间距。
  * [OUTPUT]: 提供日结束仪式面板的内容 RitualPanel，宽 360 点。
  * [POS]: Ritual 的仪式内容。只接收事实值与一个收束回调，不依赖宿主与控制器，开发预览可直接装入。
@@ -41,9 +41,9 @@ struct RitualPanel: View {
                 Text(note).font(.subheadline).foregroundStyle(.secondary)
             }
             Spacer(minLength: FocusDesign.Space.control)
-            Button("关闭", systemImage: "xmark", action: complete)
+            Button(L10n.text("关闭", "Close"), systemImage: "xmark", action: complete)
                 .labelStyle(.iconOnly).buttonStyle(.borderless)
-                .help("关闭").accessibilityIdentifier("ritual.close")
+                .help(L10n.text("关闭", "Close")).accessibilityIdentifier("ritual.close")
         }
     }
 
@@ -54,7 +54,7 @@ struct RitualPanel: View {
             VStack(alignment: .leading, spacing: FocusDesign.Space.tight) {
                 Text(HeroDuration.styled(TimeMath.formatDuration(summary.total)))
                     .lineLimit(1).minimumScaleFactor(0.7)
-                    .accessibilityLabel("专注时长")
+                    .accessibilityLabel(L10n.text("专注时长", "Focus time"))
                     .accessibilityValue(TimeMath.formatDuration(summary.total))
                     .accessibilityIdentifier("ritual.total")
                 if let facts {
@@ -126,8 +126,8 @@ private struct RitualProgressRing: View {
         .onAppear { drawn = progress }
         .onChange(of: progress) { _, value in drawn = value }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("每日目标")
-        .accessibilityValue(isComplete ? "已达成" : "\(Int((progress * 100).rounded(.down)))%")
+        .accessibilityLabel(L10n.text("每日目标", "Daily goal"))
+        .accessibilityValue(isComplete ? L10n.text("已达成", "Reached") : "\(Int((progress * 100).rounded(.down)))%")
         .accessibilityIdentifier("ritual.progress")
     }
 }

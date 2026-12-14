@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 AppKit 非激活面板、SwiftUI 原生玻璃、AppIdentity 名称和 FocusDesign 圆角。
+ * [INPUT]: 依赖 L10n、AppKit 非激活面板、SwiftUI 原生玻璃、AppIdentity 名称和 FocusDesign 圆角。
  * [OUTPUT]: 提供非激活输入、关闭回调与仪式、提醒、庆祝共用的单层玻璃宿主。
  * [POS]: 正文、玻璃与窗口同尺寸。原生内容层按玻璃轮廓裁切，系统据此绘制圆角阴影。
  *        裁切保持激活前后的窗口轮廓，不改系统框架视图；圆角外的点击不请求输入。
@@ -27,7 +27,7 @@ final class StatusPanel: NSPanel {
         hasShadow = true
         animationBehavior = .utilityWindow
         isMovable = false
-        title = "\(AppIdentity.current.displayName) 浮窗"
+        title = L10n.text("\(AppIdentity.current.displayName) 浮窗", "\(AppIdentity.current.displayName) Panel")
         identifier = NSUserInterfaceItemIdentifier("menubar.panel")
     }
 

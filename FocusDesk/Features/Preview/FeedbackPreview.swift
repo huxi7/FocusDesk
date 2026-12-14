@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 FeedbackSamples 的事实、RitualPanel 与 CelebrationCard 的内容，以及环境注入的试播动作。
+ * [INPUT]: 依赖 L10n 的双语文案、FeedbackSamples 的事实、RitualPanel 与 CelebrationCard 的内容，以及环境注入的试播动作。
  * [OUTPUT]: 提供达成庆祝、日结束仪式预览和试播环境。提醒试播使用独立浮窗。
  * [POS]: Preview 的正向反馈验收区。三种庆祝同时试播小卡与脉冲，四种仪式在真实位置呈现。
  *        内嵌小卡只显示完成态；动画与声音由试播触发。
@@ -39,16 +39,16 @@ struct FeedbackPreview: View {
 
     var body: some View {
         LazyVStack(alignment: .leading, spacing: FocusDesign.Space.section) {
-            GroupBox("达成庆祝") {
+            GroupBox(L10n.text("达成庆祝", "Goal celebrations")) {
                 VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
-                    Text("当天专注跨过每日目标时出现，每个统计日至多一次。")
+                    Text(L10n.text("当天专注跨过每日目标时出现，每个统计日至多一次。", "Appears when you reach your daily goal, once per day."))
                         .font(FocusDesign.detail).foregroundStyle(.secondary)
                     ForEach(CelebrationSample.allCases) { sample in
                         let event = sample.celebration(on: day)
                         HStack(spacing: FocusDesign.Space.row) {
                             CelebrationCard(celebration: event, reduceMotionOverride: true)
-                            Button("试播") { actions?.celebrate(event) }
-                                .accessibilityLabel("试播\(sample.rawValue)")
+                            Button(L10n.text("试播", "Play")) { actions?.celebrate(event) }
+                                .accessibilityLabel(L10n.text("试播\(sample.title)", "Play \(sample.title)"))
                                 .accessibilityIdentifier("preview.celebrate.\(sample)")
                                 .disabled(actions == nil)
                         }
@@ -56,19 +56,19 @@ struct FeedbackPreview: View {
                 }
             }
             .accessibilityIdentifier("preview.celebrations")
-            GroupBox("日结束仪式") {
+            GroupBox(L10n.text("日结束仪式", "Daily recap")) {
                 VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
-                    Text("当天有专注时，仪式在收工钟点自动出现。计时进行中或暂停时，等记录结束再出现。昨天未收束可在今天补做。")
+                    Text(L10n.text("当天有专注时，仪式在收工钟点自动出现。计时进行中或暂停时，等记录结束再出现。昨天未收束可在今天补做。", "If you focused today, your recap appears at your wrap-up time. If a session is running or paused, the recap waits until you end it. You can still see yesterday’s recap today."))
                         .font(FocusDesign.detail).foregroundStyle(.secondary)
                     let summary = sample.summary(on: day)
                     HStack(spacing: FocusDesign.Space.row) {
-                        Picker("仪式状态", selection: $sample) {
-                            ForEach(RitualSample.allCases) { Text($0.rawValue).tag($0) }
+                        Picker(L10n.text("仪式状态", "Recap"), selection: $sample) {
+                            ForEach(RitualSample.allCases) { Text($0.title).tag($0) }
                         }
                         .pickerStyle(.menu).labelsHidden().fixedSize()
                         .accessibilityIdentifier("preview.ritualSample")
-                        Button("试播") { actions?.ritual(summary) }
-                            .accessibilityLabel("试播\(sample.rawValue)")
+                        Button(L10n.text("试播", "Play")) { actions?.ritual(summary) }
+                            .accessibilityLabel(L10n.text("试播\(sample.title)", "Play \(sample.title)"))
                             .accessibilityIdentifier("preview.ritual")
                             .disabled(actions == nil)
                     }

@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 FocusDesign、计划快照、DayBoundary 的统计日、最新记录动作与统一导航。
+ * [INPUT]: 依赖 L10n 的中英文文案、FocusDesign、计划快照、DayBoundary 的统计日、最新记录动作与统一导航。
  * [OUTPUT]: 提供整行编辑、明确的浮窗显示标记、归档恢复与撤销反馈。
  * [POS]: 列表只以 ID 记住归档反馈；恢复不写回旧记录或旧快照；标题行切换活动与归档，列表首尾只取卡片内边距。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -44,27 +44,27 @@ struct CountdownList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
             HStack {
-                Text("倒计时").font(.headline)
+                Text(L10n.text("倒计时", "Countdowns")).font(.headline)
                 Spacer()
                 if !archived.isEmpty {
-                    Picker("倒计时范围", selection: $showArchived) {
-                        Text("进行中").tag(false)
-                        Text("已归档").tag(true)
+                    Picker(L10n.text("倒计时范围", "Countdown status"), selection: $showArchived) {
+                        Text(L10n.text("进行中", "Active")).tag(false)
+                        Text(L10n.text("已归档", "Archived")).tag(true)
                     }
                     .labelsHidden().pickerStyle(.segmented).fixedSize()
                     .accessibilityIdentifier("countdown.scope")
                 }
-                Button("添加", systemImage: "plus", action: add)
-                    .help("添加倒计时")
+                Button(L10n.text("添加", "Add"), systemImage: "plus", action: add)
+                    .help(L10n.text("添加倒计时", "Add countdown"))
                     .accessibilityIdentifier("countdown.add")
             }
             if let lastArchived {
                 HStack(spacing: FocusDesign.Space.row) {
-                    Text("已归档「\(lastArchived.title)」")
+                    Text(L10n.text("已归档「\(lastArchived.title)」", "Archived “\(lastArchived.title)”"))
                         .font(FocusDesign.detail).foregroundStyle(.secondary)
                         .lineLimit(2)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Button("撤销") { restore(lastArchived.id) }
+                    Button(L10n.text("撤销", "Undo")) { restore(lastArchived.id) }
                         .buttonStyle(.borderless)
                         .accessibilityIdentifier("countdown.undoArchive")
                 }
@@ -74,7 +74,7 @@ struct CountdownList: View {
                 let records = showArchived && !archived.isEmpty ? archived : active
                 FocusSurface {
                     if records.isEmpty {
-                        Text(archived.isEmpty ? "暂无倒计时" : "暂无进行中的倒计时")
+                        Text(archived.isEmpty ? L10n.text("暂无倒计时", "No countdowns yet") : L10n.text("暂无进行中的倒计时", "No active countdowns"))
                             .font(.callout).foregroundStyle(.secondary)
                     } else {
                         rows(records, now: now)
@@ -111,12 +111,12 @@ struct CountdownList: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityHint("编辑倒计时")
+                    .accessibilityHint(L10n.text("编辑倒计时", "Edit countdown"))
                     .accessibilityIdentifier("countdown.edit.\(record.id.uuidString)")
                     if record.isArchived {
-                        Button("恢复") { restore(record.id) }
+                        Button(L10n.text("恢复", "Restore")) { restore(record.id) }
                             .buttonStyle(.borderless)
-                            .help("恢复后默认不在浮窗显示")
+                            .help(L10n.text("恢复后默认不在浮窗显示", "Restoring won’t pin this countdown to the timer"))
                             .accessibilityIdentifier("countdown.restore.\(record.id.uuidString)")
                     }
                 }
@@ -136,7 +136,7 @@ struct CountdownList: View {
                 Text(record.remainingLabel(on: DayBoundary(controller.snapshot).day(containing: now)))
                     .font(.body.weight(.medium)).monospacedDigit()
                 if record.isPinned && !record.isArchived {
-                    Label("浮窗显示", systemImage: "pin.fill")
+                    Label(L10n.text("浮窗显示", "Pinned to timer"), systemImage: "pin.fill")
                         .font(.caption).foregroundStyle(Color.accentColor)
                         .accessibilityIdentifier("countdown.pinned.\(record.id.uuidString)")
                 }

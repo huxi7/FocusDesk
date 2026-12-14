@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 AppKit 非激活面板、StatusPanelContainer 玻璃、CelebrationCard 与 GoalAchievementSound。
+ * [INPUT]: 依赖 L10n、AppKit 非激活面板、StatusPanelContainer 玻璃、CelebrationCard 与 GoalAchievementSound。
  *          读取系统“减少动态效果”设置与菜单栏所在屏幕的可见区域。
  * [OUTPUT]: 提供 CelebrationCardHost，实现 CelebrationPresenting：小卡淡入，满环时播放音效，停留后淡出；
  *           提供纯位置函数 cardFrame 与停止方法。
@@ -223,7 +223,7 @@ private final class CelebrationPanel: NSPanel {
         animationBehavior = .none
         isMovable = false
         isExcludedFromWindowsMenu = true
-        title = "\(AppIdentity.current.displayName) 达成小卡"
+        title = L10n.text("\(AppIdentity.current.displayName) 达成小卡", "\(AppIdentity.current.displayName) Goal reached")
         identifier = NSUserInterfaceItemIdentifier("celebration.panel")
     }
 }

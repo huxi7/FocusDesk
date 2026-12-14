@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 Domain 的一致性值类型快照。
+ * [INPUT]: 依赖 L10n、Domain 的一致性值类型快照。
  * [OUTPUT]: 提供快照存储、计时检查点、备份能力与统一错误类型。
  * [POS]: 控制器依赖此协议；SQLite 实现在 Persistence。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -28,7 +28,7 @@ struct TimerCheckpoint {
         guard previous.segmentID != nil, previous.sessionID != nil,
               !previous.isPending, !previous.cleanExit, date.timeIntervalSinceReferenceDate.isFinite,
               date >= previous.lastConfirmedAt else {
-            throw FocusDeskError.invalid("计时检查点无效，已保留上次确认的时间。")
+            throw FocusDeskError.invalid(L10n.text("计时检查点无效，已保留上次确认的时间。", "Invalid timer checkpoint. The last confirmed time was preserved."))
         }
         self.previous = previous
         self.date = date
@@ -65,11 +65,11 @@ enum FocusDeskError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .invalid(let message): message
-        case .persistence(let message): "保存失败：\(message)"
-        case .recoveryRequired: "请先核对待确认时间。"
-        case .noActiveSession: "当前没有可操作的记录。"
-        case .alreadyActive: "已有未结束记录，请先结束或换事项。"
-        case .workspaceChanged: "数据已在其他窗口或进程中更改。已停止写入，请保留草稿并重新打开应用。"
+        case .persistence(let message): L10n.text("保存失败：\(message)", "Couldn’t save: \(message)")
+        case .recoveryRequired: L10n.text("请先核对待确认时间。", "Review the unconfirmed time first.")
+        case .noActiveSession: L10n.text("当前没有可操作的记录。", "No active session.")
+        case .alreadyActive: L10n.text("已有未结束记录，请先结束或换事项。", "Finish the current session or switch tasks first.")
+        case .workspaceChanged: L10n.text("数据已在其他窗口或进程中更改。已停止写入，请保留草稿并重新打开应用。", "Another window or process changed your data. Saving has stopped. Keep a copy of your draft and reopen FocusDesk.")
         }
     }
 }

@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 SessionDraft、CategoryPicker、NoteInput、TimeRangeFields 与按统计日的补记默认时段。
+ * [INPUT]: 依赖 L10n、SessionDraft、CategoryPicker、NoteInput、TimeRangeFields 与按统计日的补记默认时段。
  *          ViewState 复用系统 State，避开 SDK 27 同名宏。
  * [OUTPUT]: 名称与分类以系统细线分隔；新增片段自动滚入视口。
  * [POS]: 窗口保存本地草稿；提交成功前不改存储事实。
@@ -53,7 +53,7 @@ struct SessionEditor: View {
 
     var body: some View {
         ScrollViewReader { proxy in
-            EditorSheet(title: target.sessionID == nil ? "补记专注" : "编辑记录", controller: controller, width: FocusDesign.recordEditorWidth) {
+            EditorSheet(title: target.sessionID == nil ? L10n.text("补记专注", "Add session") : L10n.text("编辑记录", "Edit session"), controller: controller, width: FocusDesign.recordEditorWidth) {
                 VStack(alignment: .leading, spacing: FocusDesign.Space.section) {
                     FocusSurface {
                         SessionIdentityFields(title: $title, categoryID: $categoryID,
@@ -62,15 +62,16 @@ struct SessionEditor: View {
                     }
                     VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
                         HStack(alignment: .firstTextBaseline) {
-                            Text("专注片段").font(FocusDesign.sectionTitle)
+                            Text(L10n.text("专注片段", "Focus intervals")).font(FocusDesign.sectionTitle)
                             Spacer()
-                            Text("合计 \(TimeMath.formatDuration(ranges.reduce(0) { $0 + max(0, $1.end.timeIntervalSince($1.start)) }))")
+                            let total = TimeMath.formatDuration(ranges.reduce(0) { $0 + max(0, $1.end.timeIntervalSince($1.start)) })
+                            Text(L10n.text("合计 \(total)", "Total \(total)"))
                                 .font(FocusDesign.detail).monospacedDigit().foregroundStyle(.secondary)
                         }
                         TimeRangeFields(ranges: $ranges, timeZone: FocusPresentation.timeZone(for: controller.snapshot))
                     }
                     VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
-                        Text("备注").font(FocusDesign.sectionTitle)
+                        Text(L10n.text("备注", "Note")).font(FocusDesign.sectionTitle)
                         NoteInput(text: $note, identifier: "editor.note")
                     }
                 }
@@ -78,13 +79,13 @@ struct SessionEditor: View {
                     if let id { proxy.scrollTo(id, anchor: .bottom) }
                 }
             } actions: {
-                Button("添加片段", systemImage: "plus", action: addRange)
+                Button(L10n.text("添加片段", "Add interval"), systemImage: "plus", action: addRange)
                     .buttonStyle(.borderless)
                     .accessibilityIdentifier("editor.addRange")
                 Spacer()
-                Button("取消", role: .cancel) { dismiss() }
+                Button(L10n.text("取消", "Cancel"), role: .cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                Button("保存记录", action: save)
+                Button(L10n.text("保存记录", "Save session"), action: save)
                     .keyboardShortcut(.defaultAction)
                     .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || ranges.isEmpty || controller.isRecovering)
                     .accessibilityIdentifier("editor.save")
@@ -123,10 +124,10 @@ struct SessionIdentityFields: View {
     let titleIdentifier: String
     var body: some View {
         VStack(spacing: FocusDesign.Space.control) {
-            EditorTextField(title: "事项", prompt: "输入事项名称", text: $title,
+            EditorTextField(title: L10n.text("事项", "Task"), prompt: L10n.text("输入事项名称", "Enter a task name"), text: $title,
                             identifier: titleIdentifier, initiallyFocused: initiallyFocused)
             Divider()
-            EditorRow("分类") {
+            EditorRow(L10n.text("分类", "Category")) {
                 ViewThatFits(in: .horizontal) {
                     CategoryPicker(selection: $categoryID, categories: categories).fixedSize()
                     CategoryPicker(selection: $categoryID, categories: categories)

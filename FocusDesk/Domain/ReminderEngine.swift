@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖工作区快照、注入时间、PresenceEvent、ReminderPace 分界与 ReminderAction 的稍后时长。
+ * [INPUT]: L10n、依赖工作区快照、注入时间、PresenceEvent、ReminderPace 分界与 ReminderAction 的稍后时长。
  * [OUTPUT]: 提供 ReminderEngine、ReminderOutput 与 ReminderStatistics。输出菜单栏呈现、浮窗、撤回与到达提交意图。
  * [POS]: 提醒的纯值状态机。外壳执行副作用，WorkspaceState 提交记录；引擎从新快照确认业务动作；最近事项移除会刷新开工建议。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -321,12 +321,12 @@ struct ReminderEngine: Sendable {
         let actions: [ReminderAction]
         let since = round.context.date
         if round.context.kind == .pause {
-            let name = facts.active?.title ?? "当前事项"
+            let name = facts.active?.title ?? L10n.text("当前事项", "Current task")
             let elapsed = TimeMath.formatDuration(max(0, now.timeIntervalSince(round.context.date)))
-            title = "「\(name)」已暂停\(elapsed)"
+            title = L10n.text("「\(name)」已暂停\(elapsed)", "“\(name)” paused for \(elapsed)")
             actions = [.resume, .end]
         } else {
-            title = "\(ReminderPresentation.clock(since, boundary: boundary))到电脑前，已过\(TimeMath.formatDuration(max(0, now.timeIntervalSince(since))))"
+            title = L10n.text("\(ReminderPresentation.clock(since, boundary: boundary))到电脑前，已过\(TimeMath.formatDuration(max(0, now.timeIntervalSince(since))))", "At your Mac since \(ReminderPresentation.clock(since, boundary: boundary)) · \(TimeMath.formatDuration(max(0, now.timeIntervalSince(since))))")
             let suggestion = facts.latestTitle.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
                 .flatMap { $0.isEmpty ? nil : $0 }
             actions = suggestion.map { [.start(title: $0)] } ?? []
@@ -335,16 +335,20 @@ struct ReminderEngine: Sendable {
             ? pauseStakes(goal: snapshot.dailyGoal, measured: facts.totals(at: now).goal, now: now, cutoff: cutoff)
             : nil
         return ReminderPrompt(id: round.id, kind: round.context.kind, title: title,
-                              detail: "\(ReminderPresentation.clock(since, boundary: boundary))起",
+                              detail: L10n.text("\(ReminderPresentation.clock(since, boundary: boundary))起", "Since \(ReminderPresentation.clock(since, boundary: boundary))"),
                               actions: actions, since: since, stakes: stakes)
     }
 
     private func pauseStakes(goal: DailyGoal?, measured: TimeInterval, now: Date, cutoff: Date) -> String? {
         var parts: [String] = []
         if let goal, goal.isEnabled, goal.targetSeconds.isFinite, goal.targetSeconds > measured {
-            parts.append("今日目标还差" + TimeMath.formatDuration(goal.targetSeconds - measured))
+            let gap = TimeMath.formatDuration(goal.targetSeconds - measured)
+            parts.append(L10n.text("今日目标还差\(gap)", "\(gap) to goal"))
         }
-        if cutoff > now { parts.append("距收工" + TimeMath.formatDuration(cutoff.timeIntervalSince(now))) }
+        if cutoff > now {
+            let left = TimeMath.formatDuration(cutoff.timeIntervalSince(now))
+            parts.append(L10n.text("距收工\(left)", "\(left) until wrap-up"))
+        }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖真实 SwiftUI 视图、AppKit 离屏渲染和隔离测试快照。
- * [OUTPUT]: 检查工作台、设置分区与分段控件。截图覆盖两种配速样式的自动和手动。
+ * [OUTPUT]: 提供双语测试共用的离屏宿主。检查工作台、设置分区与分段控件。截图覆盖两种配速样式的自动和手动。
  *           设置验收默认运行：分区切换、窄窗工具栏、失败行内反馈不重建控件、关闭提醒保留参数占位。
  * [POS]: 隔离快照覆盖窄窗、开发预览、长字段与固定详情操作区与收敛后的计划动作；动画需实机验证。
  *        截图用例需要 FOCUSDESK_RENDER_DIR；设置验收只读取原生控件的身份、状态与位置，不比较像素。
@@ -577,7 +577,7 @@ struct WorkbenchRenderingTests {
         }
     }
 
-    private func render<Content: View>(_ content: Content, size requestedSize: NSSize, scheme: ColorScheme, at url: URL,
+    func render<Content: View>(_ content: Content, size requestedSize: NSSize, scheme: ColorScheme, at url: URL,
                                        windowChrome: Bool = false, initialSize: NSSize? = nil,
                                        transition: (() -> Void)? = nil, contentSized: Bool = false, scrollToEnd: Bool = false) async throws {
         var size = contentSized ? NSHostingView(rootView: content.environment(\.locale, Locale(identifier: "zh_CN"))).fittingSize : requestedSize
@@ -691,7 +691,7 @@ struct WorkbenchRenderingTests {
         window.close()
     }
 
-    private func narrowToolbarSegments(in window: NSWindow, identifier: String) throws -> NSSegmentedControl {
+    func narrowToolbarSegments(in window: NSWindow, identifier: String) throws -> NSSegmentedControl {
         let toolbar = try #require(window.toolbar)
         let chrome = try #require(window.contentView?.superview)
         let item = try #require(toolbar.items.first { $0.itemIdentifier.rawValue == identifier })
@@ -722,7 +722,7 @@ struct WorkbenchRenderingTests {
     }
 
     /// 离屏承载：窗口不显示、不成为 key，只供读取原生控件。
-    private func host<Content: View>(_ content: Content, size: NSSize, windowChrome: Bool = false) -> (NSWindow, NSView) {
+    func host<Content: View>(_ content: Content, size: NSSize, windowChrome: Bool = false) -> (NSWindow, NSView) {
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
                               styleMask: windowChrome ? [.titled, .closable, .resizable, .fullSizeContentView] : [.borderless],
                               backing: .buffered, defer: false)
@@ -734,7 +734,7 @@ struct WorkbenchRenderingTests {
         return (window, controller.view)
     }
 
-    private func settle(_ view: NSView) async throws {
+    func settle(_ view: NSView) async throws {
         view.layoutSubtreeIfNeeded()
         try await Task.sleep(for: .milliseconds(120))
         view.layoutSubtreeIfNeeded()

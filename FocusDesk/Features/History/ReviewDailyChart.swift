@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖筛选后的七日摘要、可比的每日目标、DayBoundary、系统颜色与当天记录入口。
+ * [INPUT]: 依赖 L10n、AppLanguage、筛选后的七日摘要、可比的每日目标、DayBoundary、系统颜色与当天记录入口。
  * [OUTPUT]: 提供每日投入柱状图 DailyReviewChart，七个固定槽位对应七个统计日；提供共用悬停气泡 ReviewHoverBubble。
  * [POS]: 概览的视觉重心。Canvas 一次绘制网格、目标线与柱子；原生 Text 保留日期、坐标与未记录文案。
  *        目标线只在筛选范围与每日目标范围相同时出现，纵轴始终容纳目标。
@@ -69,10 +69,10 @@ struct DailyReviewChart: View {
         let labels = days.map { day in
             let date = boundary.day(containing: day.date)
             return DayLabels(key: date.storageValue, isToday: date == today,
-                             weekday: date == today ? "今天" : FocusPresentation.dayLabel(day.date, timeZone: boundary.timeZone, format: "EEE"),
+                             weekday: date == today ? L10n.text("今天", "Today") : FocusPresentation.dayLabel(day.date, timeZone: boundary.timeZone, format: "EEE"),
                              date: FocusPresentation.dayLabel(day.date, timeZone: boundary.timeZone, format: "M/d"),
                              fullDate: FocusPresentation.dayLabel(day.date, timeZone: boundary.timeZone),
-                             duration: day.total > 0 ? FocusPresentation.shortDuration(day.total) : day.isFuture ? "未到" : "未记录")
+                             duration: day.total > 0 ? FocusPresentation.shortDuration(day.total) : day.isFuture ? L10n.text("未到", "Future") : L10n.text("未记录", "No data"))
         }
         ReviewDailyChartLayout(count: days.count, scale: scale) {
             Canvas { context, size in
@@ -121,13 +121,13 @@ struct DailyReviewChart: View {
             }
             if let hours = scale.goal, let goal {
                 Text(Self.axisLabel(hours)).font(.caption2.weight(.medium)).foregroundStyle(Color.accentColor).fixedSize()
-                    .help("每日目标 \(FocusPresentation.shortDuration(goal))")
+                    .help(L10n.text("每日目标 \(FocusPresentation.shortDuration(goal))", "Daily goal \(FocusPresentation.shortDuration(goal))"))
                     .layoutValue(key: ReviewDailyChartElement.self, value: .axis(hours))
                     .accessibilityHidden(true)
             }
             ForEach(Array(days.enumerated()), id: \.offset) { index, day in
                 if day.total == 0 {
-                    Text(day.isFuture ? "未到" : "未记录").font(.caption2).foregroundStyle(.secondary).fixedSize()
+                    Text(labels[index].duration).font(.caption2).foregroundStyle(.secondary).fixedSize()
                         .layoutValue(key: ReviewDailyChartElement.self, value: .empty(index))
                         .accessibilityHidden(true)
                 }
@@ -137,7 +137,7 @@ struct DailyReviewChart: View {
         .accessibilityChildren {
             ForEach(Array(days.enumerated()), id: \.offset) { index, day in
                 Button { select(day.date) } label: { Text(Self.spokenLabel(labels[index], total: day.total, goal: goal)) }
-                    .disabled(day.isFuture).accessibilityHint("查看当天记录")
+                    .disabled(day.isFuture).accessibilityHint(L10n.text("查看当天记录", "View records for this day"))
                     .accessibilityIdentifier("review.day.\(labels[index].key)")
             }
         }
@@ -146,14 +146,16 @@ struct DailyReviewChart: View {
 
     static func axisLabel(_ hours: Double) -> String {
         if hours == 0 { return "0" }
-        if hours < 1 { return "\(Int(hours * 60))分" }
-        return "\(hours.formatted(.number.precision(.fractionLength(0...1))))时"
+        if hours < 1 { return L10n.text("\(Int(hours * 60))分", "\(Int(hours * 60))m") }
+        let value = hours.formatted(.number.precision(.fractionLength(0...1)).locale(AppLanguage.current.locale))
+        return L10n.text("\(value)时", "\(value)h")
     }
 
     /// 读屏看不到目标线，达到目标的日子在文案里说明。
     static func spokenLabel(_ label: DayLabels, total: TimeInterval, goal: TimeInterval?) -> String {
         let reached = goal.map { $0 > 0 && total >= $0 } ?? false
-        return "\(label.fullDate)，\(label.duration)" + (reached ? "，达到目标" : "")
+        return L10n.text("\(label.fullDate)，\(label.duration)" + (reached ? "，达到目标" : ""),
+                         "\(label.fullDate), \(label.duration)" + (reached ? ", goal met" : ""))
     }
 
     // MARK: - 绘制、文字与命中共用几何

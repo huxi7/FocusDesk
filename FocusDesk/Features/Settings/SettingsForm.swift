@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖 SessionController 的 perform、savePreferences 与共享错误文案；依赖 Observation。
- * [OUTPUT]: 提供设置字段标识 SettingsField，以及保存入口 SettingsForm：按字段提交、按字段记录失败、生成回读快照的偏好绑定。
+ * [INPUT]: 依赖 L10n、SessionController 的 perform、savePreferences 与共享错误文案；依赖 Observation。
+ * [OUTPUT]: 提供设置字段标识 SettingsField，以及保存入口 SettingsForm：按字段提交、按字段记录失败、生成语言与其他偏好的快照绑定。
  * [POS]: 设置四个分区共用的唯一保存边界。失败文案从控制器移入所属字段，页面底部不再重复显示。
  *        每次失败产生新的失败值，驱动所属分区重新读取快照；视图身份不变，控件不重建。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -10,7 +10,7 @@ import SwiftUI
 
 /// 设置页的一行对应一个字段标识。同一行的开关与数值共用一个标识。
 enum SettingsField: Hashable, Sendable {
-    case loginItem
+    case language, loginItem
     case showsTitle, idleDisplay, pausedDisplay, alertStyle
     case paceColor, paceMode, paceAttention, paceCritical
     case startReminder, pauseReminder, wrapUp
@@ -41,7 +41,7 @@ final class SettingsForm {
             return true
         }
         attempts += 1
-        failures[field] = Failure(message: controller.errorMessage ?? "保存失败。", attempt: attempts)
+        failures[field] = Failure(message: controller.errorMessage ?? L10n.text("保存失败。", "Couldn’t save."), attempt: attempts)
         // 文案已归属到字段行。清除共享错误，其他页面不重复显示。
         controller.errorMessage = nil
         return false
@@ -62,6 +62,12 @@ final class SettingsForm {
             next[keyPath: keyPath] = value
             self.commit(field) { try self.controller.savePreferences(next) }
         })
+    }
+
+    var language: Binding<AppLanguage> {
+        let preference = preference(\.language, field: .language)
+        return Binding(get: { preference.wrappedValue ?? .current },
+                       set: { preference.wrappedValue = $0 })
     }
 
     var dayStartHour: Binding<Int> {

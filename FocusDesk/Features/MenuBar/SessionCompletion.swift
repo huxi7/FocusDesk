@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖已结束记录、备注基线校验、FocusDesign 与 Observation。
+ * [INPUT]: 依赖 L10n 的中英文文案、已结束记录、备注基线校验、FocusDesign 与 Observation。
  * [OUTPUT]: 提供结束反馈、备注草稿、冲突反馈与明确重新载入。
  * [POS]: 草稿与载入基线分离；冲突或写盘失败保留输入。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -49,7 +49,7 @@ final class SessionCompletion {
         guard let sessionID else { return }
         _ = controller.perform {
             guard let session = controller.snapshot.sessions.first(where: { $0.id == sessionID }) else {
-                throw FocusDeskError.invalid("记录已不存在。")
+                throw FocusDeskError.invalid(L10n.text("记录已不存在。", "This session no longer exists."))
             }
             title = session.title
             note = session.note
@@ -71,31 +71,31 @@ struct CompletionNoteEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 5) {
-                Text("专注备注").font(.headline)
+                Text(L10n.text("专注备注", "Session note")).font(.headline)
                 Text(completion.title).font(.callout).foregroundStyle(.secondary).lineLimit(2)
             }
-            TextField("记下进展，或下次从哪里继续", text: $completion.note, axis: .vertical)
+            TextField(L10n.text("记下进展，或下次从哪里继续", "Note your progress or where to pick up next time"), text: $completion.note, axis: .vertical)
                 .lineLimit(3...5).textFieldStyle(.roundedBorder)
                 .focused($focused).accessibilityIdentifier("completion.note")
-                .accessibilityLabel("专注备注")
+                .accessibilityLabel(L10n.text("专注备注", "Session note"))
             if completion.hasConflict(using: controller) {
                 VStack(alignment: .leading, spacing: FocusDesign.Space.control) {
-                    Text("备注已在其他位置更新，当前草稿已保留。")
+                    Text(L10n.text("备注已在其他位置更新，当前草稿已保留。", "The note changed elsewhere. Your draft is still here."))
                         .font(.caption).foregroundStyle(.secondary)
-                    Button("重新载入最新备注") {
+                    Button(L10n.text("重新载入最新备注", "Reload latest note")) {
                         completion.reload(using: controller)
                         focused = true
                     }
                     .buttonStyle(.borderless).font(.callout)
-                    .help("用最新备注替换当前草稿")
+                    .help(L10n.text("用最新备注替换当前草稿", "Replace your draft with the latest note"))
                     .accessibilityIdentifier("completion.reloadNote")
                 }
             }
             HStack(spacing: 12) {
                 Spacer()
-                Button("取消") { completion.clear() }
+                Button(L10n.text("取消", "Cancel")) { completion.clear() }
                     .buttonStyle(.glass).keyboardShortcut(.cancelAction)
-                Button("保存备注") { completion.save(using: controller) }
+                Button(L10n.text("保存备注", "Save note")) { completion.save(using: controller) }
                     .buttonStyle(.glassProminent).keyboardShortcut(.defaultAction)
                     .accessibilityIdentifier("completion.save")
             }.buttonBorderShape(.capsule)

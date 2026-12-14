@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖共享 EditorRow、FocusDesign 间距与 SwiftUI 原生开关、数值控件。
+ * [INPUT]: L10n、依赖共享 EditorRow、FocusDesign 间距与 SwiftUI 原生开关、数值控件。
  * [OUTPUT]: 提供设置滚动页、可组合标签的字段行、原生开关、数字输入和参数停用修饰。
  * [POS]: 设置四个分区共用的控件层。保存失败显示在所属行下方；参数停用时保留控件并降低不透明度。
  *        数值在回车或失焦后提交，并回读实际值。
@@ -73,7 +73,7 @@ struct SettingsNumber: View {
     let title: String
     @Binding var value: Int
     let range: ClosedRange<Int>
-    var unit = "分钟"
+    var unit = L10n.text("分钟", "min")
     let identifier: String
     var showsStepper = true
     @ViewState private var draft = ""

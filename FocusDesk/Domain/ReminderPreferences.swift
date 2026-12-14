@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖 Foundation 与 DayBoundary 的公历统计日、日界和分钟钟点反解。
- * [OUTPUT]: 提供菜单栏与提醒偏好 ReminderPreferences、到达记录 ArrivalRecord，以及统计日收工时刻 DayBoundary.endOfDay。
- * [POS]: 第一阶段的数据契约，随 WorkspaceSnapshot 保存。范围常量供界面与 SnapshotValidator 共用；持久化与版本由 Persistence 负责。
+ * [INPUT]: 依赖 AppLanguage、Foundation 与 DayBoundary 的公历统计日、日界和分钟钟点反解。
+ * [OUTPUT]: 提供语言、菜单栏与提醒偏好 ReminderPreferences、到达记录 ArrivalRecord，以及统计日收工时刻 DayBoundary.endOfDay。
+ * [POS]: 显示与提醒的数据契约，随 WorkspaceSnapshot 保存。范围常量供界面与 SnapshotValidator 共用；持久化与版本由 Persistence 负责。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -12,6 +12,9 @@ struct ReminderPreferences: Codable, Equatable, Sendable {
     enum PausedDisplay: String, Codable, CaseIterable, Sendable { case pauseElapsed, sessionTotal }
     enum AlertStyle: String, Codable, CaseIterable, Sendable { case coloredText, dot }
     enum PaceMode: String, Codable, CaseIterable, Sendable { case automatic, manual }
+
+    /// 未指定时按系统首选语言列表匹配。
+    var language: AppLanguage?
 
     // MARK: 菜单栏
 
@@ -51,6 +54,7 @@ extension ReminderPreferences {
         func read<Value: Decodable>(_ key: CodingKeys, _ defaultValue: Value) throws -> Value {
             try values.decodeIfPresent(Value.self, forKey: key) ?? defaultValue
         }
+        language = try values.decodeIfPresent(AppLanguage.self, forKey: .language)
         showsTitle = try read(.showsTitle, fallback.showsTitle)
         idleDisplay = try read(.idleDisplay, fallback.idleDisplay)
         pausedDisplay = try read(.pausedDisplay, fallback.pausedDisplay)

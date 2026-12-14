@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 ReviewSummary 的七日摘要、上一同期总量、可比的每日目标、DayBoundary 的统计日、
+ * [INPUT]: 依赖 L10n、AppLanguage、ReviewSummary 的七日摘要、上一同期总量、可比的每日目标、DayBoundary 的统计日、
  *          HeroDuration 的大号时长与 FocusPresentation 的时长格式。
  * [OUTPUT]: 提供概览本期卡 ReviewPeriodCard 与它的文案和条长规则 ReviewPeriodWording。
  * [POS]: 概览首行的窄卡。自上而下三段：大号累计专注、同期对照、卡底两格事实。
@@ -32,11 +32,11 @@ struct ReviewPeriodCard: View {
         GroupBox {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: FocusDesign.Space.tight) {
-                    Text("累计专注").font(FocusDesign.detail).foregroundStyle(.secondary)
+                    Text(L10n.text("累计专注", "Total focus time")).font(FocusDesign.detail).foregroundStyle(.secondary)
                     Text(HeroDuration.styled(total, digitSize: HeroDuration.cardDigitSize))
                         .lineLimit(1).minimumScaleFactor(Self.minimumScale)
                         .contentTransition(.numericText())
-                        .accessibilityLabel("累计专注").accessibilityValue(total)
+                        .accessibilityLabel(L10n.text("累计专注", "Total focus time")).accessibilityValue(total)
                         .accessibilityIdentifier("review.total")
                 }
                 Spacer(minLength: FocusDesign.Space.row)
@@ -44,8 +44,8 @@ struct ReviewPeriodCard: View {
                 Spacer(minLength: FocusDesign.Space.row)
                 Divider()
                 HStack(alignment: .top, spacing: FocusDesign.Space.row) {
-                    ReviewFact(title: "日均", value: FocusPresentation.shortDuration(average), id: "review.average")
-                        .help("按已到日期平均，包含未记录的日期。")
+                    ReviewFact(title: L10n.text("日均", "Daily average"), value: FocusPresentation.shortDuration(average), id: "review.average")
+                        .help(L10n.text("按已到日期平均，包含未记录的日期。", "Average over days so far, including days without records."))
                     ReviewFact(title: dayFact.title, value: dayFact.value, id: "review.activeDays")
                         .help(dayFact.help)
                 }
@@ -53,7 +53,7 @@ struct ReviewPeriodCard: View {
             }
             .animation(reduceMotion ? nil : .snappy(duration: Self.changeDuration), value: summary.total)
             .animation(reduceMotion ? nil : .snappy(duration: Self.changeDuration), value: previousTotal)
-        } label: { Text("本期").font(FocusDesign.sectionTitle) }
+        } label: { Text(L10n.text("本期", "This period")).font(FocusDesign.sectionTitle) }
         .accessibilityIdentifier("review.period")
     }
 
@@ -89,16 +89,16 @@ private struct ReviewPeriodComparison: View {
         VStack(alignment: .leading, spacing: Self.rowSpacing) {
             Grid(alignment: .leading, horizontalSpacing: FocusDesign.Space.control, verticalSpacing: Self.rowSpacing) {
                 GridRow {
-                    Text("本期").foregroundStyle(.secondary)
+                    Text(L10n.text("本期", "Current")).foregroundStyle(.secondary)
                     bar(fractions.current, color: .accentColor)
                     Text(FocusPresentation.shortDuration(total)).gridColumnAlignment(.trailing)
                 }
                 GridRow {
-                    Text("上一同期").foregroundStyle(.secondary)
+                    Text(L10n.text("上一同期", "Previous")).foregroundStyle(.secondary)
                     bar(fractions.previous, color: .secondary.opacity(Self.previousOpacity))
                     Text(previousText).foregroundStyle(.secondary)
                 }
-                .help(previousRange.map { "上一同期：\($0)，截至与本期相同的时刻。" } ?? "")
+                .help(previousRange.map { L10n.text("上一同期：\($0)，截至与本期相同的时刻。", "Previous period (\($0)), up to the same time of day.") } ?? "")
             }
             .monospacedDigit().lineLimit(1)
             HStack(alignment: .firstTextBaseline, spacing: FocusDesign.Space.tight) {
@@ -111,7 +111,7 @@ private struct ReviewPeriodComparison: View {
         }
         .font(.caption)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(comparison.spoken)。上一同期\(previousText)")
+        .accessibilityLabel(L10n.text("\(comparison.spoken)。上一同期\(previousText)", "\(comparison.spoken). Previous period, \(previousText)."))
         .accessibilityIdentifier("review.comparison")
     }
 
@@ -159,12 +159,19 @@ enum ReviewPeriodWording {
     }
 
     static func comparison(total: TimeInterval, previous: TimeInterval) -> Comparison {
-        guard previous > 0 else { return Comparison(symbol: nil, text: "上一同期无记录", spoken: "上一同期无记录") }
+        guard previous > 0 else {
+            let text = L10n.text("上一同期无记录", "No records in the previous period")
+            return Comparison(symbol: nil, text: text, spoken: text)
+        }
         let change = (total - previous) / previous * 100
-        if abs(change) < 0.5 { return Comparison(symbol: nil, text: "与上一同期基本持平", spoken: "与上一同期基本持平") }
-        let number = abs(change).formatted(.number.precision(.fractionLength(0)))
-        return Comparison(symbol: change > 0 ? "arrow.up" : "arrow.down", text: "\(number)% 较上一同期",
-                          spoken: "较上一同期\(change > 0 ? "增加" : "减少") \(number)%")
+        if abs(change) < 0.5 {
+            let text = L10n.text("与上一同期基本持平", "About the same as last period")
+            return Comparison(symbol: nil, text: text, spoken: text)
+        }
+        let number = abs(change).formatted(.number.precision(.fractionLength(0)).locale(AppLanguage.current.locale))
+        return Comparison(symbol: change > 0 ? "arrow.up" : "arrow.down", text: L10n.text("\(number)% 较上一同期", "\(number)% vs. previous period"),
+                          spoken: L10n.text("较上一同期\(change > 0 ? "增加" : "减少") \(number)%",
+                                            "\(change > 0 ? "Up" : "Down") \(number)% from the previous period"))
     }
 
     /// 两根横条共用的刻度：较大的一方为 1，另一方按比例；都为零时都不画。
@@ -178,14 +185,19 @@ enum ReviewPeriodWording {
     /// 分母是已到的天数，未来日不计。
     static func days(_ days: [ReviewDay], goal: TimeInterval?) -> DayFact {
         let elapsed = days.filter { !$0.isFuture }.count
+        func value(_ count: Int) -> String {
+            L10n.text("\(count) / \(elapsed) 天", "\(count) / \(elapsed) \(elapsed == 1 ? "day" : "days")")
+        }
         if let goal, goal > 0 {
             let reached = days.filter { $0.total >= goal }.count
-            return DayFact(title: "达标", value: "\(reached) / \(elapsed) 天",
-                           help: "已到 \(elapsed) 天，其中 \(reached) 天达到当前每日目标。")
+            return DayFact(title: L10n.text("达标", "Goal met"), value: value(reached),
+                           help: L10n.text("已到 \(elapsed) 天，其中 \(reached) 天达到当前每日目标。",
+                                           "You met your current daily goal on \(reached) of \(elapsed) \(elapsed == 1 ? "day" : "days") so far."))
         }
         let active = days.filter { $0.total > 0 }.count
-        return DayFact(title: "有记录", value: "\(active) / \(elapsed) 天",
-                       help: "已到 \(elapsed) 天，其中 \(active) 天有专注记录。")
+        return DayFact(title: L10n.text("有记录", "Days logged"), value: value(active),
+                       help: L10n.text("已到 \(elapsed) 天，其中 \(active) 天有专注记录。",
+                                       "You logged focus time on \(active) of \(elapsed) \(elapsed == 1 ? "day" : "days") so far."))
     }
 }
 

@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 EditorSheet、恢复依据、TimeRangeFields 与 resolveRecovery 动作。
+ * [INPUT]: 依赖 L10n、EditorSheet、RecoveryRecord 的双语恢复依据、TimeRangeFields 与 resolveRecovery 动作。
  *          ViewState 复用系统 State，避开 SDK 27 同名宏。
  * [OUTPUT]: 提供共享间距的恢复表单；片段卡片只保留一层灰底。
  * [POS]: 仅提交用户核实的时间；恢复后是否继续由用户决定。
@@ -22,55 +22,55 @@ struct RecoveryEditor: View {
     }
 
     var body: some View {
-        EditorSheet(title: "核对专注时间", controller: controller, width: FocusDesign.recordEditorWidth) {
+        EditorSheet(title: L10n.text("核对专注时间", "Review focus time"), controller: controller, width: FocusDesign.recordEditorWidth) {
             VStack(alignment: .leading, spacing: FocusDesign.Space.section) {
                 GroupBox {
                     VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
                         if let session = controller.currentSession {
-                            EditorRow("事项") { Text(session.title) }
-                            EditorRow("已确认专注") { Text(TimeMath.formatDuration(TimeMath.duration(of: session, at: controller.now))) }
+                            EditorRow(L10n.text("事项", "Task")) { Text(session.title) }
+                            EditorRow(L10n.text("已确认专注", "Confirmed time")) { Text(TimeMath.formatDuration(TimeMath.duration(of: session, at: controller.now))) }
                         }
-                        Text("待确认区间尚未计入统计。核对完成后，这条记录保持暂停。")
+                        Text(L10n.text("待确认区间尚未计入统计。核对完成后，这条记录保持暂停。", "The pending interval hasn’t been counted yet. The session will stay paused after review."))
                             .foregroundStyle(.secondary)
                     }
-                } label: { Text("已保留") }
+                } label: { Text(L10n.text("已保留", "Time kept")) }
                 GroupBox {
                     VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
                         if let pendingRange {
                             Text(FocusPresentation.range(pendingRange.start, pendingRange.end, timeZone: timeZone))
                                 .monospacedDigit()
                                 .textSelection(.enabled)
-                            EditorRow("区间长度") { Text(TimeMath.formatDuration(pendingRange.end.timeIntervalSince(pendingRange.start))) }
+                            EditorRow(L10n.text("区间长度", "Duration")) { Text(TimeMath.formatDuration(pendingRange.end.timeIntervalSince(pendingRange.start))) }
                         }
-                        if let reason = recovery?.reason, !reason.isEmpty {
+                        if let reason = recovery?.localizedReason, !reason.isEmpty {
                             Text(reason).font(.callout).foregroundStyle(.secondary)
                         }
-                        Picker("如何计入", selection: $choice) {
-                            Text("排除全部").tag(Choice.exclude)
-                            Text("确认全部是专注时间").tag(Choice.all).disabled(pendingRange == nil)
-                            Text("编辑实际工作的片段").tag(Choice.custom).disabled(pendingRange == nil)
+                        Picker(L10n.text("如何计入", "How to count this time"), selection: $choice) {
+                            Text(L10n.text("排除全部", "Exclude all")).tag(Choice.exclude)
+                            Text(L10n.text("确认全部是专注时间", "Count all as focus time")).tag(Choice.all).disabled(pendingRange == nil)
+                            Text(L10n.text("编辑实际工作的片段", "Edit focus intervals")).tag(Choice.custom).disabled(pendingRange == nil)
                         }
                         .pickerStyle(.radioGroup)
                         .accessibilityIdentifier("recovery.choice")
                     }
-                } label: { Text("待确认区间") }
+                } label: { Text(L10n.text("待确认区间", "Pending interval")) }
                 if choice == .custom, let pendingRange {
                     VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
-                        Text("实际专注片段").font(FocusDesign.sectionTitle)
+                        Text(L10n.text("实际专注片段", "Focus intervals")).font(FocusDesign.sectionTitle)
                         TimeRangeFields(ranges: $ranges, timeZone: timeZone, bounds: pendingRange.start...pendingRange.end)
-                        Button(ranges.isEmpty ? "添加片段" : "拆分最长片段", systemImage: "plus") { splitRange() }
+                        Button(ranges.isEmpty ? L10n.text("添加片段", "Add interval") : L10n.text("拆分最长片段", "Split longest interval"), systemImage: "plus") { splitRange() }
                             .disabled(!ranges.isEmpty && ranges.allSatisfy { $0.end.timeIntervalSince($0.start) < 2 })
                             .accessibilityIdentifier("recovery.addRange")
-                        Text("可拆分为多段，再调整各段起止时间。未包含的间隔不会计入专注。")
+                        Text(L10n.text("可拆分为多段，再调整各段起止时间。未包含的间隔不会计入专注。", "Split the interval and adjust the start and end times. Gaps won’t count toward focus time."))
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }
             }
         } actions: {
-            Button("稍后核对", role: .cancel) { dismiss() }
+            Button(L10n.text("稍后核对", "Review later"), role: .cancel) { dismiss() }
                 .keyboardShortcut(.cancelAction)
             Spacer()
-            Button("确认并保持暂停", action: resolve)
+            Button(L10n.text("确认并保持暂停", "Confirm and stay paused"), action: resolve)
                 .keyboardShortcut(.defaultAction)
                 .disabled(!controller.isRecovering || (choice == .custom && ranges.isEmpty))
                 .accessibilityIdentifier("recovery.confirm")

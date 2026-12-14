@@ -20,6 +20,9 @@ Swift 6 · SwiftUI · Observation · SQLite。最低 macOS 26.0。
 侧栏底部、设置上方保留“界面预览”（由 Info.plist 的 `FocusDeskShowsPreview` 控制），预览使用纯内存示例，绝不触碰真实数据库；未来需要对外分享时执行 `scripts/build.sh --public` 即可一键剥离预览。
 未打包的命令行运行和测试进程自动回落隔离目录；显式 `--test-data-directory` 参数也可启动独立沙盒。
 
+在「设置 → 显示」里切换简体中文和 English，即时生效。首次使用按 macOS 的偏好语言顺序匹配，语言选择随备份恢复。
+在「设置 → 数据 → 关于 FocusDesk」的「意见反馈」行复制邮箱。应用只把邮箱地址放到剪贴板，邮件由你自行撰写和发送。
+
 打开浮窗后光标已在事项名称里。输入具体事项，选择可选分类，然后开始正向计时。
 暂停和继续属于同一条记录。结束后可从最近事项开始下一条记录。
 浮窗的「最近事项」显示最近使用的八项。点菜单底部「管理最近事项…」，或从工作台「分类」切到「最近事项」，可以逐项移除、清空列表或撤销刚才的移除。
@@ -146,7 +149,7 @@ scripts/deploy.sh     # 安全更新 /Applications/FocusDesk.app（保护活跃�
 scripts/sandbox.sh --seeded --workbench  # 需要高风险实验时，在 /tmp 隔离沙盒启动 120 日示例（不碰真实库）
 ```
 
-`scripts/build.sh` 默认生成自用版 `build/staging.noindex/FocusDesk.app`（含界面预览）。
+`scripts/build.sh` 默认生成自用版 `build/staging.noindex/FocusDesk.app`（含界面预览）。本机更新脚本 `scripts/deploy.sh` 在退出应用前核对预览开关，只安装自用版。
 需要对外发布干净版本时，执行 `scripts/build.sh --public`，产物位于 `build/public.noindex/FocusDesk.app`（已剥离界面预览）。
 `noindex` 目录避免 Spotlight 重复索引。
 `scripts/deploy.sh` 检测到正在计时会主动拦截（传 `--yes` 可优雅暂停后继续），并在替换前自动生成 `Backups/pre-upgrade-*.sqlite` 保护快照（保留最近 5 份），只替换应用本体，绝不改写数据库、设置与每日备份。

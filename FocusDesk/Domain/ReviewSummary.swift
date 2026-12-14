@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 TimeMath 的统计日交集和 DayBoundary 的统计日。
+ * [INPUT]: 依赖 L10n、TimeMath 的统计日交集和 DayBoundary 的统计日。
  * [OUTPUT]: 提供七日回顾与按统计日、分类范围生成的每日摘要。
  * [POS]: 只读派生层；周期日期取各统计日起点，周从周一的日界开始。空白日不推断学习行为，不存累计缓存。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -8,6 +8,14 @@ import Foundation
 
 enum ReviewPeriod: String, CaseIterable, Identifiable {
     case recent = "近 7 天", thisWeek = "本周", lastWeek = "上周"
+
+    var title: String {
+        switch self {
+        case .recent: L10n.text(rawValue, "Last 7 days")
+        case .thisWeek: L10n.text(rawValue, "This week")
+        case .lastWeek: L10n.text(rawValue, "Last week")
+        }
+    }
     var id: Self { self }
 
     /// 返回七个统计日的起点。
@@ -77,14 +85,14 @@ struct ReviewSummary {
         var filtered = snapshot
         filtered.sessions = snapshot.sessions.filter { selectedIDs.contains($0.id) }
         let categories = TimeMath.summary(snapshot: filtered, on: date, now: now).categories
-        var lines = ["\(boundary.day(containing: date).storageValue) · 专注回顾", "合计：\(TimeMath.formatDuration(categories.reduce(0) { $0 + $1.duration }))"]
-        for category in categories { lines.append("\(category.name)：\(TimeMath.formatDuration(category.duration))") }
+        var lines = [L10n.text("\(boundary.day(containing: date).storageValue) · 专注回顾", "\(boundary.day(containing: date).storageValue) · Focus summary"), L10n.text("合计：\(TimeMath.formatDuration(categories.reduce(0) { $0 + $1.duration }))", "Total: \(TimeMath.formatDuration(categories.reduce(0) { $0 + $1.duration }))")]
+        for category in categories { lines.append(category.name + L10n.text("：", ": ") + TimeMath.formatDuration(category.duration)) }
         for session in sessions {
             let duration = TimeMath.contribution(of: session, on: date, boundary: boundary, now: now)
             lines.append("- \(session.title) · \(TimeMath.formatDuration(duration))")
             if !session.note.isEmpty { lines.append("  \(session.note)") }
         }
-        if sessions.isEmpty { lines.append("当前筛选下没有记录。") }
+        if sessions.isEmpty { lines.append(L10n.text("当前筛选下没有记录。", "No records match this filter.")) }
         return lines.joined(separator: "\n")
     }
 }

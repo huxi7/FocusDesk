@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 ReminderSample、默认等待时长、计时提醒主体、独立收工小卡与试播环境。
+ * [INPUT]: 依赖 L10n 的双语文案、ReminderSample、默认等待时长、计时提醒主体、独立收工小卡与试播环境。
  * [OUTPUT]: 按场景试播主动浮窗。开工、暂停、收工各展示一张卡。
  * [POS]: 工作台内的提醒验收区。开工卡切换事项预填状态，试播使用相同样本。
  *        试播触发真实呈现宿主；计时动作只提交到隔离示例工作区。
@@ -27,7 +27,7 @@ struct ReminderPreview: View {
     }
 
     var body: some View {
-        GroupBox("主动提醒") {
+        GroupBox(L10n.text("主动提醒", "Reminders")) {
             VStack(alignment: .leading, spacing: FocusDesign.Space.group) {
                 playbackControls
                 Divider()
@@ -54,14 +54,14 @@ struct ReminderPreview: View {
 
     private var playbackControls: some View {
         HStack(spacing: FocusDesign.Space.control) {
-            Picker("试播场景", selection: $scenario) {
-                Text("开工").tag(ReminderKind.start)
-                Text("暂停").tag(ReminderKind.pause)
-                Text("收工").tag(ReminderKind.wrapUp)
+            Picker(L10n.text("试播场景", "Scenario"), selection: $scenario) {
+                Text(L10n.text("开工", "Start")).tag(ReminderKind.start)
+                Text(L10n.text("暂停", "Break")).tag(ReminderKind.pause)
+                Text(L10n.text("收工", "Wrap-up")).tag(ReminderKind.wrapUp)
             }
             .pickerStyle(.segmented).fixedSize()
             .accessibilityIdentifier("preview.reminderScenario")
-            Button("试播浮窗", action: play)
+            Button(L10n.text("试播浮窗", "Show alert"), action: play)
                 .accessibilityIdentifier("preview.reminder.panel")
                 .disabled(actions == nil)
         }
@@ -70,23 +70,23 @@ struct ReminderPreview: View {
     private var rules: some View {
         let snooze = ReminderAction.snoozePresenceMinutes
         return VStack(alignment: .leading, spacing: FocusDesign.Space.control) {
-            Text("默认怎么提醒").font(.headline)
-            Text("开工和暂停到设定时间直接弹窗。点 × 收起，在电脑前再累计 \(snooze) 分钟后重弹。")
-            Text("开工点「今天不再提醒」可停到明天。收工点 × 就结束当天的收工提醒。")
-            Text("日结束仪式在收工后总结当天专注，触发条件见「反馈」。")
+            Text(L10n.text("默认怎么提醒", "Default reminders")).font(.headline)
+            Text(L10n.text("开工和暂停到设定时间直接弹窗。点 × 收起，在电脑前再累计 \(snooze) 分钟后重弹。", "Start and break reminders appear after the set interval. Click × to snooze for another \(snooze) minutes at your Mac."))
+            Text(L10n.text("开工点「今天不再提醒」可停到明天。收工点 × 就结束当天的收工提醒。", "You can mute start reminders for the rest of the day. Click × on a wrap-up reminder to dismiss it for today."))
+            Text(L10n.text("日结束仪式在收工后总结当天专注，触发条件见「反馈」。", "See Feedback for when the daily recap appears."))
         }
         .font(FocusDesign.detail)
     }
 
     private func sampleCard(_ sample: ReminderSample) -> some View {
         VStack(alignment: .leading, spacing: FocusDesign.Space.control) {
-            Text(sample.kind == .start ? "开工提醒" : sample.rawValue).font(.headline)
+            Text(sample.kind == .start ? L10n.text("开工提醒", "Start reminder") : sample.title).font(.headline)
             Text(sample.explanation).font(FocusDesign.detail).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if sample.kind == .start {
-                Picker("事项名称", selection: $opening) {
-                    Text("上次事项").tag(ReminderSample.startSuggested)
-                    Text("留空").tag(ReminderSample.startBlank)
+                Picker(L10n.text("事项名称", "Task"), selection: $opening) {
+                    Text(L10n.text("上次事项", "Last task")).tag(ReminderSample.startSuggested)
+                    Text(L10n.text("留空", "Blank")).tag(ReminderSample.startBlank)
                 }
                 .pickerStyle(.segmented).labelsHidden().fixedSize()
                 .accessibilityIdentifier("preview.reminderOpening")

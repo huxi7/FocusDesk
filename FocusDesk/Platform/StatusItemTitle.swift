@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖提醒呈现契约、AppIdentity、GoalRing 的目标环附件与 AppKit 系统颜色和字体。
+ * [INPUT]: L10n、依赖提醒呈现契约、AppIdentity、GoalRing 的目标环附件与 AppKit 系统颜色和字体。
  * [OUTPUT]: 提供状态项属性文字、目标环、小尺寸提示圆点、辅助功能标签与稳定恢复名称。
  * [POS]: 只格式化外壳；提醒等级、正文与目标进度由调用方决定。
  *        目标环位于开发前缀之后。脉冲由 GoalRing 统一取强调色，高亮态增加对比描边。
@@ -53,7 +53,7 @@ enum StatusItemTitle {
 
     static func accessibilityLabel(_ presentation: MenuBarPresentation, identity: AppIdentity) -> String {
         let text = presentation.accessibilityText
-        return text.hasPrefix(identity.displayName) ? text : "\(identity.displayName)，\(text)"
+        return text.hasPrefix(identity.displayName) ? text : identity.displayName + L10n.text("，", ", ") + text
     }
 
     static func autosaveName(identity: AppIdentity) -> String { "\(identity.rawValue).status-item" }

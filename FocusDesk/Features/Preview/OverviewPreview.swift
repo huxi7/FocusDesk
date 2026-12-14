@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 PreviewWorkspace 的示例快照与固定时钟、ReviewPeriodFactsCache 的本期派生、
+ * [INPUT]: 依赖 L10n 的双语文案、PreviewWorkspace 的示例快照与固定时钟、ReviewPeriodFactsCache 的本期派生、
  *          FocusYardstick 的可比目标与 ReviewOverviewContent 的概览内容。
  * [OUTPUT]: 提供概览预览区 OverviewPreview 与它的三种状态 OverviewSample。
  * [POS]: Preview 的概览验收区。装入与工作台相同的概览内容，三种状态随时可切：
@@ -10,9 +10,17 @@
  */
 import SwiftUI
 
-enum OverviewSample: String, CaseIterable, Identifiable {
-    case recorded = "有记录", filteredEmpty = "所选分类无记录", empty = "整段无记录"
+enum OverviewSample: CaseIterable, Identifiable {
+    case recorded, filteredEmpty, empty
     var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .recorded: L10n.text("有记录", "With records")
+        case .filteredEmpty: L10n.text("所选分类无记录", "Empty category")
+        case .empty: L10n.text("整段无记录", "Empty period")
+        }
+    }
 
     /// 该状态下概览读取的快照与筛选。
     func input(from snapshot: WorkspaceSnapshot) -> (snapshot: WorkspaceSnapshot, filter: ReviewFilter) {
@@ -44,10 +52,10 @@ struct OverviewPreview: View {
         let input = sample.input(from: workspace.controller.snapshot)
         let now = workspace.controller.now
         VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
-            Text("概览随时段与分类筛选变化。没有片段的时段只显示一块居中的空状态。")
+            Text(L10n.text("概览随时段与分类筛选变化。没有片段的时段只显示一块居中的空状态。", "The overview reflects the selected dates and category. If there are no sessions, a message replaces the charts."))
                 .font(FocusDesign.detail).foregroundStyle(.secondary)
-            Picker("概览状态", selection: $sample) {
-                ForEach(OverviewSample.allCases) { Text($0.rawValue).tag($0) }
+            Picker(L10n.text("概览状态", "Overview sample"), selection: $sample) {
+                ForEach(OverviewSample.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented).labelsHidden().fixedSize()
             .accessibilityIdentifier("preview.overviewSample")

@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖记录片段、统计日交集、NoteInput、备注基线校验动作与 CategoryLabel 的分类色点。
+ * [INPUT]: 依赖 L10n、记录片段、统计日交集、NoteInput、备注基线校验动作与 CategoryLabel 的分类色点。
  * [OUTPUT]: 提供左右摘要与固定的“编辑”“删除”入口；片段和备注在下方滚动。
  *           摘要的分类名前带分类色点。
  * [POS]: 片段图按实际时间比例绘制，保留系统强调色；删除复用记录页确认动作。
@@ -35,7 +35,7 @@ struct SessionDetail: View {
                     GroupBox {
                         VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
                             if session.segments.isEmpty {
-                                Text("无已确认片段").foregroundStyle(.secondary)
+                                Text(L10n.text("无已确认片段", "No confirmed intervals")).foregroundStyle(.secondary)
                             } else {
                                 SegmentTimeline(session: session, now: now, zone: zone)
                             }
@@ -54,26 +54,26 @@ struct SessionDetail: View {
                         }
                     } label: {
                         HStack(alignment: .firstTextBaseline) {
-                            Text("专注片段")
+                            Text(L10n.text("专注片段", "Focus intervals"))
                             Spacer()
-                            Text("\(session.segments.count) 段").font(.caption).foregroundStyle(.secondary)
+                            Text(L10n.text("\(session.segments.count) 段", "\(session.segments.count)")).font(.caption).foregroundStyle(.secondary)
                         }
                     }
                     GroupBox {
-                        Text(session.note.isEmpty ? "无备注" : session.note)
+                        Text(session.note.isEmpty ? L10n.text("无备注", "No note") : session.note)
                             .foregroundStyle(session.note.isEmpty ? .secondary : .primary)
                             .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
                     } label: {
                         HStack(alignment: .firstTextBaseline) {
-                            Text("备注")
+                            Text(L10n.text("备注", "Note"))
                             Spacer(minLength: FocusDesign.Space.control)
-                            Button(session.note.isEmpty ? "添加" : "编辑") {
+                            Button(session.note.isEmpty ? L10n.text("添加", "Add") : L10n.text("编辑", "Edit")) {
                                 onNotePresentationChange(true)
                                 showingNote = true
                             }
                             .font(.callout).buttonStyle(.borderless)
                             .disabled(controller.isRecovering)
-                            .accessibilityLabel(session.note.isEmpty ? "添加备注" : "编辑备注")
+                            .accessibilityLabel(session.note.isEmpty ? L10n.text("添加备注", "Add note") : L10n.text("编辑备注", "Edit note"))
                             .accessibilityIdentifier("history.note")
                         }
                     }
@@ -98,24 +98,26 @@ struct SessionDetail: View {
                             .font(.callout).foregroundStyle(.secondary).lineLimit(2)
                     }.frame(maxWidth: .infinity, alignment: .leading)
                     VStack(alignment: .trailing, spacing: FocusDesign.Space.tight) {
-                        Text("当天投入").font(.caption).foregroundStyle(.secondary)
+                        Text(L10n.text("当天投入", "Focus this day")).font(.caption).foregroundStyle(.secondary)
                         Text(TimeMath.formatDuration(daily))
                             .font(.title2.weight(.semibold)).monospacedDigit().textSelection(.enabled)
                         if abs(full - daily) >= 1 {
-                            Text("累计 \(TimeMath.formatDuration(full))")
+                            Text(L10n.text("累计 \(TimeMath.formatDuration(full))", "Total \(TimeMath.formatDuration(full))"))
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }.fixedSize(horizontal: true, vertical: false)
                 }
                 HStack(spacing: FocusDesign.Space.row) {
                     Spacer(minLength: 0)
-                    Button("编辑", action: onEdit)
-                        .help(session.status == .running ? "暂停并编辑记录" : "编辑记录")
-                        .accessibilityLabel(session.status == .running ? "暂停并编辑记录" : "编辑记录")
+                    let editLabel = session.status == .running
+                        ? L10n.text("暂停并编辑记录", "Pause and edit session") : L10n.text("编辑记录", "Edit session")
+                    Button(L10n.text("编辑", "Edit"), action: onEdit)
+                        .help(editLabel)
+                        .accessibilityLabel(editLabel)
                         .disabled(controller.isRecovering || showingNote)
                         .accessibilityIdentifier("history.edit")
-                    Button("删除", role: .destructive, action: onDelete)
-                        .accessibilityLabel("删除记录")
+                    Button(L10n.text("删除", "Delete"), role: .destructive, action: onDelete)
+                        .accessibilityLabel(L10n.text("删除记录", "Delete session"))
                         .disabled(controller.isRecovering || session.status == .running || showingNote)
                         .accessibilityIdentifier("history.delete")
                 }.font(.callout).buttonStyle(.borderless)
@@ -128,13 +130,13 @@ struct SessionDetail: View {
     private var metaLine: String {
         var parts = [FocusPresentation.categoryName(session.categoryID, in: controller.snapshot)]
         if session.status != .ended { parts.append(FocusPresentation.status(session.status)) }
-        if session.isEdited { parts.append("已修正") }
+        if session.isEdited { parts.append(L10n.text("已修正", "Edited")) }
         return parts.joined(separator: " · ")
     }
 
     private func segmentLabel(_ segment: SegmentRecord) -> String {
         let start = FocusPresentation.dayLabel(segment.startedAt, timeZone: zone, format: "HH:mm:ss")
-        guard let end = segment.endedAt else { return "\(start) — 计时中" }
+        guard let end = segment.endedAt else { return L10n.text("\(start) — 计时中", "\(start) — Running") }
         let format = TimeMath.calendar(timeZone: zone).isDate(segment.startedAt, inSameDayAs: end) ? "HH:mm:ss" : "M/d HH:mm:ss"
         return "\(start) — \(FocusPresentation.dayLabel(end, timeZone: zone, format: format))"
     }
@@ -164,7 +166,7 @@ private struct SegmentTimeline: View {
                 Spacer()
                 Text(FocusPresentation.dayLabel(last, timeZone: zone, format: "M/d HH:mm"))
             }.font(.caption2).foregroundStyle(.secondary)
-        }.help("空白区间未计时")
+        }.help(L10n.text("空白区间未计时", "Gaps show untracked time"))
     }
 }
 
@@ -185,15 +187,15 @@ struct NoteEditor: View {
     }
 
     var body: some View {
-        EditorSheet(title: "编辑备注", controller: controller) {
+        EditorSheet(title: L10n.text("编辑备注", "Edit note"), controller: controller) {
             VStack(alignment: .leading, spacing: FocusDesign.Space.row) {
                 Text(session.title).foregroundStyle(.secondary).lineLimit(3)
                 NoteInput(text: $note, identifier: "history.noteField",
                           height: FocusDesign.noteEditorHeight, initiallyFocused: true)
                 if let latestNote, latestNote != baselineNote {
-                    Text("备注已在其他位置修改。当前草稿尚未保存。")
+                    Text(L10n.text("备注已在其他位置修改。当前草稿尚未保存。", "This note changed elsewhere. Your draft hasn’t been saved."))
                         .font(.callout).foregroundStyle(.secondary)
-                    Button("载入最新备注") {
+                    Button(L10n.text("载入最新备注", "Load latest note")) {
                         note = latestNote
                         baselineNote = latestNote
                         controller.errorMessage = nil
@@ -202,9 +204,9 @@ struct NoteEditor: View {
             }
         } actions: {
             Spacer()
-            Button("取消", role: .cancel) { dismiss() }
+            Button(L10n.text("取消", "Cancel"), role: .cancel) { dismiss() }
                 .keyboardShortcut(.cancelAction)
-            Button("保存") {
+            Button(L10n.text("保存", "Save")) {
                 if controller.perform({ try controller.updateNote(id: session.id, note: note, expectedNote: baselineNote) }) { dismiss() }
             }
             .keyboardShortcut(.defaultAction)

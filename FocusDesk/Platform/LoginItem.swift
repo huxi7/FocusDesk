@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 ServiceManagement 的 SMAppService.mainApp；错误统一为 FocusDeskError。
+ * [INPUT]: 依赖 L10n、ServiceManagement 的 SMAppService.mainApp；错误统一为 FocusDeskError。
  * [OUTPUT]: 提供 LoginItemStatus、LoginItemService 协议、SystemLoginItem 与可观察的 LoginItemSetting。
  * [POS]: Platform 的登录项薄封装。系统状态是唯一事实来源，应用不在 SQLite 或 UserDefaults 另存开关。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -70,12 +70,12 @@ final class SystemLoginItem: LoginItemService {
 
     func register() throws {
         do { try SMAppService.mainApp.register() }
-        catch { if let failure = Self.failure(for: error, settled: kSMErrorAlreadyRegistered, action: "开启") { throw failure } }
+        catch { if let failure = Self.failure(for: error, settled: kSMErrorAlreadyRegistered, action: L10n.text("开启", "enable")) { throw failure } }
     }
 
     func unregister() throws {
         do { try SMAppService.mainApp.unregister() }
-        catch { if let failure = Self.failure(for: error, settled: kSMErrorJobNotFound, action: "关闭") { throw failure } }
+        catch { if let failure = Self.failure(for: error, settled: kSMErrorJobNotFound, action: L10n.text("关闭", "disable")) { throw failure } }
     }
 
     func openSystemSettings() { SMAppService.openSystemSettingsLoginItems() }
@@ -85,9 +85,9 @@ final class SystemLoginItem: LoginItemService {
         let code = (error as NSError).code
         switch code {
         case settled: return nil
-        case kSMErrorInvalidSignature: return .invalid("应用签名无效，系统拒绝\(action)登录项。")
-        case kSMErrorLaunchDeniedByUser: return .invalid("登录项已在系统设置中被拒绝。")
-        default: return .invalid("系统未能\(action)登录项（错误代码 \(code)）。")
+        case kSMErrorInvalidSignature: return .invalid(L10n.text("应用签名无效，系统拒绝\(action)登录项。", "The app signature is invalid. macOS can’t \(action) the login item."))
+        case kSMErrorLaunchDeniedByUser: return .invalid(L10n.text("登录项已在系统设置中被拒绝。", "Login was denied in System Settings."))
+        default: return .invalid(L10n.text("系统未能\(action)登录项（错误代码 \(code)）。", "macOS couldn’t \(action) the login item (error \(code))."))
         }
     }
 }

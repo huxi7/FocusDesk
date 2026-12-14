@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖控制器保存边界、用户草稿、快照校验与 DayBoundary 的日界范围。
+ * [INPUT]: L10n、依赖控制器保存边界、用户草稿、快照校验与 DayBoundary 的日界范围。
  * [OUTPUT]: 提供记录修正、删除及对应最近事项标记清理、分类与颜色、日界、提醒偏好、首件事项、到达、提醒账本、仪式账本与替换恢复。
  * [POS]: 每次从当前快照经 WorkspaceState 提交；保存失败不发布。日界变化按原时刻归日并取每日最早到达。
  *        备注核对字段基线；恢复核对完整保护基线，成功后发布工作区替换标识。
@@ -16,12 +16,12 @@ extension SessionController {
         try validateCategory(draft.categoryID)
         var next = snapshot
         let existing = id.flatMap { id in next.sessions.first { $0.id == id } }
-        if id != nil && existing == nil { throw FocusDeskError.invalid("记录已不存在。") }
-        guard existing?.status != .running else { throw FocusDeskError.invalid("请先暂停，再修改当前记录。") }
-        guard !draft.ranges.isEmpty || existing != nil else { throw FocusDeskError.invalid("补记至少需要一个专注片段。") }
+        if id != nil && existing == nil { throw FocusDeskError.invalid(L10n.text("记录已不存在。", "This record no longer exists.")) }
+        guard existing?.status != .running else { throw FocusDeskError.invalid(L10n.text("请先暂停，再修改当前记录。", "Pause before editing this session.")) }
+        guard !draft.ranges.isEmpty || existing != nil else { throw FocusDeskError.invalid(L10n.text("补记至少需要一个专注片段。", "Add at least one focus interval.")) }
         for range in draft.ranges {
-            guard range.start < range.end else { throw FocusDeskError.invalid("结束时间必须晚于开始时间。") }
-            guard range.end <= reading.wall else { throw FocusDeskError.invalid("不能记录未来的时间。") }
+            guard range.start < range.end else { throw FocusDeskError.invalid(L10n.text("结束时间必须晚于开始时间。", "The end time must be later than the start time.")) }
+            guard range.end <= reading.wall else { throw FocusDeskError.invalid(L10n.text("不能记录未来的时间。", "You can’t log time in the future.")) }
         }
         let sessionID = existing?.id ?? UUID()
         var edited = SessionRecord(id: sessionID, title: title, categoryID: draft.categoryID,
@@ -40,9 +40,9 @@ extension SessionController {
 
     func updateNote(id: UUID, note: String, expectedNote: String? = nil) throws {
         var next = snapshot
-        guard let index = next.sessions.firstIndex(where: { $0.id == id }) else { throw FocusDeskError.invalid("记录已不存在。") }
+        guard let index = next.sessions.firstIndex(where: { $0.id == id }) else { throw FocusDeskError.invalid(L10n.text("记录已不存在。", "This record no longer exists.")) }
         if let expectedNote, next.sessions[index].note != expectedNote {
-            throw FocusDeskError.invalid("备注已在其他位置更新，请重新载入最新备注后再保存。")
+            throw FocusDeskError.invalid(L10n.text("备注已在其他位置更新，请重新载入最新备注后再保存。", "This note changed elsewhere. Reload it before saving."))
         }
         let reading = try checkedReading()
         next.sessions[index].note = note
@@ -53,7 +53,7 @@ extension SessionController {
     func deleteSession(id: UUID) throws {
         try requireResolved()
         guard let session = snapshot.sessions.first(where: { $0.id == id }) else { return }
-        guard session.status != .running else { throw FocusDeskError.invalid("请先暂停，再删除当前记录。") }
+        guard session.status != .running else { throw FocusDeskError.invalid(L10n.text("请先暂停，再删除当前记录。", "Pause before deleting this session.")) }
         var next = snapshot
         next.sessions.removeAll { $0.id == id }
         next.hiddenRecentSessionIDs.remove(id)
@@ -68,18 +68,18 @@ extension SessionController {
     /// 编辑分类名称与颜色。colorToken 为 nil 时保留原值；新建时 nil 表示自动分配。
     func saveCategory(id: UUID?, name: String, colorToken: String?) throws {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else { throw FocusDeskError.invalid("请输入分类名称。") }
+        guard !name.isEmpty else { throw FocusDeskError.invalid(L10n.text("请输入分类名称。", "Enter a category name.")) }
         let normalized = SnapshotValidator.normalizedName(name)
         guard !snapshot.categories.contains(where: { $0.id != id && SnapshotValidator.normalizedName($0.name) == normalized }) else {
-            throw FocusDeskError.invalid("已有同名分类。")
+            throw FocusDeskError.invalid(L10n.text("已有同名分类。", "A category with this name already exists."))
         }
         if let colorToken, !CategoryPalette.isValid(colorToken) {
-            throw FocusDeskError.invalid("分类颜色无效。")
+            throw FocusDeskError.invalid(L10n.text("分类颜色无效。", "Invalid category color."))
         }
         let reading = try checkedReading()
         var next = snapshot
         if let id {
-            guard let index = next.categories.firstIndex(where: { $0.id == id }) else { throw FocusDeskError.invalid("分类已不存在。") }
+            guard let index = next.categories.firstIndex(where: { $0.id == id }) else { throw FocusDeskError.invalid(L10n.text("分类已不存在。", "This category no longer exists.")) }
             next.categories[index].name = name
             if let colorToken { next.categories[index].colorToken = colorToken }
             next.categories[index].updatedAt = reading.wall
@@ -107,10 +107,10 @@ extension SessionController {
         var next = snapshot
         guard let index = next.categories.firstIndex(where: { $0.id == id }) else { return }
         guard !next.sessions.contains(where: { $0.categoryID == id }) else {
-            throw FocusDeskError.invalid("该分类已有记录，只能归档。")
+            throw FocusDeskError.invalid(L10n.text("该分类已有记录，只能归档。", "This category has records. You can archive it."))
         }
         guard next.dailyGoal?.categoryIDs?.contains(id) != true else {
-            throw FocusDeskError.invalid("每日目标正在统计该分类。请先在计划页调整目标范围。")
+            throw FocusDeskError.invalid(L10n.text("每日目标正在统计该分类。请先在计划页调整目标范围。", "This category counts toward your daily goal. Update your goal in Plan first."))
         }
         next.categories.remove(at: index)
         try commit(next, at: try checkedReading())
@@ -119,7 +119,7 @@ extension SessionController {
     }
 
     func saveDayStartHour(_ hour: Int) throws {
-        guard DayBoundary.startHours.contains(hour) else { throw FocusDeskError.invalid("一天开始时间应在 00:00 到 06:00 之间。") }
+        guard DayBoundary.startHours.contains(hour) else { throw FocusDeskError.invalid(L10n.text("一天开始时间应在 00:00 到 06:00 之间。", "Choose a start time between 00:00 and 06:00.")) }
         guard hour != snapshot.dayStartHour else { return }
         let reading = try checkedReading()
         var next = snapshot
@@ -136,9 +136,9 @@ extension SessionController {
 
     func replace(with incoming: WorkspaceSnapshot, expectedOriginal: WorkspaceSnapshot? = nil) throws {
         if let expectedOriginal, snapshot != expectedOriginal {
-            throw FocusDeskError.invalid("保护后数据有变化，请更新保护快照后再次确认。")
+            throw FocusDeskError.invalid(L10n.text("保护后数据有变化，请更新保护快照后再次确认。", "Your data changed. Update the safety copy and confirm again."))
         }
-        guard currentSession?.status != .running else { throw FocusDeskError.invalid("请先暂停计时并建立保护快照。") }
+        guard currentSession?.status != .running else { throw FocusDeskError.invalid(L10n.text("请先暂停计时并建立保护快照。", "Pause the timer and create a safety copy first.")) }
         let reading = clock.read()
         try SnapshotValidator.validate(incoming, now: reading.wall)
         let frozen = try SnapshotCodec.frozen(incoming, at: incoming.exportedAt)
@@ -161,7 +161,7 @@ extension SessionController {
         let boundary = DayBoundary(next)
         for arrival in arrivals {
             guard arrival.arrivedAt.timeIntervalSinceReferenceDate.isFinite else {
-                throw FocusDeskError.invalid("到达时间值无效。")
+                throw FocusDeskError.invalid(L10n.text("到达时间值无效。", "Invalid arrival time."))
             }
             let mapped = ArrivalRecord(day: boundary.day(containing: arrival.arrivedAt), arrivedAt: arrival.arrivedAt)
             try SnapshotValidator.validateArrival(mapped, boundary: boundary, now: reading.wall)

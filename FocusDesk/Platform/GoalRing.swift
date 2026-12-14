@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 AppKit 的按需绘制图像、文字附件与系统语义色；依赖 MenuBarPresentation 的提示样式与等级。
+ * [INPUT]: 依赖 L10n、AppKit 的按需绘制图像、文字附件与系统语义色；依赖 MenuBarPresentation 的提示样式与等级。
  * [OUTPUT]: 提供目标环图像与文字附件、进度量化档位、提示着色规则、脉冲帧数与辅助功能值。
  * [POS]: 目标环的唯一绘制入口。MenuBarLabel 取图像，StatusItemTitle 取附件，两条路径同形。
  *        图像按档位、着色、脉冲帧缓存。档位不变时返回同一对象，系统按钮收到同一图像，逐秒刷新不重画。
@@ -89,8 +89,8 @@ enum GoalRing {
 
     /// 辅助功能值。达成前读出百分比，达成后只陈述达成。
     static func accessibilityValue(progress: Double) -> String {
-        guard step(for: progress) < steps else { return "今日目标已达成" }
-        return "今日目标 \(min(99, Int((clamped(progress) * 100 + roundingSlack).rounded(.down))))%"
+        guard step(for: progress) < steps else { return L10n.text("今日目标已达成", "Daily goal reached") }
+        return L10n.text("今日目标 \(min(99, Int((clamped(progress) * 100 + roundingSlack).rounded(.down))))%", "Daily goal \(min(99, Int((clamped(progress) * 100 + roundingSlack).rounded(.down))))%")
     }
 
     /// 抵消浮点除法的尾差，例如 0.7 × 60 得到 41.999…。

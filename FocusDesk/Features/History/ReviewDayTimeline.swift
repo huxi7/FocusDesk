@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖统计日裁切片段、记录快照、DayBoundary、记录动作与 CategoryLabel 的分类色点。
+ * [INPUT]: 依赖 L10n、统计日裁切片段、记录快照、DayBoundary、记录动作与 CategoryLabel 的分类色点。
  * [OUTPUT]: 展示所选统计日的到达事实、累计、片段行与原记录选择入口；每行的分类名前带分类色点。
  * [POS]: 记录详情的时间索引；内容边距与滚动条边距独立，滚动条沿分栏外缘。
  *        色点沿正文左缘排成一列，分类名紧随其后。
@@ -37,13 +37,14 @@ struct ReviewDayTimeline: View {
         let total = daySpans.reduce(0) { $0 + $1.end.timeIntervalSince($1.start) }
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                Text("当日投入").font(.callout).foregroundStyle(.secondary)
+                Text(L10n.text("当日投入", "Focus this day")).font(.callout).foregroundStyle(.secondary)
                 Spacer(minLength: 8)
                 Text(TimeMath.formatDuration(total)).font(.headline).monospacedDigit()
             }
             .padding(.horizontal, FocusDesign.Space.page).padding(.vertical, FocusDesign.Space.row)
             if let arrival = snapshot.arrivals.first(where: { $0.day == boundary.day(containing: date) }) {
-                Text("到达 \(FocusPresentation.dayLabel(arrival.arrivedAt, timeZone: zone, format: "HH:mm"))")
+                let time = FocusPresentation.dayLabel(arrival.arrivedAt, timeZone: zone, format: "HH:mm")
+                Text(L10n.text("到达 \(time)", "Arrived at \(time)"))
                     .font(.caption).foregroundStyle(.secondary).monospacedDigit()
                     .padding(.horizontal, FocusDesign.Space.page).padding(.bottom, FocusDesign.Space.row)
                     .accessibilityIdentifier("history.arrival")
@@ -62,7 +63,7 @@ struct ReviewDayTimeline: View {
                                 }
                             }
                             if !unsegmented.isEmpty {
-                                Text("无已确认片段").font(.caption).foregroundStyle(.secondary)
+                                Text(L10n.text("无已确认片段", "No confirmed intervals")).font(.caption).foregroundStyle(.secondary)
                                     .padding(.top, FocusDesign.Space.row).padding(.horizontal, FocusDesign.Space.row)
                                 ForEach(unsegmented) { session in
                                     Button { locallySelectedSessionID = session.id; select(session.id) } label: {
@@ -101,10 +102,10 @@ struct ReviewDayTimeline: View {
 
     private var empty: some View {
         VStack(alignment: .leading, spacing: FocusDesign.Space.control) {
-            Text(filter == .all ? "当天暂无记录" : "当前分类下暂无记录")
+            Text(filter == .all ? L10n.text("当天暂无记录", "No records for this day") : L10n.text("当前分类下暂无记录", "No records in this category"))
                 .font(.headline)
             if filter != .all {
-                Text("时间轴仅显示当前分类。")
+                Text(L10n.text("时间轴仅显示当前分类。", "The timeline is filtered by category."))
                     .font(.callout).foregroundStyle(.secondary)
             }
         }.padding(FocusDesign.Space.row)
@@ -129,7 +130,7 @@ struct ReviewDayTimeline: View {
                             .monospacedDigit().fixedSize()
                     }.font(.caption).foregroundStyle(.secondary)
                     if session.status == .running && session.segments.contains(where: { $0.id == span.id.segment && $0.endedAt == nil }) {
-                        Text("正在专注").font(.caption).foregroundStyle(.secondary)
+                        Text(L10n.text("正在专注", "Focusing")).font(.caption).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -143,14 +144,14 @@ struct ReviewDayTimeline: View {
         .contextMenu { actions(session) }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityHint("查看原记录的全部片段与备注")
+        .accessibilityHint(L10n.text("查看原记录的全部片段与备注", "View all intervals and notes for this session"))
         .accessibilityIdentifier("history.record.\(session.id.uuidString)")
     }
 
     @ViewBuilder private func actions(_ session: SessionRecord) -> some View {
-        Button(session.status == .running ? "暂停并编辑…" : "编辑记录…") { edit(session) }
+        Button(session.status == .running ? L10n.text("暂停并编辑…", "Pause and edit…") : L10n.text("编辑记录…", "Edit session…")) { edit(session) }
             .disabled(isRecovering)
-        Button("删除记录", role: .destructive) { delete(session) }
+        Button(L10n.text("删除记录", "Delete session"), role: .destructive) { delete(session) }
             .disabled(isRecovering || session.status == .running)
     }
 

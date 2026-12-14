@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖系统 SQLite3 的连接、参数绑定和显式事务。
+ * [INPUT]: L10n、依赖系统 SQLite3 的连接、参数绑定和显式事务。
  * [OUTPUT]: 提供固定 SQL 执行、严格行解码与提交失败回滚。
  * [POS]: SQLiteSessionStore 私有连接；不拼接用户正文或泄露 SQL 错误内容。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -21,7 +21,7 @@ enum SQLiteValue {
 
 struct SQLiteFailure: LocalizedError {
     let code: Int32
-    var errorDescription: String? { "SQLite 错误代码：\(code)。" }
+    var errorDescription: String? { L10n.text("SQLite 错误代码：\(code)。", "SQLite error \(code).") }
 }
 
 struct SQLiteRow {
@@ -51,7 +51,7 @@ struct SQLiteRow {
     func uuid(_ index: Int) throws -> UUID {
         let raw = try text(index)
         guard let value = UUID(uuidString: raw), value.uuidString.lowercased() == raw.lowercased() else {
-            throw FocusDeskError.persistence("数据库包含无效 UUID。原有数据已保留。")
+            throw FocusDeskError.persistence(L10n.text("数据库包含无效 UUID。原有数据已保留。", "Invalid database UUID. Your data is intact."))
         }
         return value
     }
@@ -83,7 +83,7 @@ struct SQLiteRow {
     }
 
     private func invalidField() -> FocusDeskError {
-        .persistence("数据库字段类型无效。原有数据已保留。")
+        .persistence(L10n.text("数据库字段类型无效。原有数据已保留。", "Invalid database field type. Your data is intact."))
     }
 }
 
@@ -148,7 +148,7 @@ final class SQLiteConnection {
             let original = error
             if sqlite3_get_autocommit(handle) == 0 {
                 do { try execute("ROLLBACK") }
-                catch { throw FocusDeskError.persistence("数据库回滚失败。请重新打开应用，原有文件已保留。") }
+                catch { throw FocusDeskError.persistence(L10n.text("数据库回滚失败。请重新打开应用，原有文件已保留。", "Rollback failed. Reopen FocusDesk. The original file is intact.")) }
             }
             throw original
         }
