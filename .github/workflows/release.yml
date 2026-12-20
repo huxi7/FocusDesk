@@ -34,7 +34,7 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             version=${GITHUB_REF_NAME#v}
           fi
-          [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo "::error::Invalid release version"; exit 1; }
           base=$(plutil -extract CFBundleVersion raw "$plist")
           build=$((base + GITHUB_RUN_NUMBER))
           plutil -replace CFBundleShortVersionString -string "$version" "$plist"
@@ -55,10 +55,10 @@ jobs:
           app="$RUNNER_TEMP/verify/FocusDesk.app"
           plist="$app/Contents/Info.plist"
           codesign --verify --deep --strict "$app"
-          [[ "$(lipo -archs "$app/Contents/MacOS/FocusDesk")" == arm64 ]]
-          [[ "$(plutil -extract FocusDeskShowsPreview raw "$plist")" == false ]]
-          [[ "$(plutil -extract CFBundleShortVersionString raw "$plist")" == "$VERSION" ]]
-          [[ "$(plutil -extract CFBundleVersion raw "$plist")" == "$BUILD" ]]
+          [[ "$(lipo -archs "$app/Contents/MacOS/FocusDesk")" == arm64 ]] || { echo "::error::Expected arm64"; exit 1; }
+          [[ "$(plutil -extract FocusDeskShowsPreview raw "$plist")" == false ]] || { echo "::error::Preview must be disabled"; exit 1; }
+          [[ "$(plutil -extract CFBundleShortVersionString raw "$plist")" == "$VERSION" ]] || { echo "::error::Version mismatch"; exit 1; }
+          [[ "$(plutil -extract CFBundleVersion raw "$plist")" == "$BUILD" ]] || { echo "::error::Build mismatch"; exit 1; }
           shasum -a 256 "$ZIP" | tee "$ZIP.sha256"
 
       - name: Publish to private repository
@@ -69,7 +69,7 @@ jobs:
         run: |
           set -euo pipefail
           remote=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)
-          [[ "$remote" == "$(git rev-parse HEAD)" ]]
+          [[ "$remote" == "$(git rev-parse HEAD)" ]] || { echo "::error::Tag target changed"; exit 1; }
           gh release create "$GITHUB_REF_NAME" "$ZIP" "$ZIP.sha256" \
             --repo "$GITHUB_REPOSITORY" --verify-tag --title "FocusDesk $VERSION" \
             --notes "Build $BUILD · macOS 26+ · Apple Silicon · ad hoc signed
