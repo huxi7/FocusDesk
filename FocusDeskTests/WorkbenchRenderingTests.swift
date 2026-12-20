@@ -64,7 +64,8 @@ struct WorkbenchRenderingTests {
         // 各分区的原生控件组成互不相同；回到首个分区后恢复原组成。
         func signature() -> [Int] {
             [nativeViews(NSSwitch.self, in: root).count, nativeViews(NSStepper.self, in: root).count,
-             nativeViews(NSButton.self, in: root).count]
+             nativeViews(NSButton.self, in: root).count, nativeViews(NSPopUpButton.self, in: root).count,
+             nativeTextViews(in: root).count]
         }
         var signatures: [[Int]] = []
         for index in [0, 1, 2, 3, 0] {
