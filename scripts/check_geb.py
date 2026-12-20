@@ -72,6 +72,8 @@ def check_l2_membership():
         ROOT / "FocusDesk/Features/Workbench",
         ROOT / "FocusDeskTests",
         ROOT / "FocusDeskUITests",
+        ROOT / ".github",
+        ROOT / ".github/workflows",
         ROOT / "scripts",
     ]
     entry_re = re.compile(r"^([A-Za-z0-9_.-]+\.(?:swift|sh|py|yml|plist)|[A-Za-z0-9_.-]+/):\s+")

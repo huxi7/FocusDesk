@@ -7,8 +7,7 @@ set -euo pipefail
 PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$PROJECT_ROOT"
 source scripts/toolchain.sh
-PLUGIN_ARGUMENTS=()
 if [ -f "$FOCUSDESK_TEST_PLUGIN" ]; then
-  PLUGIN_ARGUMENTS=(-Xswiftc -load-plugin-library -Xswiftc "$FOCUSDESK_TEST_PLUGIN")
+  set -- -Xswiftc -load-plugin-library -Xswiftc "$FOCUSDESK_TEST_PLUGIN" "$@"
 fi
-"$FOCUSDESK_SWIFT" test --sdk "$FOCUSDESK_SDK" --scratch-path .build/standalone "${FOCUSDESK_LINK_ARGUMENTS[@]}" "${PLUGIN_ARGUMENTS[@]}" "$@"
+"$FOCUSDESK_SWIFT" test --sdk "$FOCUSDESK_SDK" --scratch-path .build/standalone "${FOCUSDESK_LINK_ARGUMENTS[@]}" "$@"

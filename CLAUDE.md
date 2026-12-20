@@ -2,6 +2,7 @@
 Swift 6 + SwiftUI + Observation + SQLite + Foundation + AppKit
 
 <directory>
+.github/ - 私有仓库正式标签构建与发布
 FocusDesk/ - 应用身份与原生源码（App、Domain、Persistence、Features、Platform、Resources）
 FocusDeskTests/ - 可控时间与本地存储验收
 FocusDeskUITests/ - Xcode 原生界面测试

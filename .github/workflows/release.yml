@@ -1,0 +1,77 @@
+# [INPUT]: 私有仓库 vX.Y.Z 标签或手动验证请求。
+# [OUTPUT]: 已验签的 Apple Silicon 正式版 ZIP 与 SHA-256。
+# [POS]: 调用统一检查入口，仅标签推送发布到当前仓库。
+# [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+name: FocusDesk Release
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    if: github.repository == 'huxi7/FocusDesk' && github.event.repository.private
+    runs-on: macos-26
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      ZIP: FocusDesk-macOS-arm64.zip
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Set version in temporary checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          plist=FocusDesk/Resources/Info.plist
+          version=$(plutil -extract CFBundleShortVersionString raw "$plist")
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            version=${GITHUB_REF_NAME#v}
+          fi
+          [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          base=$(plutil -extract CFBundleVersion raw "$plist")
+          build=$((base + GITHUB_RUN_NUMBER))
+          plutil -replace CFBundleShortVersionString -string "$version" "$plist"
+          plutil -replace CFBundleVersion -string "$build" "$plist"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "BUILD=$build" >> "$GITHUB_ENV"
+          echo "FOCUSDESK_DEVELOPER_DIR=$(xcode-select -p)" >> "$GITHUB_ENV"
+
+      - name: Test and build without preview
+        run: scripts/check.sh --public
+
+      - name: Verify archived application
+        shell: bash
+        run: |
+          set -euo pipefail
+          ditto -c -k --keepParent build/public.noindex/FocusDesk.app "$ZIP"
+          ditto -x -k "$ZIP" "$RUNNER_TEMP/verify"
+          app="$RUNNER_TEMP/verify/FocusDesk.app"
+          plist="$app/Contents/Info.plist"
+          codesign --verify --deep --strict "$app"
+          [[ "$(lipo -archs "$app/Contents/MacOS/FocusDesk")" == arm64 ]]
+          [[ "$(plutil -extract FocusDeskShowsPreview raw "$plist")" == false ]]
+          [[ "$(plutil -extract CFBundleShortVersionString raw "$plist")" == "$VERSION" ]]
+          [[ "$(plutil -extract CFBundleVersion raw "$plist")" == "$BUILD" ]]
+          shasum -a 256 "$ZIP" | tee "$ZIP.sha256"
+
+      - name: Publish to private repository
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          remote=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)
+          [[ "$remote" == "$(git rev-parse HEAD)" ]]
+          gh release create "$GITHUB_REF_NAME" "$ZIP" "$ZIP.sha256" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "FocusDesk $VERSION" \
+            --notes "Build $BUILD · macOS 26+ · Apple Silicon · ad hoc signed
+
+          SHA-256: $(cat "$ZIP.sha256")"

@@ -2,7 +2,7 @@
 > L2 | 父级: ../CLAUDE.md
 
 build.sh: 核对 SDK 和图标摘要，装配分层资源并签名输出唯一 FocusDesk.app；默认开启界面预览，--public 剥离预览。
-check.sh: 统一质量硬闸门；串联核心测试、图标摘要、GEB 结构校验、120 日示例校验与发布包构建。
+check.sh: 统一质量硬闸门；串联核心测试、图标摘要、GEB 结构校验、120 日示例校验与应用构建，透传 --public。
 check_geb.py: 校验全仓 L3 头部、L2 成员同构、生产文件行数、控件单语标题、日志与 Bash 变量边界。
 deploy.sh: 更新 /Applications/FocusDesk.app。先验签并核对预览开关，再保护活跃计时、备份 SQLite 和替换本机应用。
 generate_project.py: 生成含预编译图标的统一 FocusDesk Xcode 工程与测试方案。

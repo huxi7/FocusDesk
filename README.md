@@ -154,6 +154,21 @@ scripts/sandbox.sh --seeded --workbench  # 需要高风险实验时，在 /tmp �
 
 `scripts/build.sh` 默认生成自用版 `build/staging.noindex/FocusDesk.app`（含界面预览）。本机更新脚本 `scripts/deploy.sh` 在退出应用前核对预览开关，只安装自用版。
 需要对外发布干净版本时，执行 `scripts/build.sh --public`，产物位于 `build/public.noindex/FocusDesk.app`（已剥离界面预览）。
+
+### 私有仓库自动发布
+
+在待发布的提交上创建正式标签并单独推送。以下以 v0.4.8 为例。
+
+```bash
+git tag -a v0.4.8 -m "FocusDesk 0.4.8"
+git push origin refs/tags/v0.4.8
+```
+
+[FocusDesk Release](https://github.com/huxi7/FocusDesk/actions/workflows/release.yml) 在 macOS 上运行 `scripts/check.sh --public`。
+临时工作区使用标签版本号，构建号为源码构建号加工作流运行序号。
+通过验签、架构、版本与预览开关检查后，[私有 Release](https://github.com/huxi7/FocusDesk/releases) 提供 `FocusDesk-macOS-arm64.zip` 和 SHA-256 文件。
+手动运行只验证构建。公开仓库由维护者手动同步。
+
 `noindex` 目录避免 Spotlight 重复索引。
 `scripts/deploy.sh` 检测到正在计时会主动拦截（传 `--yes` 可优雅暂停后继续），并在替换前自动生成 `Backups/pre-upgrade-*.sqlite` 保护快照（保留最近 5 份），只替换应用本体，绝不改写数据库、设置与每日备份。
 `scripts/sandbox.sh` 支持 `--empty`、`--seeded`（120 日模拟历史）与 `--copy-live`（只读复制真实库快照到 `/tmp` 实验）。
