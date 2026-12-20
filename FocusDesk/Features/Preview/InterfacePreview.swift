@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 AppLanguage、L10n、PreviewWorkspace、MenuBarSettings、AppPreferencesCard 与 AboutSettingsCard。
- *          复用计划页、概览、时间轴、编辑表单与反馈试播组件。
+ *          复用暂停目标行、计划页、概览、时间轴、编辑表单与反馈试播组件。
  * [OUTPUT]: 提供工具栏分段与六个预览页。页内复用最近事项管理、真实表单、概览、设置与试播宿主。
  * [POS]: 工作台内的开发入口。只载入所选分区；内容、宽度、外观与内存工作区由各分区共用。
  *        切换分区回到页首。编辑弹层出现时锁定分区。应用语言改变时重建示例。
@@ -177,6 +177,7 @@ private struct PreviewGallery: View {
     let previewSection: PreviewSection
     var onPresentationChange: (Bool) -> Void
     @ViewState private var editor: PreviewEditor?
+    @ViewState private var showingPause = false
     @ViewState private var selectedSessionID: UUID?
     @ViewState private var fieldTitle = L10n.text("每周专题复习", "Weekly review")
     @ViewState private var fieldCategory: UUID?
@@ -231,6 +232,18 @@ private struct PreviewGallery: View {
                     workspace.navigation.addCountdown(in: workspace.controller.snapshot, now: workspace.controller.now)
                 }
                 .accessibilityIdentifier("preview.addCountdown")
+                Button(L10n.text("暂停时的目标", "Paused goal")) {
+                    showingPause = ReminderPreview.prepare(workspace.controller, for: .pause)
+                }
+                .accessibilityIdentifier("preview.pausedGoal")
+                .popover(isPresented: $showingPause) {
+                    TodayGoalPanel(controller: workspace.controller, editGoal: {
+                        showingPause = false
+                        workspace.navigation.showGoalEditor()
+                    }, openToday: { showingPause = false })
+                    .padding(FocusDesign.PanelSpace.edge)
+                    .frame(width: 360)
+                }
             }.buttonStyle(.bordered)
             PlanView(controller: workspace.controller, plan: workspace.plan, navigation: workspace.navigation)
                 .frame(height: 370).padding(FocusDesign.Space.control)

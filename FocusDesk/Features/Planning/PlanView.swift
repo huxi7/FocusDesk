@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 L10n 的中英文文案、FocusDesign、计划快照、倒计时列表、统一导航与 CategoryScopeText。
+ * [INPUT]: 依赖 L10n 的中英文文案、FocusDesign、当日目标计入量、计划快照、倒计时列表、统一导航与 CategoryScopeText。
  * [OUTPUT]: 展示目标、保底和收工摘要，提供编辑入口与倒计时列表；指定分类的范围各带色点。
  * [POS]: 工作台计划页只组合摘要；目标内容留在卡内，编辑入口悬在标题行；列表预览注入不提交业务数据。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -68,7 +68,7 @@ struct PlanView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     if let goal = controller.snapshot.dailyGoal, goal.isEnabled {
                         SessionTimeView(controller: controller, refreshIdleDate: true) { now in
-                            let total = goal.duration(snapshot: controller.snapshot, on: now, now: now)
+                            let total = controller.todayTotals(at: now).goal
                             VStack(alignment: .trailing, spacing: FocusDesign.Space.control) {
                                 Text(L10n.text("今日计入", "Toward goal today")).font(.caption).foregroundStyle(.secondary)
                                 Text(FocusPresentation.shortDuration(total))

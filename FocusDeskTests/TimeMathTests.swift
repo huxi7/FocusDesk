@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖片段交集、显式时区、午夜日界（H = 0）与固定日期。
- * [OUTPUT]: 验证跨午夜、夏令时、秒精度、空记录日边界与分类汇总。
+ * [OUTPUT]: 验证跨午夜、夏令时、秒精度、空记录日边界、分类汇总与共享今日投入失效。
  * [POS]: 纯时间验收；锁定 H = 0 与旧午夜行为一致。非零日界由 DayBoundaryTests 覆盖。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -10,6 +10,33 @@ import Testing
 
 @Suite("每日统计")
 struct TimeMathTests {
+    @Test("共享今日投入跟随运行、暂停、目标分类、日界、回拨和工作区替换")
+    @MainActor
+    func currentTotals() throws {
+        let rig = try TestRig(now: testDate("2026-12-01T03:59:30Z"), dayStartHour: 4)
+        let controller = rig.controller
+        let empty = controller.snapshot
+        let plan = FocusPlanController(workspace: controller.workspace, now: { controller.now })
+        try controller.saveCategory(id: nil, name: "阅读")
+        let id = try #require(controller.snapshot.categories.first?.id)
+        try controller.start(title: "学习", categoryID: nil)
+        rig.clock.advance(15)
+        #expect(controller.todayTotals(at: controller.now).goal == 15)
+        try controller.checkpoint()
+        rig.clock.advance(30)
+        #expect(controller.todayTotals(at: controller.now).today == 15)
+        try controller.pause()
+        rig.clock.advance(60)
+        #expect(controller.todayTotals(at: controller.now).goal == 15)
+        try plan.saveGoal(DailyGoal(categoryIDs: [id]))
+        #expect(controller.todayTotals(at: controller.now).goal == 0)
+        try controller.saveDayStartHour(0)
+        #expect(controller.todayTotals(at: controller.now).today == 45)
+        #expect(controller.todayTotals(at: empty.exportedAt).today == 45)
+        try controller.replace(with: empty)
+        #expect(controller.todayTotals(at: controller.now).today == 0)
+    }
+
     @Test("23:40 至 00:20 为两天各贡献 20 分钟")
     func midnightUsesHalfOpenIntersections() throws {
         let zone = try #require(TimeZone(identifier: "Asia/Shanghai"))

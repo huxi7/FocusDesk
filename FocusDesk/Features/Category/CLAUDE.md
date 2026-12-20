@@ -3,7 +3,7 @@
 
 CategoryView.swift: 工具栏按当前语言显示分类与最近事项。分类网格共用活动行与归档行的列宽，累计投入在后台派生。
 RecentItemsView.swift: 按当前语言显示最近事项操作。清空确认保留任务数。
-CategoryRows.swift: 值状态，不引用 SwiftUI；提供累计投入 CategoryUsage、刷新凭据 Stamp 与按名称排序的行。
+CategoryRows.swift: CategoryUsage 在后台一次派生全部与近 30 日投入。Stamp 标识输入。CategoryRows 按名称排序并标记记录引用。
 CategoryEditor.swift: 新建与编辑共用的 EditorSheet 弹层；草稿 CategoryDraft 自己提交，附十个色点的双语名称。
 
 分类页是侧栏一级页，顺序在计划之后。设置页不再编辑分类。
@@ -16,9 +16,9 @@ CategoryEditor.swift: 新建与编辑共用的 EditorSheet 弹层；草稿 Categ
 归档行与活动行共用网格列宽，两个数字列上下对齐。
 全部分类均已归档时，卡片显示「分类均已归档」与展开标题。
 
-累计投入只调用 CategoryTotals.totals，不另存累计。
+CategoryTotals.totals 单次遍历片段，同时计算两个窗口。
 近 30 天含今天，共 30 个统计日；窗口起点取第 30 个统计日的日界时刻。
-全量累计逐日扫描全部记录，派生在后台执行，不阻塞主线程。
+关闭片段截至当前统计日末。开放片段截至当前时刻。
 Stamp 包含记录数组、日界小时、统计时区、当前统计日与运行分钟。
 Stamp 相等时不重新派生。改名、改色、归档不改变 Stamp。
 运行中每 60 秒重新派生一次；暂停与空闲时只在统计日切换后重新派生。

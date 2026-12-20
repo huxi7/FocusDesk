@@ -3,9 +3,9 @@
 
 MenuBarLabel.swift: 系统菜单栏读取提醒呈现值。目标环排在等宽时长之前。未装配引擎时按界面语言生成状态与读屏说明。
 MenuPanel.swift: 普通模式显示计时、今日摘要与倒计时。开工与暂停保留计时动作。收工走独立小卡布局。已有事项名时主按钮写出事项名。工作区替换后清除草稿。分类选择与最近事项的菜单选项带色点，底部可直达最近事项管理。
-CurrentSessionPanel.swift: 暂停与继续共用 Command-Shift-P；计时动作不占用 Return。当前事项的分类名前带色点。
+CurrentSessionPanel.swift: 暂停与继续共用 Command-Shift-P；计时动作不占用 Return。当前事项展示名称、分类色点、状态、累计时长与计时动作。
 SessionCompletion.swift: 分离备注草稿与载入基线；冲突拒绝覆盖，明确重新载入才替换草稿。
-PlanPreview.swift: 今日总量独立于分类目标。分类范围按界面语言分隔，各带色点。HeroDuration 突出置顶倒计时的天数。
+PlanPreview.swift: 暂停时目标同行显示可休息时间或缺口。悬停说明最晚开始时间。今日总量独立于分类目标。分类范围按界面语言分隔，各带色点。HeroDuration 突出置顶倒计时的天数。
 MenuReminderHeader.swift: 提醒主体。以常色逐秒计数，并显示起始时刻。暂停可附目标差额与距收工时长。开工与暂停点叉后稍后再弹。开工可停到明天。收工小卡由两行文字与关闭按钮撑开。
 
 L10n 为计时、提醒、目标与备注提供双语文案。

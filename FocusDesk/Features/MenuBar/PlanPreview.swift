@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖 L10n 的中英文文案、FocusDesign、共享快照、每日目标、DayBoundary 的统计日、窗口导航、HeroDuration 与 CategoryScopeText。
- * [OUTPUT]: 提供今日总投入、分类目标进度与静态倒计时行；目标的分类范围各带色点，同属一段可换行文字。
- * [POS]: 浮窗展示当前事实；目标与日期编辑统一进入工作台计划页。
+ * [INPUT]: 依赖 L10n、控制器当日汇总、GoalPauseWindow、统计日界与工作台导航。
+ * [OUTPUT]: 提供今日总投入、分类目标进度、同行暂停余量与置顶倒计时。
+ * [POS]: 日常浮窗按目标范围推算休息余量。目标与日期编辑进入工作台计划页。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -14,17 +14,17 @@ struct TodayGoalPanel: View {
     var body: some View {
         SessionTimeView(controller: controller, refreshIdleDate: true) { now in
             let goal = controller.snapshot.dailyGoal.flatMap { $0.isEnabled ? $0 : nil }
-            let total = TimeMath.summary(snapshot: controller.snapshot, on: now, now: now).total
+            let totals = controller.todayTotals(at: now)
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Button(L10n.text("今日专注", "Focus today"), action: openToday)
                         .buttonStyle(.plain).font(.subheadline.weight(.medium)).help(L10n.text("查看当天记录", "View today’s sessions"))
                     Spacer()
-                    Text(TimeMath.formatDuration(total)).monospacedDigit()
+                    Text(TimeMath.formatDuration(totals.today)).monospacedDigit()
                         .accessibilityIdentifier("goal.todayTotal")
                 }
                 if let goal {
-                    let goalTotal = goal.duration(snapshot: controller.snapshot, on: now, now: now)
+                    let goalTotal = totals.goal
                     let counted = TimeMath.formatDuration(goalTotal)
                     let target = TimeMath.formatDuration(goal.targetSeconds)
                     ProgressView(value: goal.progress(for: goalTotal))
@@ -34,8 +34,8 @@ struct TodayGoalPanel: View {
                                                       "\(scope(goal)), \(counted) of \(target)"))
                     HStack {
                         VStack(alignment: .leading, spacing: 3) {
-                            let reached = goalTotal >= goal.targetSeconds ? L10n.text(" · 已达成", " · Reached") : ""
-                            Text(L10n.text("目标 \(target)", "Goal \(target)") + reached)
+                            goalLine(goal, target: target, counted: goalTotal, now: now)
+                                .lineLimit(1).minimumScaleFactor(0.9)
                             if goal.categoryIDs != nil {
                                 CategoryScopeText(categories: scopeCategories(goal), trailing: " · \(counted)")
                                     .lineLimit(2)
@@ -57,6 +57,32 @@ struct TodayGoalPanel: View {
         }
     }
 
+    @ViewBuilder
+    private func goalLine(_ goal: DailyGoal, target: String, counted: TimeInterval, now: Date) -> some View {
+        let title = L10n.text("目标 \(target)", "Goal \(target)")
+        if counted >= goal.targetSeconds {
+            Text(title + L10n.text(" · 已达成", " · Reached"))
+        } else if controller.currentSession?.status == .paused, !controller.isRecovering,
+                  let window = GoalPauseWindow(goal: goal, counted: counted, now: now, boundary: DayBoundary(controller.snapshot)) {
+            let explanation = window.explanation(timeZone: FocusPresentation.timeZone(for: controller.snapshot))
+            // 分钟余量可在任意秒跨档。仅目标短句逐秒读取同一控制器时钟。
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                let _ = context.date
+                if let balance = window.balance(at: controller.now) {
+                    Text(title + " · " + balance.label)
+                        .monospacedDigit()
+                        .help(explanation)
+                        .accessibilityValue(explanation)
+                        .accessibilityIdentifier("goal.pauseBalance")
+                } else {
+                    Text(title)
+                }
+            }
+        } else {
+            Text(title)
+        }
+    }
+
     private func scope(_ goal: DailyGoal) -> String {
         guard goal.categoryIDs != nil else { return L10n.text("全部专注", "All focus time") }
         return scopeCategories(goal).map(\.name).joined(separator: L10n.text("、", ", "))
@@ -66,6 +92,34 @@ struct TodayGoalPanel: View {
     private func scopeCategories(_ goal: DailyGoal) -> [CategoryRecord] {
         guard let ids = goal.categoryIDs else { return [] }
         return controller.snapshot.categories.filter { ids.contains($0.id) }
+    }
+}
+
+extension GoalPauseWindow {
+    @MainActor
+    func explanation(timeZone: TimeZone) -> String {
+        let day = FocusPresentation.dayLabel(latestStart, timeZone: timeZone, format: "M月d日")
+        let start = FocusPresentation.dayLabel(latestStart, timeZone: timeZone, format: "HH:mm:ss")
+        let end = FocusPresentation.dayLabel(cutoff, timeZone: timeZone, format: "HH:mm")
+        return L10n.text("最晚开始时间为 \(day) \(start)。假设之后持续专注到 \(end) 收工，且全程计入目标。",
+                         "The latest start is \(day) at \(start). This assumes uninterrupted focus that counts toward your goal until wrap-up at \(end).")
+    }
+}
+
+extension GoalPauseWindow.Balance {
+    var label: String {
+        switch self {
+        case .rest(minutes: 0):
+            return L10n.text("可休息不到 1 分钟", "<1 min for a break")
+        case .rest(let minutes):
+            let time = FocusPresentation.shortDuration(TimeInterval(minutes * 60))
+            return L10n.text("可休息 \(time)", "\(time) for a break")
+        case .justEnough:
+            return L10n.text("现在开始刚好达标", "Start now to meet goal")
+        case .shortfall(let minutes):
+            let time = FocusPresentation.shortDuration(TimeInterval(minutes * 60))
+            return L10n.text("到收工仍差 \(time)", "\(time) short at wrap-up")
+        }
     }
 }
 

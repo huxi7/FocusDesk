@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖 L10n、DayBoundary 的 CalendarDay、分类标识和片段统计。
- * [OUTPUT]: 提供日期倒计时、每日目标（含保底与收工钟点）及其纯计算规则。
- * [POS]: 计划独立于计时状态；缺失保底取目标与 2 小时的较小值。停用目标不停止校验收工钟点。
+ * [INPUT]: 依赖 L10n、公历日期、统计日收工时刻与目标分类投入。
+ * [OUTPUT]: 提供日期倒计时、每日目标、最晚开始时刻与暂停余量。
+ * [POS]: 计划独立于计时状态。GoalPauseWindow 以完整目标推算收工前的余量。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -64,6 +64,34 @@ struct DailyGoal: Codable, Equatable, Sendable {
     func progress(for seconds: TimeInterval) -> Double {
         guard targetSeconds > 0 else { return 0 }
         return min(1, max(0, seconds / targetSeconds))
+    }
+}
+
+/// 暂停期间已计入的时长固定。余量向下取整，缺口向上取整。
+struct GoalPauseWindow: Sendable {
+    enum Balance: Equatable, Sendable {
+        case rest(minutes: Int)
+        case justEnough
+        case shortfall(minutes: Int)
+    }
+
+    let latestStart: Date
+    let cutoff: Date
+
+    init?(goal: DailyGoal, counted: TimeInterval, now: Date, boundary: DayBoundary) {
+        guard goal.isEnabled, DailyGoal.durationRange.contains(goal.targetSeconds),
+              counted >= 0, counted < goal.targetSeconds else { return nil }
+        cutoff = boundary.endOfDay(boundary.day(containing: now), minutes: goal.endOfDayMinutes)
+        guard cutoff > now else { return nil }
+        latestStart = cutoff.addingTimeInterval(counted - goal.targetSeconds)
+    }
+
+    func balance(at now: Date) -> Balance? {
+        guard now < cutoff else { return nil }
+        let spare = latestStart.timeIntervalSince(now)
+        if spare == 0 { return .justEnough }
+        if spare > 0 { return .rest(minutes: Int(spare / 60)) }
+        return .shortfall(minutes: Int((-spare / 60).rounded(.up)))
     }
 }
 

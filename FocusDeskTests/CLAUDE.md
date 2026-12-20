@@ -9,12 +9,12 @@ AppIdentityTests.swift: 验证日常原库保留、开发记录隔离与同日�
 SessionControllerTests.swift: 计时闭环、重复动作、正常退出与失败重试。
 SessionCompletionTests.swift: 验证结束反馈、备注基线冲突、明确重新载入与失败重试。
 RecoveryTests.swift: 检查点恢复、多段确认、反复重开与时钟跳变。
-TimeMathTests.swift: 午夜交集、夏令时日、秒精度、空记录边界与最早片段排序；显式设日界 0。
-DayBoundaryTests.swift: H = 0 与午夜一致；H = 4 的跨日界、夏令时、月历、周起点、倒计时、设置与往返。
+TimeMathTests.swift: 验证日交集、夏令时、秒精度、空记录、最早片段排序与当日汇总失效。
+DayBoundaryTests.swift: 验证公历整数排序。H = 0 与午夜一致；H = 4 的跨日界、夏令时、月历、周起点、倒计时、设置与往返。
 RecentItemsTests.swift: 验证最近事项移除与撤销、重用、清空、开工建议、SQLite 和备份兼容及导航。
 EditingTests.swift: 补记、跨日修正、分类归属与非法草稿拒绝。
 CategoryPaletteTests.swift: 验证颜色令牌分配、相近色错开、回绕、合法性、按创建顺序补色与 V4 备份导入。
-CategoryTotalsTests.swift: 验证分类累计投入的统计日裁切与窗口过滤，以及有记录或被每日目标统计的分类禁止删除。
+CategoryTotalsTests.swift: 验证双窗口单遍累计、回拨、夏令时与逐日结果一致，以及有记录或被每日目标统计的分类禁止删除。
 CategoryColorRenderingTests.swift: 验证令牌映射、按分类 ID 取令牌，以及时间轴、今日目标卡、分类选择、计划页与分配区的色点数量；从离屏位图识别圆形色块。
 FocusHistoryTests.swift: 验证逐日历史、档位、连续天数、单日名次与概览目标可比范围；覆盖仪式、庆祝、菜单栏进度与一年规模基准。
 FeedbackCoordinatorTests.swift: 验证先登记后庆祝、启动与改目标时只登记、失败重试、仪式到期与让位、补做、工作区替换，以及运行中不派生全量历史。试播零写入、保护与恢复，替换工作区丢弃让位中的旧仪式；试播中真实达成与登记失败重试。
@@ -29,7 +29,7 @@ SnapshotCodecTests.swift: JSON 往返、运行副本冻结与替换事务失败�
 SerializationPrecisionTests.swift: 小数 Date 往返、即时文件恢复与未来时间拒绝。
 SQLiteTestAccess.swift: 独立 SQLite3 连接注入 trigger 故障并读取落盘证据。
 PersistenceTests.swift: 验证写入锁、扩展列兼容、旧快照冲突、检查点性能与回滚、精确重开和坏库保留。
-FocusPlanTests.swift: 验证计划交错提交、日期边界和分类摘要范围。
+FocusPlanTests.swift: 验证计划交错、暂停余量、双语文案、跨日收工与分类范围。
 ReviewInsightsTests.swift: 验证事项聚合、日时间轴、小时交集、回拨一致与夏令时边界；显式设日界 0。
 ReviewPerformanceTests.swift: 验证原生侧栏身份与窗口边界。窗口固定在所有显示器外，不激活应用。Release 连续缩放覆盖概览、预览与设置，布局 P95 必须低于一帧 16.7 毫秒。
 WorkbenchRenderingTests.swift: 检查工作台、设置与界面预览。验证窄窗分段、示例偏好跨页保留、行内失败和参数占位。
@@ -47,10 +47,10 @@ ReminderDataTests.swift: 验证提醒字段默认值、完整往返、非法输�
 ReminderSettingsTests.swift: 验证设置回读、行内失败与目标草稿。检查空闲和暂停示例的偏好回读、逐秒递增与固定累计。确认设置模块不含分类与目标编辑。
 ReminderCoordinatorTests.swift: 验证保存后呈现、离场与窗口让位、动作去重和替换工作区后的账本恢复。
 ReminderEngineTests.swift: 用可控时间验证开工、暂停、稍后与长暂停回归。验证历史事项预填、浮窗计数与配速仅影响菜单栏。
-ReminderEngineBoundaryTests.swift: 验证收工、日界、设置改变与异常时间下的提醒边界。
+ReminderEngineBoundaryTests.swift: 验证收工、日界、夏令时、回拨及到达去重。
 ReminderEngineDeliveryTests.swift: 验证浮窗更新与撤回。覆盖收工倒计时、达标、计时中、收束账本和过点边界。
 ReminderEnginePresentationTests.swift: 验证配速文案、提示原因和状态切换；关闭配速后清除保底文案。
-ReminderEngineLedgerTests.swift: 验证轮次、稍后时长与最近事项移除缓存的恢复。旧额度不会拦截新提醒。
+ReminderEngineLedgerTests.swift: 验证有序账本、回拨、轮次、稍后与最近事项恢复。旧额度不会拦截新提醒。
 ReminderLedgerTests.swift: 验证账本校验、JSON 与 SQLite 精度、回滚和检查点备份频率。
 ReminderPaceTests.swift: 验证历史样本筛选、目标分类、自动分界与不足七日的默认值。
 

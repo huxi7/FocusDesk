@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖可控时钟、计划控制器、公历日期和七日汇总。
- * [OUTPUT]: 验证模块交错提交、目标范围、日期边界和备份兼容。
- * [POS]: 在独立内存快照中验证业务语义，不依赖界面文本。
+ * [INPUT]: 依赖可控时钟、当日汇总、计划控制器、统计日界与 GoalPauseWindow。
+ * [OUTPUT]: 验证交错提交、目标范围、暂停余量、日期边界和备份兼容。
+ * [POS]: 独立工作区检验计划语义。隔离语言环境检验目标行文案。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -88,6 +88,94 @@ struct FocusPlanTests {
         #expect(duration == 3600)
         #expect(goal.progress(for: duration) == 1)
         #expect(DailyGoal().duration(snapshot: snapshot, on: now, now: now) == 7200)
+    }
+
+    @Test("暂停余量按完整目标向下取分，缺口向上取分，收工后立即失效")
+    func pauseBalanceRoundsConservatively() throws {
+        let boundary = DayBoundary(timeZone: .gmt, startHour: 4)
+        let now = testDate("2026-11-02T20:00:00Z")
+        let goal = DailyGoal(targetSeconds: 3 * 3600, endOfDayMinutes: 22 * 60)
+        let window = try #require(GoalPauseWindow(goal: goal, counted: 90 * 60, now: now, boundary: boundary))
+        let latestStart = now.addingTimeInterval(30 * 60)
+        #expect(window.latestStart == latestStart)
+        #expect(window.balance(at: now) == .rest(minutes: 30))
+        #expect(window.balance(at: now.addingTimeInterval(0.5)) == .rest(minutes: 29))
+        #expect(window.balance(at: latestStart.addingTimeInterval(-0.5)) == .rest(minutes: 0))
+        #expect(window.balance(at: latestStart) == .justEnough)
+        #expect(window.balance(at: latestStart.addingTimeInterval(0.5)) == .shortfall(minutes: 1))
+        #expect(window.balance(at: latestStart.addingTimeInterval(60)) == .shortfall(minutes: 1))
+        #expect(window.balance(at: latestStart.addingTimeInterval(60.5)) == .shortfall(minutes: 2))
+        #expect(window.balance(at: testDate("2026-11-02T22:00:00Z")) == nil)
+    }
+
+    @Test("停用、达标、异常投入或已收工时没有暂停余量")
+    func pauseBalanceEligibility() {
+        let boundary = DayBoundary(timeZone: .gmt, startHour: 4)
+        let now = testDate("2026-11-02T20:00:00Z")
+        var goal = DailyGoal(targetSeconds: 3600, endOfDayMinutes: 21 * 60)
+        for counted in [-1.0, TimeInterval.nan, 3600, 3601] {
+            #expect(GoalPauseWindow(goal: goal, counted: counted, now: now, boundary: boundary) == nil)
+        }
+        let cutoff = now.addingTimeInterval(3600)
+        #expect(GoalPauseWindow(goal: goal, counted: 0, now: cutoff, boundary: boundary) == nil)
+        #expect(GoalPauseWindow(goal: goal, counted: 0, now: cutoff.addingTimeInterval(1), boundary: boundary) == nil)
+        goal.isEnabled = false
+        #expect(GoalPauseWindow(goal: goal, counted: 0, now: now, boundary: boundary) == nil)
+    }
+
+    @Test("凌晨收工归属前一统计日，夏令时缺口按真实时长计算")
+    func pauseBalanceUsesStatisticalDay() {
+        let boundary = DayBoundary(timeZone: TimeZone(identifier: "America/Los_Angeles")!, startHour: 4)
+        let goal = DailyGoal(targetSeconds: 3600, endOfDayMinutes: 3 * 60 + 30)
+        // 当地 23:30 至次日 03:30 跨过跳时，只有三小时。
+        let evening = testDate("2026-03-08T07:30:00Z")
+        let morning = testDate("2026-03-08T09:30:00Z")
+        let window = GoalPauseWindow(goal: goal, counted: 0, now: evening, boundary: boundary)
+        #expect(window?.balance(at: evening) == .rest(minutes: 120))
+        #expect(window?.balance(at: morning) == .justEnough)
+        let reopened = GoalPauseWindow(goal: goal, counted: 0, now: morning, boundary: boundary)
+        #expect(reopened?.latestStart == morning)
+        #expect(reopened?.cutoff == window?.cutoff)
+    }
+
+    @Test("浮窗今日总量包含未分类记录，休息余量只计目标分类")
+    func pauseBalanceUsesOnlyGoalCategories() throws {
+        let rig = try TestRig(now: testDate("2026-11-02T19:00:00Z"))
+        let controller = rig.controller
+        try controller.saveCategory(id: nil, name: "数学")
+        let math = try #require(controller.snapshot.categories.first)
+        let goal = DailyGoal(targetSeconds: 3600, categoryIDs: [math.id], endOfDayMinutes: 21 * 60)
+        let plan = FocusPlanController(workspace: controller.workspace, now: { controller.now })
+        try plan.saveGoal(goal)
+        try controller.start(title: "导数", categoryID: math.id)
+        rig.clock.advance(1800)
+        try controller.switchSession(title: "整理", categoryID: nil)
+        rig.clock.advance(1800)
+        try controller.pause()
+        let now = controller.now
+        let totals = controller.todayTotals(at: now)
+        #expect(totals.today == 3600)
+        #expect(totals.goal == 1800)
+        let window = GoalPauseWindow(goal: goal, counted: totals.goal, now: now, boundary: DayBoundary(controller.snapshot))
+        #expect(window?.balance(at: now) == .rest(minutes: 30))
+    }
+
+    @Test("目标行随界面切换语言，悬停说明包含最晚开始时刻和目标范围条件")
+    func localizedPauseBalance() throws {
+        let now = testDate("2026-11-02T20:00:00Z")
+        let boundary = DayBoundary(timeZone: .gmt, startHour: 4)
+        let goal = DailyGoal(targetSeconds: 1800, endOfDayMinutes: 21 * 60)
+        let window = try #require(GoalPauseWindow(goal: goal, counted: 0, now: now, boundary: boundary))
+        L10n.$context.withValue(LanguageContext()) {
+            #expect(window.balance(at: now)?.label == "可休息 30 分钟")
+            #expect(GoalPauseWindow.Balance.rest(minutes: 0).label.contains("不到 1 分钟"))
+            #expect(window.explanation(timeZone: .gmt).contains("20:30"))
+            #expect(window.explanation(timeZone: .gmt).contains("全程计入目标"))
+            L10n.context.apply(.english)
+            #expect(window.balance(at: now)?.label == "30 min for a break")
+            #expect(GoalPauseWindow.Balance.shortfall(minutes: 5).label == "5 min short at wrap-up")
+            #expect(window.explanation(timeZone: .gmt).contains("counts toward your goal"))
+        }
     }
 
     @Test("第三条置顶被拒绝；归档后可再置顶，恢复默认不置顶")

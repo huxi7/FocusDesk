@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 DayBoundary、TimeMath、ReviewSummary、ReviewInsights、月历换算、节奏刻度与真实 SQLite 临时库。
- * [OUTPUT]: 验证 H = 0 与午夜行为逐项一致；H = 4 的跨日界片段、夏令时、跳时与重复时、月历选择、
+ * [OUTPUT]: 验证公历日期顺序与存储值一致、H = 0 与午夜行为一致、H = 4 的跨日界片段、夏令时、跳时与重复时、月历选择、
  *           本周起点、倒计时的今天、浮窗“今日”、设置保存、刻度标签，以及 JSON 与 SQLite 往返。
  *           收工精确到分钟，缺失钟点取跳变瞬间，重复钟点取第一次。
  * [POS]: 统计日界的专项验收；午夜语义的既有用例在各自文件中显式设 H = 0。
@@ -14,6 +14,17 @@ import Testing
 @MainActor
 struct DayBoundaryTests {
     private let shanghai = TimeZone(identifier: "Asia/Shanghai")!
+
+    @Test("年月日的比较顺序与定宽存储值一致")
+    func calendarDayOrdering() throws {
+        let dates = try ["0001-01-01", "0999-12-31", "1000-01-01", "2024-02-28", "2024-02-29",
+                         "2024-03-01", "2024-10-01", "9999-12-31"].map { try CalendarDay(storageValue: $0) }
+        for lhs in dates {
+            for rhs in dates {
+                #expect((lhs < rhs) == (lhs.storageValue < rhs.storageValue))
+            }
+        }
+    }
 
     @Test("H = 0 时统计日与午夜日历逐项一致，含午夜切换夏令时的时区")
     func midnightBoundaryMatchesCalendar() throws {

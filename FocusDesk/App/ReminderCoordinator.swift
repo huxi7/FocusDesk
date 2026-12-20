@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖计时控制器、提醒值状态机、在场来源与菜单栏外壳。
- * [OUTPUT]: 先保存再按在场投递提醒；确认计时动作；工作区替换后重建提醒状态。
+ * [INPUT]: 依赖计时控制器、当日汇总、提醒值状态机、在场来源与菜单栏外壳。
+ * [OUTPUT]: 只按分钟核对变化的账本条目。先保存再按在场投递提醒；确认计时动作；工作区替换后重建提醒状态。
  * [POS]: App 的副作用边界。规则留在 Domain，业务写入交回共享控制器；系统服务不互相调用。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -24,8 +24,7 @@ final class ReminderCoordinator {
     private var isRunning = false
     private var generation = UUID()
     private var pendingArrivals: [ArrivalRecord] = []
-    private var pendingLedger: [ReminderDayLedger]?
-    private var pendingLedgerFingerprint: [ReminderDayLedger]?
+    private var retryLedgerSave = false
     private var pendingPanel: ReminderPrompt?
     private var prompts: [UUID: PromptContext] = [:]
     private var initialArrivalDay: CalendarDay?
@@ -39,13 +38,15 @@ final class ReminderCoordinator {
         self.ticker = ticker
         self.interactive = interactive
         workspaceReplacementID = controller.workspace.replacementID
-        engine = ReminderEngine(now: controller.now, current: presence.current)
-        engine.restoreLedger(controller.snapshot.reminderLedger, snapshot: controller.snapshot, now: controller.now)
+        let now = controller.now
+        engine = ReminderEngine(now: now, current: presence.current)
+        engine.restoreLedger(controller.snapshot.reminderLedger, snapshot: controller.snapshot, now: now,
+                             focus: controller.workspace.focusTotals(at: now))
         if interactive {
             let boundary = DayBoundary(controller.snapshot)
             let day = boundary.day(containing: controller.now)
             if !controller.snapshot.reminderLedger.contains(where: { $0.day == day }),
-               !controller.snapshot.arrivals.contains(where: { boundary.day(containing: $0.arrivedAt) == day }) {
+               !controller.snapshot.hasArrival(in: boundary.interval(of: day)) {
                 initialArrivalDay = day
             }
         }
@@ -94,7 +95,9 @@ final class ReminderCoordinator {
         reloadReplacedWorkspace()
         registerInitialArrival()
         deferPendingDeliveryWhileAway()
-        let output = engine.evaluate(snapshot: controller.snapshot, now: controller.now)
+        let now = controller.now
+        let output = engine.evaluate(snapshot: controller.snapshot, now: now,
+                                     focus: now.timeIntervalSinceReferenceDate.isFinite ? controller.workspace.focusTotals(at: now) : nil)
         presenter.render(output.presentation)
         guard interactive else { return }
         pendingArrivals.append(contentsOf: output.arrivals)
@@ -107,12 +110,14 @@ final class ReminderCoordinator {
             remember(prompt)
             pendingPanel = prompt
         }
-        pendingLedger = output.ledger
-        let fingerprint = Self.minuteCheckpoint(output.ledger)
-        let committed = Self.minuteCheckpoint(controller.snapshot.reminderLedger)
-        let needsSave = fingerprint != committed || pendingLedgerFingerprint != nil
-            || !pendingArrivals.isEmpty || (forceCheckpoint && output.ledger != controller.snapshot.reminderLedger)
-        guard !needsSave || savePendingLedger(fingerprint: fingerprint) else { return }
+        if retryLedgerSave || !pendingArrivals.isEmpty ||
+            Self.needsCheckpoint(output.ledger, comparedTo: controller.snapshot.reminderLedger, force: forceCheckpoint) {
+            retryLedgerSave = !controller.perform {
+                try controller.saveReminderLedger(output.ledger, arrivals: pendingArrivals)
+            }
+            guard !retryLedgerSave else { return }
+            pendingArrivals.removeAll()
+        }
         if allowsDelivery { deliverPending() }
     }
 
@@ -124,11 +129,12 @@ final class ReminderCoordinator {
         workspaceReplacementID = replacementID
         clearPrompts()
         pendingArrivals.removeAll()
-        pendingLedger = nil
-        pendingLedgerFingerprint = nil
+        retryLedgerSave = false
         initialArrivalDay = nil
-        engine = ReminderEngine(now: controller.now, current: presence.current)
-        engine.restoreLedger(controller.snapshot.reminderLedger, snapshot: controller.snapshot, now: controller.now)
+        let now = controller.now
+        engine = ReminderEngine(now: now, current: presence.current)
+        engine.restoreLedger(controller.snapshot.reminderLedger, snapshot: controller.snapshot, now: now,
+                             focus: controller.workspace.focusTotals(at: now))
         return true
     }
 
@@ -160,34 +166,28 @@ final class ReminderCoordinator {
         }
     }
 
-    private func savePendingLedger(fingerprint: [ReminderDayLedger]) -> Bool {
-        guard let pendingLedger else { return true }
-        pendingLedgerFingerprint = fingerprint
-        guard controller.perform({
-            try controller.saveReminderLedger(pendingLedger, arrivals: pendingArrivals)
-        }) else { return false }
-        pendingLedgerFingerprint = nil
-        pendingArrivals.removeAll()
-        return true
+    /// 仅变化的条目需要折算到分钟。强制保存保留秒数。
+    private static func needsCheckpoint(_ ledger: [ReminderDayLedger], comparedTo saved: [ReminderDayLedger],
+                                        force: Bool) -> Bool {
+        guard ledger != saved else { return false }
+        guard !force, ledger.count == saved.count else { return true }
+        return ledger.indices.contains { i in
+            ledger[i] != saved[i] && minuteCheckpoint(ledger[i]) != minuteCheckpoint(saved[i])
+        }
     }
 
-    /// 在场累计只按分钟落盘；浮窗就绪与动作变化立即保存。
-    private static func minuteCheckpoint(_ ledger: [ReminderDayLedger]) -> [ReminderDayLedger] {
-        ledger.map { entry in
-            var result = entry
-            if var round = result.activeRound {
-                round.confirmedPresenceSeconds = floor(round.confirmedPresenceSeconds / 60) * 60
-                result.activeRound = round
-            }
-            if var round = result.wrapUpRound {
-                round.confirmedPresenceSeconds = floor(round.confirmedPresenceSeconds / 60) * 60
-                result.wrapUpRound = round
-            }
-            if let seconds = result.snoozedPresenceSeconds {
-                result.snoozedPresenceSeconds = floor(seconds / 60) * 60
-            }
-            return result
+    private static func minuteCheckpoint(_ entry: ReminderDayLedger) -> ReminderDayLedger {
+        var result = entry
+        if let seconds = entry.activeRound?.confirmedPresenceSeconds {
+            result.activeRound?.confirmedPresenceSeconds = floor(seconds / 60) * 60
         }
+        if let seconds = entry.wrapUpRound?.confirmedPresenceSeconds {
+            result.wrapUpRound?.confirmedPresenceSeconds = floor(seconds / 60) * 60
+        }
+        if let seconds = entry.snoozedPresenceSeconds {
+            result.snoozedPresenceSeconds = floor(seconds / 60) * 60
+        }
+        return result
     }
 
     private func remember(_ prompt: ReminderPrompt) {

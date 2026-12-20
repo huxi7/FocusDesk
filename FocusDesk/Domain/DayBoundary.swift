@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 L10n、Foundation 公历、TimeMath.calendar 与工作区快照的统计时区和日界小时。
- * [OUTPUT]: 提供公历日期、统计日归属和区间，以及精确到分钟的墙上钟点反解。
+ * [OUTPUT]: 提供按年月日排序的公历日期、统计日归属和区间，以及精确到分钟的墙上钟点反解。
  * [POS]: Domain 唯一的“天”定义。统计、目标、倒计时、记录导航与备份文件名都经由它求统计日；钟点计算仍用 TimeMath.calendar。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -44,7 +44,9 @@ struct CalendarDay: Codable, Hashable, Comparable, Sendable {
         return CalendarDay(date(in: zone), timeZone: zone) == self
     }
 
-    static func < (lhs: Self, rhs: Self) -> Bool { lhs.storageValue < rhs.storageValue }
+    static func < (lhs: Self, rhs: Self) -> Bool {
+        (lhs.year, lhs.month, lhs.day) < (rhs.year, rhs.month, rhs.day)
+    }
 
     func days(until other: CalendarDay) -> Int {
         let zone = TimeZone(secondsFromGMT: 0)!

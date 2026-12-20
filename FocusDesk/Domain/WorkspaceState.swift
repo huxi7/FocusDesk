@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖 L10n、SessionStore、SnapshotValidator 和备份协议。
- * [OUTPUT]: 提供可观察快照、计时检查点、语言变化回调、替换标识和操作错误。
+ * [INPUT]: 依赖 L10n、SessionStore、SnapshotValidator、DayFocusTotals 和备份协议。
+ * [OUTPUT]: 提供共享当日汇总、可观察快照、计时检查点、语言变化回调、替换标识和操作错误。
  * [POS]: 计时与计划共享保存边界；提交成功才发布状态，再把快照交给后台备份。检查点提交不刷新备份。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -25,6 +25,16 @@ final class WorkspaceState {
     var backupService: (any SnapshotBackup)?
     @ObservationIgnored private let store: any SessionStore
     @ObservationIgnored private let logger = Logger(subsystem: AppIdentity.subsystem, category: "Workspace")
+
+    @ObservationIgnored private var dayTotals: DayFocusTotals?
+
+    func focusTotals(at now: Date) -> DayFocusTotals {
+        let value = snapshot
+        if let dayTotals, now >= dayTotals.interval.start, now < dayTotals.interval.end { return dayTotals }
+        let fresh = DayFocusTotals(snapshot: value, now: now)
+        dayTotals = fresh
+        return fresh
+    }
 
     init(store: any SessionStore) throws {
         self.store = store
@@ -53,6 +63,10 @@ final class WorkspaceState {
         do { try store.save(next, replacing: snapshot) }
         catch let error as FocusDeskError { throw error }
         catch { throw FocusDeskError.persistence(error.localizedDescription) }
+        if snapshot.sessions != next.sessions || snapshot.dailyGoal?.categoryIDs != next.dailyGoal?.categoryIDs
+            || snapshot.dayStartHour != next.dayStartHour || snapshot.timeZoneIdentifier != next.timeZoneIdentifier {
+            dayTotals = nil
+        }
         let previousLanguage = snapshot.reminderPreferences.language
         snapshot = next
         if next.reminderPreferences.language != previousLanguage {

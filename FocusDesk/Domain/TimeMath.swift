@@ -1,6 +1,6 @@
 /**
  * [INPUT]: L10n、依赖值类型记录、日期和 DayBoundary 的统计日区间。
- * [OUTPUT]: 提供统计时区公历、片段交集、统计日分类汇总及统一时长格式。
+ * [OUTPUT]: 按统计日或已求出的区间计算片段交集。提供当日总量与目标计入量、统计时区公历、统计日分类汇总及统一时长格式。
  * [POS]: 纯计算层；统计日区间只求一次，片段贡献供筛选与分类累计共用。calendar 只做钟点计算。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -21,7 +21,7 @@ enum TimeMath {
         contribution(of: session, in: boundary.interval(containing: date), now: now)
     }
 
-    private static func contribution(of session: SessionRecord, in day: DateInterval, now: Date) -> TimeInterval {
+    static func contribution(of session: SessionRecord, in day: DateInterval, now: Date) -> TimeInterval {
         return session.segments.reduce(0) { result, segment in
             let start = max(segment.startedAt, day.start)
             let end = min(segment.endedAt ?? now, day.end)
@@ -71,5 +71,37 @@ enum TimeMath {
     private static func wholeSeconds(_ seconds: TimeInterval) -> Int {
         guard seconds.isFinite else { return 0 }
         return Int(min(max(0, seconds.rounded(.down)), Double(Int32.max)))
+    }
+}
+
+/// 仅保存统计日内的已确认秒数与开放片段起点。单工作区至多有一个开放片段。
+struct DayFocusTotals: Sendable {
+    let interval: DateInterval
+    private var closedTotal: TimeInterval = 0
+    private var closedGoal: TimeInterval = 0
+    private var open: (start: Date, included: Bool)?
+
+    init(snapshot: WorkspaceSnapshot, now: Date) {
+        interval = DayBoundary(snapshot).interval(containing: now)
+        let yardstick = FocusYardstick(snapshot)
+        for session in snapshot.sessions {
+            let included = yardstick.includes(session.categoryID)
+            for segment in session.segments {
+                let start = max(segment.startedAt, interval.start)
+                if let end = segment.endedAt {
+                    let seconds = max(0, min(end, interval.end).timeIntervalSince(start))
+                    closedTotal += seconds
+                    if included { closedGoal += seconds }
+                } else {
+                    open = (start, included)
+                }
+            }
+        }
+    }
+
+    func totals(at now: Date) -> (today: TimeInterval, goal: TimeInterval) {
+        guard let open else { return (closedTotal, closedGoal) }
+        let elapsed = max(0, min(now, interval.end).timeIntervalSince(open.start))
+        return (closedTotal + elapsed, closedGoal + (open.included ? elapsed : 0))
     }
 }

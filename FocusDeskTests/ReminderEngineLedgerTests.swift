@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 ReminderEngine 的账本恢复、显式首启策略与在场重置，以及内存快照。
- * [OUTPUT]: 验证轮次身份、旧账本兼容和已确认在场时长的恢复。覆盖旧版稍后账本跨过新版门槛。
+ * [OUTPUT]: 验证乱序与回拨、轮次身份、旧账本与已确认在场时长的恢复。覆盖旧版稍后账本跨过新版门槛。
  * [POS]: 提醒检查点验收。用 JSON 往返模拟持久边界，不调用平台与真实工作区。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -23,6 +23,35 @@ extension ReminderEngineHarness {
 
 @Suite("提醒引擎：账本重启")
 struct ReminderEngineLedgerTests {
+    @Test("乱序恢复按日排序且同日取末条，跨日回拨补齐中间日期并保留已导出的快照")
+    func orderedLedgerAfterRollback() throws {
+        var rig = ReminderEngineHarness()
+        rig.snapshot.reminderPreferences.paceMode = .manual
+        rig.persistArrival()
+        let boundary = DayBoundary(rig.snapshot)
+        let today = boundary.day(containing: rig.now)
+        let older = ReminderDayLedger(day: today.adding(days: -3), notificationIDs: [UUID()])
+        let missing = today.adding(days: -2)
+        let yesterday = ReminderDayLedger(day: today.adding(days: -1), executedRounds: 2)
+        let latest = ReminderDayLedger(day: today, panelIDs: [UUID()], ignoredRounds: 3, hasFocused: true)
+        try rig.restart(ledger: [ReminderDayLedger(day: today), yesterday, older, latest])
+
+        let restored = rig.evaluate().ledger
+        #expect(restored.map(\.day) == [older.day, yesterday.day, today])
+        #expect(restored.last?.ignoredRounds == latest.ignoredRounds)
+        #expect(restored.last?.activeRound?.confirmedPresenceSeconds == 0)
+        let pending = try #require(rig.advance(60).last?.ledger)
+        #expect(pending.last?.activeRound?.confirmedPresenceSeconds == 60)
+        #expect(rig.evaluate().ledger == pending)
+
+        rig.now = boundary.start(of: missing)
+        let rolledBack = rig.evaluate().ledger
+        #expect(rolledBack == [older, ReminderDayLedger(day: missing), yesterday, latest])
+        #expect(rig.evaluate().ledger == rolledBack)
+        #expect(restored.last?.activeRound?.confirmedPresenceSeconds == 0)
+        #expect(pending.last?.activeRound?.confirmedPresenceSeconds == 60)
+    }
+
     @Test("旧账本额度已满仍可弹窗，并保留历史记录")
     func legacyQuotaDoesNotBlock() throws {
         var rig = ReminderEngineHarness()

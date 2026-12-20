@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖 ReminderLedger 的持久值、ReminderPresence 的已确认区间与工作区日界。
- * [OUTPUT]: 扩展 ReminderEngine，恢复与导出每日账本；凭启动资格登记首启到达，重置失真的在场基线。
+ * [INPUT]: 依赖 ReminderLedger 的持久值、ReminderPresence 的已确认区间、共享日汇总与工作区日界。
+ * [OUTPUT]: 恢复时按统计日归并账本，求值时仅更新当前日。登记首启到达，重置失真的在场基线。
  * [POS]: 提醒状态机的检查点边界。仅转换值类型；父协调器经 WorkspaceState 提交后交付副作用。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -8,38 +8,42 @@ import Foundation
 
 extension ReminderEngine {
     /// 在第一次求值前调用。应用关闭期间不推断在场，恢复后从 now 继续累计。
-    mutating func restoreLedger(_ ledger: [ReminderDayLedger], snapshot: WorkspaceSnapshot, now: Date) {
+    mutating func restoreLedger(_ ledger: [ReminderDayLedger], snapshot: WorkspaceSnapshot, now: Date, focus: DayFocusTotals? = nil) {
         guard now.timeIntervalSinceReferenceDate.isFinite else { return }
         let boundary = DayBoundary(snapshot)
         let today = boundary.day(containing: now)
-        ledgerHistory = [:]
+        if ledger.indices.dropFirst().allSatisfy({ ledger[$0 - 1].day < ledger[$0].day }) {
+            ledgerHistory = ledger
+        } else {
+            let byDay = Dictionary(ledger.lazy.map { ($0.day, $0) }, uniquingKeysWith: { _, last in last })
+            ledgerHistory = byDay.values.sorted { $0.day < $1.day }
+        }
         days = [:]
-        for entry in ledger {
-            ledgerHistory[entry.day] = entry
+        for entry in ledgerHistory {
             days[boundary.start(of: entry.day)] = DayState(
                 statistics: ReminderStatistics(executedRounds: entry.executedRounds, ignoredRounds: entry.ignoredRounds),
                 startDismissed: entry.startDismissed, hasFocused: entry.hasFocused,
                 wrapUpAttempted: entry.wrapUpAttempted)
         }
-        currentDay = boundary.start(of: today)
-        if let currentDay, days[currentDay] == nil { days[currentDay] = DayState() }
+        let dayStart = boundary.start(of: today)
+        currentDay = dayStart
+        if days[dayStart] == nil { days[dayStart] = DayState() }
         statisticalDay = today
         configuration = Configuration(snapshot)
         lastEvaluatedAt = now
         startBaseline = now
-        facts = ReminderDayFacts(snapshot: snapshot, now: now)
+        facts = ReminderDayFacts(snapshot: snapshot, now: now, focus: focus)
         cachedSessions = snapshot.sessions
         cachedHiddenRecents = snapshot.hiddenRecentSessionIDs
         cachedCategories = snapshot.dailyGoal?.categoryIDs
-        let entry = ledgerHistory[today]
+        let entry = ledgerHistory.last { $0.day == today }
         round = entry?.activeRound.flatMap { restoreRound($0, now: now) }
         wrapUp = entry?.wrapUpRound.flatMap { restoreRound($0, now: now) }
         suppressedPause = entry?.ignoredPause.map { .pause($0.sessionID, $0.pausedAt) }
         snooze = nil
         if let entry, let seconds = entry.snoozedPresenceSeconds {
             let context = entry.snoozedPause.map { Context.pause($0.sessionID, $0.pausedAt) }
-                ?? snapshot.arrivals.filter { boundary.day(containing: $0.arrivedAt) == today }
-                    .map(\.arrivedAt).filter { $0 <= now }.min().map(Context.start)
+                ?? snapshot.firstArrival(since: dayStart, through: now).map { Context.start($0.arrivedAt) }
             if let context { snooze = Snooze(context: context, began: now, confirmedSeconds: seconds) }
         }
         if let saved = entry?.automaticPace,
@@ -60,20 +64,21 @@ extension ReminderEngine {
         guard now.timeIntervalSinceReferenceDate.isFinite, presence.state == .present else { return }
         let boundary = DayBoundary(snapshot)
         let day = boundary.day(containing: now)
-        guard (allowExistingLedger || ledgerHistory[day] == nil), emittedArrivals[day] == nil,
-              !snapshot.arrivals.contains(where: { boundary.day(containing: $0.arrivedAt) == day }),
+        guard (allowExistingLedger || !ledgerHistory.contains { $0.day == day }), emittedArrivals[day] == nil,
+              !snapshot.hasArrival(in: boundary.interval(of: day)),
               (allowExistingLedger || !ReminderDayFacts(snapshot: snapshot, now: now).hasConfirmedWork) else { return }
         presence.arrivals.append(now)
     }
 
     mutating func exportLedger() -> [ReminderDayLedger] {
         archiveCurrentLedger(endingDay: false)
-        return ledgerHistory.values.sorted { $0.day < $1.day }
+        return ledgerHistory
     }
 
     mutating func archiveCurrentLedger(endingDay: Bool) {
         guard let currentDay, let statisticalDay, let state = days[currentDay] else { return }
-        var entry = ledgerHistory[statisticalDay] ?? ReminderDayLedger(day: statisticalDay)
+        let index = ledgerHistory.lastIndex { $0.day == statisticalDay }
+        var entry = index.map { ledgerHistory[$0] } ?? ReminderDayLedger(day: statisticalDay)
         entry.executedRounds = state.statistics.executedRounds
         entry.ignoredRounds = state.statistics.ignoredRounds
         entry.startDismissed = state.startDismissed
@@ -96,7 +101,14 @@ extension ReminderEngine {
                 attention: cachedAutomaticThresholds.attention, critical: cachedAutomaticThresholds.critical,
                 isFallback: cachedAutomaticThresholds.isFallback)
         }
-        ledgerHistory[statisticalDay] = entry
+        if let index {
+            guard ledgerHistory[index] != entry else { return }
+            ledgerHistory[index] = entry
+        } else {
+            // 新日通常追加到末尾。时钟回拨或日界前移时也能插入历史中间。
+            let insertion = ledgerHistory.firstIndex { $0.day > statisticalDay } ?? ledgerHistory.endIndex
+            ledgerHistory.insert(entry, at: insertion)
+        }
     }
 
     /// 时钟或读数失真时保留已确认秒数，清除旧离场起点与未知区间。

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 L10n 的中英文文案、浮窗间距、计时状态、显示时钟、动作成功回调与 CategoryLabel 的分类色点。
- * [OUTPUT]: 提供原计时按钮与 MenuSessionActions；成功提交后才回报提醒动作。当前事项的分类名前带色点。
+ * [OUTPUT]: 提供原计时按钮与 MenuSessionActions；成功提交后才回报提醒动作。暂停时保留事项、分类、状态、时长与操作。
  * [POS]: 暂停与继续共用 Command-Shift-P；动作回报不要求集成方再次提交。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -29,9 +29,6 @@ struct CurrentSessionPanel: View {
                         .accessibilityLabel(L10n.text("本次累计专注", "Session focus time"))
                         .accessibilityValue(TimeMath.formatDuration(TimeMath.duration(of: session, at: now)))
                         .accessibilityIdentifier("session.duration")
-                    if session.status == .paused && !session.note.isEmpty {
-                        Text(session.note).font(.callout).foregroundStyle(.secondary).lineLimit(2)
-                    }
                     HStack(spacing: 20) {
                         if session.status == .running {
                             Button {

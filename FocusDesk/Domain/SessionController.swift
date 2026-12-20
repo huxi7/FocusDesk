@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 L10n、WorkspaceState、FocusClock 和时间不变量。
- * [OUTPUT]: 提供唯一串行计时入口及界面观察状态。
+ * [OUTPUT]: 提供串行计时入口与共享的今日投入和目标计入量。
  * [POS]: 与计划共用 WorkspaceState 保存边界；运行中只推进检查点的确认时刻。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -58,6 +58,10 @@ final class SessionController {
     @discardableResult
     func performAsync(_ action: () async throws -> Void) async -> Bool {
         await workspace.performAsync(action)
+    }
+
+    func todayTotals(at now: Date) -> (today: TimeInterval, goal: TimeInterval) {
+        workspace.focusTotals(at: now).totals(at: now)
     }
 
     func start(title: String, categoryID: UUID?) throws {

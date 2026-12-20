@@ -1,5 +1,5 @@
 /**
- * [INPUT]: L10n、依赖快照片段、每日目标、TimeMath 时长格式与 ReminderContract 的呈现值。
+ * [INPUT]: L10n、依赖快照片段、DayFocusTotals、TimeMath 时长格式与 ReminderContract 的呈现值。
  * [OUTPUT]: 提供日内贡献缓存、菜单栏事实与收工倒计时。关闭配速不切换菜单栏保底文案。
  * [POS]: 引擎的只读呈现层。开工预填跳过已从最近事项移除的记录。关闭片段缓存，开放片段按 now 延伸；不写计时记录。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -7,16 +7,14 @@
 import Foundation
 
 struct ReminderDayFacts: Sendable {
-    var closedTotal: TimeInterval = 0
-    var closedGoal: TimeInterval = 0
-    var open: [(start: Date, end: Date, included: Bool)] = []
+    private let focus: DayFocusTotals
     var active: SessionRecord?
     var latestTitle: String?
     var hasConfirmedWork = false
 
-    init(snapshot: WorkspaceSnapshot, now: Date) {
-        let boundary = DayBoundary(snapshot)
-        let interval = boundary.interval(containing: now)
+    init(snapshot: WorkspaceSnapshot, now: Date, focus: DayFocusTotals? = nil) {
+        self.focus = focus ?? DayFocusTotals(snapshot: snapshot, now: now)
+        let interval = self.focus.interval
         active = snapshot.sessions.first { $0.status != .ended }
         latestTitle = snapshot.sessions.lazy.filter {
             !snapshot.hiddenRecentSessionIDs.contains($0.id) && !$0.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -28,38 +26,20 @@ struct ReminderDayFacts: Sendable {
                     && ($0.endedAt ?? now) >= interval.start
                     && ($0.startedAt >= interval.start || ($0.endedAt ?? now) > interval.start)
             }) { hasConfirmedWork = true }
-            let included = snapshot.dailyGoal?.categoryIDs.map { ids in
-                session.categoryID.map(ids.contains) ?? false
-            } ?? true
-            var closed = session
-            closed.segments = session.segments.filter {
-                guard let end = $0.endedAt else { return false }
-                return end.timeIntervalSinceReferenceDate.isFinite && $0.startedAt.timeIntervalSinceReferenceDate.isFinite
-                    && end >= $0.startedAt
-            }
-            let seconds = TimeMath.contribution(of: closed, on: now, boundary: boundary, now: now)
-            closedTotal += seconds
-            if included { closedGoal += seconds }
-            for segment in session.segments where segment.endedAt == nil {
-                guard segment.startedAt.timeIntervalSinceReferenceDate.isFinite else { continue }
-                open.append((max(segment.startedAt, interval.start), interval.end, included))
-            }
+            if hasConfirmedWork { break }
         }
     }
 
     func totals(at now: Date) -> (today: TimeInterval, goal: TimeInterval) {
-        open.reduce((closedTotal, closedGoal)) { result, span in
-            let seconds = max(0, min(now, span.end).timeIntervalSince(span.start))
-            return (result.0 + seconds, result.1 + (span.included ? seconds : 0))
-        }
+        focus.totals(at: now)
     }
 
     static func pauseStart(_ session: SessionRecord) -> Date {
-        session.segments.compactMap(\.endedAt).max() ?? session.createdAt
+        session.segments.lazy.compactMap(\.endedAt).max() ?? session.createdAt
     }
 
     private static func latest(_ session: SessionRecord) -> Date {
-        session.segments.map { $0.endedAt ?? $0.startedAt }.max() ?? session.createdAt
+        session.segments.lazy.map { $0.endedAt ?? $0.startedAt }.max() ?? session.createdAt
     }
 }
 

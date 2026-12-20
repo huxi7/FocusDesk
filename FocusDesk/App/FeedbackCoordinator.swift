@@ -4,7 +4,7 @@
  * [OUTPUT]: 提供 FeedbackCoordinator：先登记账本再呈现达成庆祝；按规则呈现与收起日结束仪式；
  *           保存真实收束；提供不登记账本的庆祝试播。仪式试播期间暂停真实仪式求值。
  * [POS]: 正向反馈唯一的副作用边界，与 ReminderCoordinator 同构。规则留在 Domain，写入交回共享控制器。
- *        只面向协议，不认识任何宿主类型。运行与暂停的逐秒求值只读单日汇总；
+ *        只面向协议，不认识任何宿主类型。运行与暂停的逐秒求值复用当日目标计入量；
  *        全量历史只在空闲时与跨过目标的那一刻派生。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -141,7 +141,7 @@ final class FeedbackCoordinator {
         }
         let today = DayBoundary(snapshot).day(containing: now)
         let witness = UnmetWitness(day: today, targetSeconds: goal.targetSeconds, categoryIDs: goal.categoryIDs)
-        guard goal.duration(snapshot: snapshot, on: now, now: now) >= goal.targetSeconds else {
+        guard controller.todayTotals(at: now).goal >= goal.targetSeconds else {
             unmetWitness = witness
             return
         }

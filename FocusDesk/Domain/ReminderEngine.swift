@@ -1,7 +1,7 @@
 /**
- * [INPUT]: L10n、依赖工作区快照、注入时间、PresenceEvent、ReminderPace 分界与 ReminderAction 的稍后时长。
+ * [INPUT]: L10n、依赖工作区快照、DayFocusTotals、注入时间、PresenceEvent、ReminderPace 分界与 ReminderAction 的稍后时长。
  * [OUTPUT]: 提供 ReminderEngine、ReminderOutput 与 ReminderStatistics。输出菜单栏呈现、浮窗、撤回与到达提交意图。
- * [POS]: 提醒的纯值状态机。外壳执行副作用，WorkspaceState 提交记录；引擎从新快照确认业务动作；最近事项移除会刷新开工建议。
+ * [POS]: 提醒的纯值状态机。按实际到达时刻筛选统计日。外壳执行副作用，WorkspaceState 提交记录；最近事项移除会刷新开工建议。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -43,7 +43,8 @@ struct ReminderEngine: Sendable {
     private var shownPanel: ReminderPrompt?
     private var pendingActions: [UUID: ReminderAction] = [:]
     var pendingWithdrawals: Set<UUID> = []
-    var ledgerHistory: [CalendarDay: ReminderDayLedger] = [:]
+    /// 按统计日升序排列，每日一条。导出沿用数组的值语义。
+    var ledgerHistory: [ReminderDayLedger] = []
     var suppressedPause: Context?
     var snooze: Snooze?
     var startBaseline: Date?
@@ -78,7 +79,7 @@ struct ReminderEngine: Sendable {
     /// 普通计时提交不改变当日分界；导入或历史修正后由调用方显式失效。
     mutating func invalidateAutomaticThresholds() { paceKey = nil }
 
-    mutating func evaluate(snapshot: WorkspaceSnapshot, now: Date) -> ReminderOutput {
+    mutating func evaluate(snapshot: WorkspaceSnapshot, now: Date, focus: DayFocusTotals? = nil) -> ReminderOutput {
         guard now.timeIntervalSinceReferenceDate.isFinite else {
             return ReminderOutput(presentation: lastPresentation, ledger: exportLedger())
         }
@@ -133,11 +134,8 @@ struct ReminderEngine: Sendable {
         }
         var output = ReminderOutput(presentation: lastPresentation)
         confirmArrivals(snapshot: snapshot, boundary: boundary, now: now, output: &output)
-        let arrival = snapshot.arrivals.filter {
-            $0.arrivedAt.timeIntervalSinceReferenceDate.isFinite && $0.arrivedAt <= now
-                && boundary.day(containing: $0.arrivedAt) == day
-        }.min { $0.arrivedAt < $1.arrivedAt } ?? emittedArrivals[day]
-        refreshFacts(snapshot: snapshot, now: now)
+        let arrival = snapshot.firstArrival(since: dayStart, through: now) ?? emittedArrivals[day]
+        refreshFacts(snapshot: snapshot, now: now, focus: focus)
         refreshPace(snapshot: snapshot, now: now, day: day)
         guard let facts else { return output }
         let totals = facts.totals(at: now)
@@ -253,10 +251,7 @@ struct ReminderEngine: Sendable {
                                          output: inout ReminderOutput) {
         for date in presence.arrivals where date <= now {
             let day = boundary.day(containing: date)
-            guard !snapshot.arrivals.contains(where: {
-                $0.arrivedAt.timeIntervalSinceReferenceDate.isFinite
-                    && boundary.day(containing: $0.arrivedAt) == day
-            }), emittedArrivals[day] == nil else { continue }
+            guard emittedArrivals[day] == nil, !snapshot.hasArrival(in: boundary.interval(of: day)) else { continue }
             let arrival = ArrivalRecord(day: day, arrivedAt: date)
             emittedArrivals[day] = arrival
             output.arrivals.append(arrival)
@@ -264,7 +259,7 @@ struct ReminderEngine: Sendable {
         presence.arrivals.removeAll { $0 <= now }
     }
 
-    private mutating func refreshFacts(snapshot: WorkspaceSnapshot, now: Date) {
+    private mutating func refreshFacts(snapshot: WorkspaceSnapshot, now: Date, focus: DayFocusTotals?) {
         let categories = snapshot.dailyGoal?.categoryIDs
         guard facts == nil || cachedSessions != snapshot.sessions || cachedCategories != categories
                 || cachedHiddenRecents != snapshot.hiddenRecentSessionIDs else { return }
@@ -280,7 +275,7 @@ struct ReminderEngine: Sendable {
         cachedHiddenRecents = snapshot.hiddenRecentSessionIDs
         cachedSessions = snapshot.sessions
         cachedCategories = categories
-        facts = ReminderDayFacts(snapshot: snapshot, now: now)
+        facts = ReminderDayFacts(snapshot: snapshot, now: now, focus: focus)
         paceEvaluatedMinute = nil
     }
 
@@ -452,5 +447,21 @@ struct ReminderEngine: Sendable {
             goal = snapshot.dailyGoal
         }
 
+    }
+}
+
+extension WorkspaceSnapshot {
+    /// 切换时区或日界后，按实际时刻重归日。回拨时只采用已到达的事实。
+    func firstArrival(since dayStart: Date, through now: Date) -> ArrivalRecord? {
+        arrivals.lazy.filter {
+            $0.arrivedAt.timeIntervalSinceReferenceDate.isFinite && $0.arrivedAt >= dayStart && $0.arrivedAt <= now
+        }.min { $0.arrivedAt < $1.arrivedAt }
+    }
+
+    /// 登记时对整个统计日去重，保留时钟回拨前已确认的到达。
+    func hasArrival(in day: DateInterval) -> Bool {
+        arrivals.contains {
+            $0.arrivedAt.timeIntervalSinceReferenceDate.isFinite && $0.arrivedAt >= day.start && $0.arrivedAt < day.end
+        }
     }
 }

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 ReminderEngineHarness 的内存快照、在场事实与可控时间。
- * [OUTPUT]: 验证启动证明、重归统计日、离场静默与失败重试。
+ * [OUTPUT]: 验证启动证明、重归统计日、夏令时与回拨下的到达、离场静默与失败重试。
  * [POS]: 提醒边界验收。固定时间与系统事实，不调用真实系统服务。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -48,6 +48,40 @@ struct ReminderEngineBoundaryTests {
         rig.snapshot.timeZoneIdentifier = "Asia/Shanghai"
         #expect(rig.evaluate().arrivals.isEmpty)
         #expect(rig.snapshot.arrivals == [original])
+    }
+
+    @Test("重复小时按第一次日界取最早到达，下一日界不计入当日")
+    func arrivalWindowAcrossRepeatedHour() {
+        var rig = ReminderEngineHarness(at: "2026-11-01T09:15:00Z", paused: false)
+        rig.snapshot.timeZoneIdentifier = "America/Los_Angeles"
+        rig.snapshot.dayStartHour = 1
+        let boundary = DayBoundary(rig.snapshot)
+        let day = boundary.day(containing: rig.now)
+        let interval = boundary.interval(of: day)
+        let start = testDate("2026-11-01T08:00:00Z")
+        let next = testDate("2026-11-02T09:00:00Z")
+        rig.snapshot.arrivals = [
+            ArrivalRecord(day: day.adding(days: -1), arrivedAt: start.addingTimeInterval(-1)),
+            ArrivalRecord(day: day.adding(days: 1), arrivedAt: next)
+        ]
+        #expect(!rig.snapshot.hasArrival(in: interval))
+        rig.snapshot.arrivals.append(ArrivalRecord(day: day, arrivedAt: rig.now))
+        rig.snapshot.arrivals.append(ArrivalRecord(day: day.adding(days: -1), arrivedAt: start))
+        let result = rig.evaluate()
+        #expect(result.arrivals.isEmpty)
+        #expect(result.ledger.last?.activeRound?.contextAt == start)
+    }
+
+    @Test("回拨后当日已有到达阻止重复登记，直到原时刻才开启轮次")
+    func arrivalAfterRollback() {
+        var rig = ReminderEngineHarness(paused: false)
+        let later = rig.now.addingTimeInterval(60)
+        let day = DayBoundary(rig.snapshot).day(containing: later)
+        rig.snapshot.arrivals = [ArrivalRecord(day: day, arrivedAt: later)]
+        let before = rig.evaluate()
+        #expect(before.arrivals.isEmpty)
+        #expect(before.ledger.last?.activeRound == nil)
+        #expect(rig.advance(60).last?.ledger.last?.activeRound?.contextAt == later)
     }
 
     @Test("收工窗口离场不弹，窗口内返回按实际剩余时间提醒")
