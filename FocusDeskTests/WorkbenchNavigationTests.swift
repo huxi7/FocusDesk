@@ -1,16 +1,62 @@
 /**
- * [INPUT]: 依赖统一工作台导航、计划快照与固定时间。
- * [OUTPUT]: 验证浮窗与设置直达计划页编辑、跨页草稿保护及取消不写快照。
+ * [INPUT]: 依赖统一工作台导航、计划快照、固定时间与工作台离屏宿主。
+ * [OUTPUT]: 验证工具栏分段跨页选择、计划页编辑、草稿保护及取消不写快照。
  * [POS]: 覆盖单窗口整合后的入口契约；不打开真实用户窗口或数据库。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
-import Foundation
+import AppKit
 import Testing
 @testable import FocusDesk
 
 @Suite("工作台导航")
 @MainActor
 struct WorkbenchNavigationTests {
+    @Test("四页工具栏的分段脱离共享玻璃，页内选择和外部定位保持同步")
+    func toolbarSelectionOnEntry() async throws {
+        _ = NSApplication.shared
+        let workspace = try PreviewWorkspace()
+        let navigation = workspace.navigation
+        navigation.page = .plan
+        let directory = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let view = WorkbenchView(controller: workspace.controller, plan: workspace.plan,
+                                 backup: try BackupService(directory: directory), navigation: navigation)
+        let host = WorkbenchRenderingTests()
+        let (window, root) = host.host(view, size: NSSize(width: 780, height: 600), windowChrome: true)
+        defer { window.contentViewController = nil; window.close() }
+        try await host.settle(root)
+
+        let pages: [(WorkbenchPage, String, [String])] = [
+            (.categories, "category.section", CategorySection.allCases.map(\.title)),
+            (.settings, "settings.section", SettingsSection.allCases.map(\.title)),
+            (.preview, "preview.section", PreviewSection.allCases.map(\.title)),
+            (.overview, "review.period", ReviewPeriod.allCases.map(\.title))
+        ]
+        for (page, id, labels) in pages + pages {
+            navigation.page = page
+            try await host.settle(root)
+            let control = try host.narrowToolbarSegments(in: window, identifier: id)
+            #expect(!sequence(first: control as NSView, next: \.superview).contains { $0 is NSGlassEffectView },
+                    "工具栏分段使用静态背景，避免跨页时玻璃投影过渡")
+            #expect((0..<control.segmentCount).map { control.label(forSegment: $0) } == labels)
+            let index: Int? = switch page {
+            case .overview: ReviewPeriod.allCases.firstIndex(of: navigation.period)
+            case .categories: CategorySection.allCases.firstIndex(of: navigation.categorySection)
+            default: 0
+            }
+            #expect(control.selectedSegment == index)
+            guard page == .overview || page == .categories else { continue }
+            control.selectedSegment = labels.count - 1
+            control.sendAction(control.action, to: control.target)
+            if page == .overview { #expect(navigation.period == .lastWeek) }
+            else { #expect(navigation.categorySection == .recentItems) }
+        }
+        navigation.period = .thisWeek
+        try await host.settle(root)
+        let control = try host.narrowToolbarSegments(in: window, identifier: "review.period")
+        #expect(control.selectedSegment == 1)
+    }
+
     @Test("设置跳到计划页编辑目标；草稿存在时不能回到设置")
     func settingsGoalEditorOpensPlan() {
         let navigation = WorkbenchNavigation()

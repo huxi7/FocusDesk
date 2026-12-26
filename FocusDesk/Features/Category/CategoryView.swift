@@ -2,6 +2,7 @@
  * [INPUT]: 依赖 L10n、SessionController 的快照与分类动作、CategoryRows 与 CategoryUsage 的派生、
  *          SessionTimeView 的节流时钟、CategoryDot、FocusDesign 与 WorkbenchNavigation 的编辑保护。
  *          ViewState 复用系统 State。
+ *          依赖 ToolbarSegments 显示分类与最近事项。
  * [OUTPUT]: 提供工作台分类与最近事项的分段管理。
  * [POS]: Category 的唯一页面，只渲染 CategoryRows。累计投入在后台按 Stamp 派生，凭据不变不重算。
  *        活动行与归档行共用一个网格的列宽。弹层挂在时钟刷新点之外，计时状态切换不丢草稿。
@@ -38,14 +39,8 @@ struct CategoryView: View {
         }
         .accessibilityIdentifier("category.content")
         .toolbar {
-            ToolbarItem(id: "category.section", placement: .principal) {
-                Picker(L10n.text("管理内容", "Manage"), selection: $navigation.categorySection) {
-                    ForEach(CategorySection.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented).labelsHidden()
-                .disabled(draft != nil)
-                .accessibilityIdentifier("category.section")
-            }
+            ToolbarSegments(id: "category.section", label: L10n.text("管理内容", "Manage"),
+                            selection: $navigation.categorySection, title: \.title, disabled: draft != nil)
         }
         .onChange(of: draft != nil, initial: true) { _, presented in
             navigation.isPagePresenting = presented

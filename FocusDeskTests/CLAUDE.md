@@ -34,7 +34,7 @@ ReviewInsightsTests.swift: 验证事项聚合、日时间轴、小时交集、�
 ReviewPerformanceTests.swift: 验证原生侧栏身份与窗口边界。窗口固定在所有显示器外，不激活应用。Release 连续缩放覆盖概览、预览与设置，布局 P95 必须低于一帧 16.7 毫秒。
 WorkbenchRenderingTests.swift: 检查工作台、设置与界面预览。验证窄窗分段、示例偏好跨页保留、行内失败和参数占位。
 InterfacePreviewTests.swift: 验证预览开关关闭时拒绝入口、自用开关开启预览、内存示例隔离与编辑保护反馈。
-WorkbenchNavigationTests.swift: 验证浮窗与设置直达计划页编辑、已有草稿保护和取消不写快照。
+WorkbenchNavigationTests.swift: 验证四页工具栏分段的静态背景、跨页回显、计划页编辑与草稿保护。
 CategoryViewTests.swift: 验证分类新建配色、归档与恢复、空分类删除、有记录拒绝删除且错误可见、改色、累计窗口边界与刷新凭据。
 PlanPersistenceTests.swift: 验证 V1–V4 到 V5 的原子迁移与分类补色、DDL 与完整快照校验回滚、计划和账本往返。
 BackupTests.swift: 分级轮换、轮换时机、等价不重写、检查点不触发、写盘故障和手动导出；显式启用一年规模基准。

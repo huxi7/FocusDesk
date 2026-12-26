@@ -1,7 +1,7 @@
 # Settings/
 > L2 | 父级: ../CLAUDE.md
 
-SettingsView.swift: 设置页外壳。工具栏分段控件切换显示、提醒、时间、数据；持有保存入口与备份动作，导入确认期间锁定页面。
+SettingsView.swift: 设置页外壳。ToolbarSegments 切换显示、提醒、时间、数据；持有保存入口与备份动作，导入确认期间锁定页面。
 SettingsForm.swift: 绑定界面语言与其他偏好。按字段提交并记录失败，偏好绑定始终回读快照；失败文案归属字段行。
 SettingsControls.swift: 提供滚动页、组合标签字段行、开关与可选步进的数字输入。数值回车或失焦后提交。
 AppPreferencesCard.swift: 通用卡片切换界面语言和登录时打开。隔离预览只显示语言。

@@ -1,6 +1,7 @@
 /**
  * [INPUT]: 依赖 L10n、Clipboard、工作台导航、窗口工具栏密度、时间轴、详情、计时控制器与 DayBoundary 的补记默认时段。
  *          ViewState 复用系统 State，避开 SDK 27 同名宏。
+ *          依赖 ToolbarSegments 显示回顾时段。
  * [OUTPUT]: 提供概览与按日时间轴；组合全部编辑弹层的导航锁。
  * [POS]: 嵌入 WorkbenchView；备注与记录草稿共用页面导航保护。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -29,15 +30,8 @@ struct HistoryView: View {
         reviewContent
         .toolbar {
             if navigation.page == .overview {
-                ToolbarItem(id: "review.period", placement: .principal) {
-                    Picker(L10n.text("回顾时段", "Date range"), selection: $navigation.period) {
-                        ForEach(ReviewPeriod.allCases) { period in
-                            Text(period.title).tag(period)
-                        }
-                    }
-                    .pickerStyle(.segmented).labelsHidden().disabled(isPresenting)
-                    .accessibilityIdentifier("review.period")
-                }
+                ToolbarSegments(id: "review.period", label: L10n.text("回顾时段", "Date range"),
+                                selection: $navigation.period, title: \.title, disabled: isPresenting)
             } else {
                 ReviewDateNavigator(controller: controller, navigation: navigation, compact: compactToolbar, disabled: isPresenting)
             }

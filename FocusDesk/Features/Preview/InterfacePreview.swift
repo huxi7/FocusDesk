@@ -1,6 +1,7 @@
 /**
  * [INPUT]: 依赖 AppLanguage、L10n、PreviewWorkspace、MenuBarSettings、AppPreferencesCard 与 AboutSettingsCard。
  *          复用暂停目标行、计划页、概览、时间轴、编辑表单与反馈试播组件。
+ *          ToolbarSegments 显示预览分区。
  * [OUTPUT]: 提供工具栏分段与六个预览页。页内复用最近事项管理、真实表单、概览、设置与试播宿主。
  * [POS]: 工作台内的开发入口。只载入所选分区；内容、宽度、外观与内存工作区由各分区共用。
  *        切换分区回到页首。编辑弹层出现时锁定分区。应用语言改变时重建示例。
@@ -84,14 +85,8 @@ struct InterfacePreviewView: View {
             .onChange(of: section) { _, _ in proxy.scrollTo("preview.top", anchor: .top) }
         }
         .toolbar {
-            ToolbarItem(id: "preview.section", placement: .principal) {
-                Picker(L10n.text("预览分区", "Preview section"), selection: $section) {
-                    ForEach(PreviewSection.allCases) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented).labelsHidden()
-                .disabled(presenting)
-                .accessibilityIdentifier("preview.section")
-            }
+            ToolbarSegments(id: "preview.section", label: L10n.text("预览分区", "Preview section"),
+                            selection: $section, title: \.title, disabled: presenting)
         }
         .preferredColorScheme(appearance.scheme)
         .task { if workspace == nil { reload() } }

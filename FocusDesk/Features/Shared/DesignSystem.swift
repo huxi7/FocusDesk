@@ -1,9 +1,11 @@
 /**
- * [INPUT]: L10n、依赖系统语义颜色、字体、原生 GroupBox 与 SwiftUI 布局。
+ * [INPUT]: 依赖 L10n、系统语义颜色、字体、GroupBox、SwiftUI 布局与 NSSegmentedControl。
  * [OUTPUT]: 提供共享边距、字体与达成小卡令牌。EditorRow 对齐自定义标签与原生控件。
+ *           ToolbarSegments 为概览、分类、设置与界面预览提供静态底色的原生分段。
  * [POS]: 工作台与设置共用卡片；浮窗四边外边距共用 16 点常量。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
+import AppKit
 import SwiftUI
 
 enum FocusDesign {
@@ -199,6 +201,89 @@ struct RowDisclosureStyle: DisclosureGroupStyle {
             .buttonStyle(.plain)
             .accessibilityValue(configuration.isExpanded ? L10n.text("已展开", "Expanded") : L10n.text("已折叠", "Collapsed"))
             if configuration.isExpanded { configuration.content }
+        }
+    }
+}
+
+struct ToolbarSegments<Selection: CaseIterable & Equatable>: ToolbarContent {
+    let id: String
+    let label: String
+    @Binding var selection: Selection
+    let title: KeyPath<Selection, String>
+    var disabled = false
+
+    var body: some ToolbarContent {
+        ToolbarItem(id: id, placement: .principal) {
+            ToolbarSegmentPicker(selection: $selection, title: title)
+                .disabled(disabled)
+                .background(.background.secondary, in: Capsule())
+                .overlay { Capsule().strokeBorder(.separator, lineWidth: 0.5) }
+                .accessibilityLabel(label)
+                .accessibilityIdentifier(id)
+        }
+        .sharedBackgroundVisibility(.hidden)
+    }
+}
+
+/// 挂入窗口后再填充分段，首帧就采用工具栏的尺寸与选中位置。
+private struct ToolbarSegmentPicker<Selection: CaseIterable & Equatable>: NSViewRepresentable {
+    @Binding var selection: Selection
+    let title: KeyPath<Selection, String>
+
+    func makeNSView(context: Context) -> Control { Control() }
+
+    func updateNSView(_ control: Control, context: Context) {
+        control.isEnabled = context.environment.isEnabled
+        control.picker = self
+    }
+
+    final class Control: NSSegmentedControl {
+        private let options = Array(Selection.allCases)
+        var picker: ToolbarSegmentPicker? {
+            didSet { synchronize() }
+        }
+
+        // 工具栏在接入窗口前就会请求尺寸。测量与显示分离，避免提前触发选中动画。
+        private var initialSize: NSSize?
+        override var intrinsicContentSize: NSSize {
+            guard window == nil, let picker else { return super.intrinsicContentSize }
+            if let initialSize { return initialSize }
+            let sizing = NSSegmentedControl(labels: options.map { $0[keyPath: picker.title] },
+                                            trackingMode: .selectOne, target: nil, action: nil)
+            sizing.controlSize = .extraLarge
+            sizing.segmentDistribution = .fillEqually
+            let size = sizing.intrinsicContentSize
+            initialSize = size
+            return size
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard window != nil else { return }
+            initialSize = nil
+            controlSize = .extraLarge
+            segmentDistribution = .fillEqually
+            target = self
+            action = #selector(selectOption)
+            synchronize()
+            invalidateIntrinsicContentSize()
+        }
+
+        private func synchronize() {
+            guard window != nil, let picker else { return }
+            if segmentCount != options.count { segmentCount = options.count }
+            for (index, option) in options.enumerated() {
+                let title = option[keyPath: picker.title]
+                if label(forSegment: index) != title { setLabel(title, forSegment: index) }
+            }
+            if let index = options.firstIndex(of: picker.selection), selectedSegment != index {
+                selectedSegment = index
+            }
+        }
+
+        @objc private func selectOption() {
+            guard options.indices.contains(selectedSegment) else { return }
+            picker?.selection = options[selectedSegment]
         }
     }
 }

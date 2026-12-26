@@ -1,6 +1,7 @@
 /**
  * [INPUT]: 依赖 L10n、四个分区视图、SettingsForm、BackupTransfer、ImportReview、工作台导航与 LoginItemSetting。
  *          ViewState 复用系统 State，避开 SDK 27 同名宏。
+ *          ToolbarSegments 显示设置分区。
  * [OUTPUT]: 提供设置分区 SettingsSection 与设置页 SettingsView：工具栏分段控件切换显示、提醒、时间、数据。
  * [POS]: 工作台的设置页外壳。只持有当前分区、保存入口与备份动作；字段由各分区视图呈现。
  *        每个分区是独立滚动页。切换分区清除行内失败；导入确认期间锁定工作台页面。
@@ -56,13 +57,8 @@ struct SettingsView: View {
         }
         .groupBoxStyle(FocusGroupBoxStyle())
         .toolbar {
-            ToolbarItem(id: "settings.section", placement: .principal) {
-                Picker(L10n.text("设置分区", "Settings sections"), selection: $section) {
-                    ForEach(SettingsSection.allCases) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented).labelsHidden()
-                .accessibilityIdentifier("settings.section")
-            }
+            ToolbarSegments(id: "settings.section", label: L10n.text("设置分区", "Settings sections"),
+                            selection: $section, title: \.title)
         }
         .onChange(of: section) { _, _ in form.clearFailures() }
         // 用户可能在系统设置中改过登录项：出现和重新激活时回读。

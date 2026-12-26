@@ -1,7 +1,7 @@
 # Category/
 > L2 | 父级: ../CLAUDE.md
 
-CategoryView.swift: 工具栏按当前语言显示分类与最近事项。分类网格共用活动行与归档行的列宽，累计投入在后台派生。
+CategoryView.swift: ToolbarSegments 按当前语言显示分类与最近事项。分类网格共用活动行与归档行的列宽，累计投入在后台派生。
 RecentItemsView.swift: 按当前语言显示最近事项操作。清空确认保留任务数。
 CategoryRows.swift: CategoryUsage 在后台一次派生全部与近 30 日投入。Stamp 标识输入。CategoryRows 按名称排序并标记记录引用。
 CategoryEditor.swift: 新建与编辑共用的 EditorSheet 弹层；草稿 CategoryDraft 自己提交，附十个色点的双语名称。

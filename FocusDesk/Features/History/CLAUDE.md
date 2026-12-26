@@ -1,7 +1,7 @@
 # History/
 > L2 | 父级: ../CLAUDE.md
 
-HistoryView.swift: 组合概览与单日时间轴。通过 Clipboard 复制当天摘要。统一备注、编辑、删除和恢复的导航锁。
+HistoryView.swift: 组合概览与单日时间轴。概览用 ToolbarSegments 选择回顾时段。通过 Clipboard 复制当天摘要。统一备注、编辑、删除和恢复的导航锁。
 ReviewDayTimeline.swift: 按所选统计日显示到达 HH:mm、累计与片段；到达事实不随分类筛选隐藏。每行分类名前带分类色点。
 ReviewRecordsSplit.swift: 内容宽度达到 680 点时并列；窄窗优先时间轴，详情可返回。
 ReviewDateNavigator.swift: 居中翻日与月历；编辑期间禁用日期切换。月历按所点公历日期换算统计日。
