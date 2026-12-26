@@ -1,39 +1,110 @@
 /**
- * [INPUT]: L10n、依赖控制器保存边界、用户草稿、快照校验与 DayBoundary 的日界范围。
- * [OUTPUT]: 提供记录修正、删除及对应最近事项标记清理、分类与颜色、日界、提醒偏好、首件事项、到达、提醒账本、仪式账本与替换恢复。
- * [POS]: 每次从当前快照经 WorkspaceState 提交；保存失败不发布。日界变化按原时刻归日并取每日最早到达。
- *        备注核对字段基线；恢复核对完整保护基线，成功后发布工作区替换标识。
+ * [INPUT]: 依赖 L10n、记录基线与草稿、计时控制器、快照校验和 DayBoundary。
+ * [OUTPUT]: 提供计时中改名与改分类、记录补记与修正、删除与最近事项标记清理。
+ *           提交分类、日界、提醒、到达、仪式账本与工作区恢复。
+ * [POS]: 浮窗和备注核对单个字段。整条修正与删除核对载入时的记录。
+ *        WorkspaceState 只发布成功提交的快照。恢复成功后发布工作区替换标识。
  *        账本合并到达后一起落盘；新增到达刷新备份，纯账本只保存检查点。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
 
 extension SessionController {
-    func saveSession(id: UUID?, draft: SessionDraft) throws {
+    func updateCurrentTitle(id: UUID, title: String, expectedTitle: String) throws {
+        try updateCurrentSession(id: id) { session in
+            guard session.title == expectedTitle else {
+                throw FocusDeskError.invalid(L10n.text("事项名称已更改，请重新编辑。", "The task name changed. Edit it again."))
+            }
+            session.title = try validateTitle(title)
+        }
+    }
+
+    func updateCurrentCategory(id: UUID, categoryID: UUID?, expectedCategoryID: UUID?) throws {
+        try updateCurrentSession(id: id) { session in
+            guard session.categoryID == expectedCategoryID else {
+                throw FocusDeskError.invalid(L10n.text("事项分类已更改，请重新选择。", "The category changed. Choose it again."))
+            }
+            try validateEditedCategory(categoryID, keeping: session.categoryID)
+            session.categoryID = categoryID
+        }
+    }
+
+    /// 单字段编辑从最新记录出发，保留计时片段、备注与恢复检查点。
+    private func updateCurrentSession(id: UUID, edit: (inout SessionRecord) throws -> Void) throws {
         try requireResolved()
         let reading = try checkedReading()
-        let title = try validateTitle(draft.title)
-        try validateCategory(draft.categoryID)
+        let index = try activeIndex(in: snapshot)
+        var session = snapshot.sessions[index]
+        guard session.id == id else {
+            throw FocusDeskError.invalid(L10n.text("当前事项已切换，请重新编辑。", "The active task changed. Edit it again."))
+        }
+        try edit(&session)
+        guard session != snapshot.sessions[index] else { return }
+        session.updatedAt = reading.wall
+        session.isEdited = true
         var next = snapshot
-        let existing = id.flatMap { id in next.sessions.first { $0.id == id } }
-        if id != nil && existing == nil { throw FocusDeskError.invalid(L10n.text("记录已不存在。", "This record no longer exists.")) }
-        guard existing?.status != .running else { throw FocusDeskError.invalid(L10n.text("请先暂停，再修改当前记录。", "Pause before editing this session.")) }
-        guard !draft.ranges.isEmpty || existing != nil else { throw FocusDeskError.invalid(L10n.text("补记至少需要一个专注片段。", "Add at least one focus interval.")) }
+        next.sessions[index] = session
+        try commit(next, at: reading)
+    }
+
+    /// 已归档分类保留原归属，新选择只接受可用分类。
+    private func validateEditedCategory(_ id: UUID?, keeping original: UUID?) throws {
+        guard let id, id != original else { return }
+        guard snapshot.categories.contains(where: { $0.id == id && !$0.isArchived }) else {
+            throw FocusDeskError.invalid(L10n.text("所选分类已不可用，请重新选择。", "This category is no longer available. Choose another."))
+        }
+    }
+
+    private func sessionIndex(matching expected: SessionRecord) throws -> Int {
+        guard let index = snapshot.sessions.firstIndex(where: { $0.id == expected.id }) else {
+            throw FocusDeskError.invalid(L10n.text("记录已不存在。", "This record no longer exists."))
+        }
+        guard snapshot.sessions[index] == expected else {
+            throw FocusDeskError.invalid(L10n.text("记录已更改，请重新载入后再操作。", "This session changed. Reload it before continuing."))
+        }
+        return index
+    }
+
+    func saveSession(expected: SessionRecord?, draft: SessionDraft) throws {
+        try requireResolved()
+        let reading = try checkedReading()
+        let index = try expected.map { try sessionIndex(matching: $0) }
+        guard expected?.status != .running else { throw FocusDeskError.invalid(L10n.text("请先暂停，再修改专注片段。", "Pause before editing focus intervals.")) }
+        let title = try validateTitle(draft.title)
+        try validateEditedCategory(draft.categoryID, keeping: expected?.categoryID)
+        guard !draft.ranges.isEmpty || expected != nil else { throw FocusDeskError.invalid(L10n.text("补记至少需要一个专注片段。", "Add at least one focus interval.")) }
         for range in draft.ranges {
             guard range.start < range.end else { throw FocusDeskError.invalid(L10n.text("结束时间必须晚于开始时间。", "The end time must be later than the start time.")) }
             guard range.end <= reading.wall else { throw FocusDeskError.invalid(L10n.text("不能记录未来的时间。", "You can’t log time in the future.")) }
         }
-        let sessionID = existing?.id ?? UUID()
-        var edited = SessionRecord(id: sessionID, title: title, categoryID: draft.categoryID,
-            note: draft.note, status: existing?.status ?? .ended,
-            createdAt: existing?.createdAt ?? draft.ranges.map(\.start).min() ?? reading.wall,
-            endedAt: existing?.status == .paused ? nil : draft.ranges.map(\.end).max() ?? reading.wall,
-            updatedAt: reading.wall, source: existing?.source ?? .manual, isEdited: existing != nil)
-        edited.segments = draft.ranges.sorted { $0.start < $1.start }.map { range in
-            SegmentRecord(sessionID: sessionID, startedAt: range.start, endedAt: range.end,
-                source: existing?.source ?? .manual, isEdited: existing != nil)
+        let sessionID = expected?.id ?? UUID()
+        let original = Dictionary(uniqueKeysWithValues: (expected?.segments ?? []).map { ($0.id, $0) })
+        let segments = draft.ranges.sorted { $0.start < $1.start }.map { range -> SegmentRecord in
+            guard var segment = original[range.id] else {
+                return SegmentRecord(id: range.id, sessionID: sessionID, startedAt: range.start,
+                                     endedAt: range.end, source: .manual, isEdited: expected != nil)
+            }
+            if segment.startedAt != range.start || segment.endedAt != range.end {
+                segment.startedAt = range.start
+                segment.endedAt = range.end
+                segment.isEdited = true
+            }
+            return segment
         }
-        if let index = next.sessions.firstIndex(where: { $0.id == sessionID }) { next.sessions[index] = edited }
+        var edited = expected ?? SessionRecord(id: sessionID, title: title, categoryID: draft.categoryID,
+            status: .ended, createdAt: segments.first?.startedAt ?? reading.wall, updatedAt: reading.wall, source: .manual)
+        edited.title = title
+        edited.categoryID = draft.categoryID
+        edited.note = draft.note
+        if segments != edited.segments {
+            edited.segments = segments
+            if edited.status == .ended { edited.endedAt = segments.last?.endedAt ?? reading.wall }
+        }
+        guard edited != expected else { return }
+        edited.updatedAt = reading.wall
+        edited.isEdited = expected != nil
+        var next = snapshot
+        if let index { next.sessions[index] = edited }
         else { next.sessions.append(edited) }
         try commit(next, at: reading)
     }
@@ -50,14 +121,14 @@ extension SessionController {
         try commit(next, at: reading)
     }
 
-    func deleteSession(id: UUID) throws {
+    func deleteSession(expected: SessionRecord) throws {
         try requireResolved()
-        guard let session = snapshot.sessions.first(where: { $0.id == id }) else { return }
-        guard session.status != .running else { throw FocusDeskError.invalid(L10n.text("请先暂停，再删除当前记录。", "Pause before deleting this session.")) }
+        let index = try sessionIndex(matching: expected)
+        guard expected.status != .running else { throw FocusDeskError.invalid(L10n.text("请先暂停，再删除当前记录。", "Pause before deleting this session.")) }
         var next = snapshot
-        next.sessions.removeAll { $0.id == id }
-        next.hiddenRecentSessionIDs.remove(id)
-        if next.recovery?.sessionID == id { next.recovery = nil }
+        next.sessions.remove(at: index)
+        next.hiddenRecentSessionIDs.remove(expected.id)
+        if next.recovery?.sessionID == expected.id { next.recovery = nil }
         try commit(next, at: try checkedReading())
     }
 

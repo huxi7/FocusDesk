@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖工作区片段、ReviewSummary 日期与 DayBoundary 的统计日区间。
+ * [INPUT]: 依赖工作区片段、ReviewSummary 日期、ReviewFilter 分类范围与 DayBoundary 的统计日区间。
  * [OUTPUT]: 提供同期、片段、聚合事项、峰值小时和任意统计日时间带。
  * [POS]: 只读派生层；关闭片段保留事实，开放片段截至 now。片段按日界拆分，峰值小时仍按真实钟点。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -43,7 +43,8 @@ struct ReviewInsights {
         let calendar = boundary.calendar
         let days = summary.days.map { boundary.interval(containing: $0.date) }
             .sorted { $0.start < $1.start }
-        let dailySpans = Self.spans(snapshot: snapshot, days: days, filter: filter, now: now)
+        let includes = filter.categoryPredicate(in: snapshot)
+        let dailySpans = Self.spans(snapshot: snapshot, days: days, includes: includes, now: now)
         let lengths = Dictionary(grouping: dailySpans, by: \.id.segment).values.map { spans in
             spans.reduce(0) { $0 + $1.end.timeIntervalSince($1.start) }
         }
@@ -59,7 +60,7 @@ struct ReviewInsights {
         let previousStart = boundary.start(of: boundary.day(containing: start).adding(days: -7))
         // 截止时刻按当地钟点回退七天，与本期对齐到同一时刻。
         let previousEnd = calendar.date(byAdding: .day, value: -7, to: end) ?? end
-        previousTotal = snapshot.sessions.filter { filter.includes($0.categoryID) }.reduce(0) { total, session in
+        previousTotal = snapshot.sessions.filter { includes($0.categoryID) }.reduce(0) { total, session in
             total + session.segments.reduce(0) { subtotal, segment in
                 let lower = max(segment.startedAt, previousStart)
                 let upper = min(segment.endedAt ?? now, previousEnd)
@@ -79,15 +80,16 @@ struct ReviewInsights {
     }
 
     static func spans(snapshot: WorkspaceSnapshot, on date: Date, filter: ReviewFilter, now: Date) -> [ReviewFocusSpan] {
-        spans(snapshot: snapshot, days: [DayBoundary(snapshot).interval(containing: date)], filter: filter, now: now)
+        spans(snapshot: snapshot, days: [DayBoundary(snapshot).interval(containing: date)],
+              includes: filter.categoryPredicate(in: snapshot), now: now)
     }
 
     // MARK: - 日期交集
 
-    private static func spans(snapshot: WorkspaceSnapshot, days: [DateInterval], filter: ReviewFilter,
+    private static func spans(snapshot: WorkspaceSnapshot, days: [DateInterval], includes: (UUID?) -> Bool,
                               now: Date) -> [ReviewFocusSpan] {
         var result: [ReviewFocusSpan] = []
-        for session in snapshot.sessions where filter.includes(session.categoryID) {
+        for session in snapshot.sessions where includes(session.categoryID) {
             for segment in session.segments {
                 let recordedEnd = segment.endedAt ?? now
                 for day in days {

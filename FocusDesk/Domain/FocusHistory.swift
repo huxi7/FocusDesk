@@ -1,10 +1,10 @@
 /**
  * [INPUT]: 依赖 DayBoundary 的统计日区间、每日目标的范围与阈值、完整快照的片段。
- * [OUTPUT]: 提供衡量尺子 FocusYardstick、档位 FocusDayLevel 与全量逐日历史 FocusHistory；
+ * [OUTPUT]: 提供目标分类范围、衡量尺子 FocusYardstick、档位 FocusDayLevel 与全量逐日历史 FocusHistory；
  *           由历史派生档位、保底判断、连续天数与单日名次。
- * [POS]: 正向反馈的唯一派生入口。日结束仪式与达成庆祝共用同一份历史；概览只向尺子取可比目标。
+ * [POS]: 正向反馈的唯一派生入口。日结束仪式与达成庆祝共用同一份历史。回顾按尺子筛选分类和匹配目标线。
  *        只读取片段，不存重复累计。逐日总量与 TimeMath.summary 同一口径。
- *        历史日一律按当前目标衡量；目标没有历史版本，界面不得写成“历史达标天数”。
+ *        各统计日均按当前目标衡量。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import Foundation
@@ -36,6 +36,8 @@ struct FocusYardstick: Equatable, Sendable {
     let categoryIDs: Set<UUID>?
     /// 目标启用时才有菜单栏目标环与达成庆祝。
     let isGoalEnabled: Bool
+    /// 回顾菜单只为启用且指定分类的目标提供独立入口。
+    var activeCategoryIDs: Set<UUID>? { isGoalEnabled ? categoryIDs : nil }
 
     init(_ snapshot: WorkspaceSnapshot) {
         let goal = snapshot.dailyGoal ?? DailyGoal()
@@ -63,6 +65,7 @@ struct FocusYardstick: Equatable, Sendable {
         guard isGoalEnabled else { return nil }
         switch filter {
         case .all: return categoryIDs == nil ? targetSeconds : nil
+        case .dailyGoal: return targetSeconds
         case .uncategorized: return nil
         case .category(let id): return categoryIDs == [id] ? targetSeconds : nil
         }

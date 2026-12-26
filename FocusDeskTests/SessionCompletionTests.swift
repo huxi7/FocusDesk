@@ -63,7 +63,8 @@ struct SessionCompletionTests {
             #expect(completion.note == "浮窗中的旧草稿")
             rig.store.failSaves = false
         }
-        try rig.controller.saveSession(id: id, draft: SessionDraft(
+        let ended = try #require(rig.controller.snapshot.sessions.first)
+        try rig.controller.saveSession(expected: ended, draft: SessionDraft(
             title: "工作台修正的标题", categoryID: nil, note: "工作台新备注",
             ranges: [TimeRange(start: session.createdAt, end: rig.clock.read().wall)]))
         let saved = rig.store.snapshot
@@ -136,7 +137,8 @@ struct SessionCompletionTests {
         completion.show(session)
         completion.beginEditing()
         completion.note = "仍需保留的草稿"
-        try rig.controller.deleteSession(id: session.id)
+        let ended = try #require(rig.controller.snapshot.sessions.first)
+        try rig.controller.deleteSession(expected: ended)
         let saved = rig.store.snapshot
         let attempts = rig.store.saveAttempts
         completion.save(using: rig.controller)

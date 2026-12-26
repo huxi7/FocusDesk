@@ -2,7 +2,7 @@
  * [INPUT]: 依赖 AppLanguage、L10n、PreviewWorkspace、MenuBarSettings、AppPreferencesCard 与 AboutSettingsCard。
  *          复用暂停目标行、计划页、概览、时间轴、编辑表单与反馈试播组件。
  *          ToolbarSegments 显示预览分区。
- * [OUTPUT]: 提供工具栏分段与六个预览页。页内复用最近事项管理、真实表单、概览、设置与试播宿主。
+ * [OUTPUT]: 提供工具栏分段与六个预览页。记录区用旧副本展示编辑冲突与重载。
  * [POS]: 工作台内的开发入口。只载入所选分区；内容、宽度、外观与内存工作区由各分区共用。
  *        切换分区回到页首。编辑弹层出现时锁定分区。应用语言改变时重建示例。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
@@ -290,6 +290,13 @@ private struct PreviewGallery: View {
                         .accessibilityIdentifier("preview.addRecord")
                     Button(L10n.text("编辑记录", "Edit session")) { if let sampleSession { editor = .session(sampleSession) } }
                         .disabled(sampleSession == nil)
+                    Button(L10n.text("编辑冲突", "Edit conflict")) {
+                        guard var previous = sampleSession else { return }
+                        previous.title += L10n.text("（旧草稿）", " (earlier draft)")
+                        editor = .session(previous)
+                    }
+                    .disabled(sampleSession == nil)
+                    .accessibilityIdentifier("preview.editConflict")
                     Button(L10n.text("编辑备注", "Edit note")) { if let sampleSession { editor = .note(sampleSession) } }
                         .disabled(sampleSession == nil)
                     let showError = workspace.controller.errorMessage == nil

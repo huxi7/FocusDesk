@@ -2,8 +2,8 @@
  * [INPUT]: 依赖 L10n、Clipboard、工作台导航、窗口工具栏密度、时间轴、详情、计时控制器与 DayBoundary 的补记默认时段。
  *          ViewState 复用系统 State，避开 SDK 27 同名宏。
  *          依赖 ToolbarSegments 显示回顾时段。
- * [OUTPUT]: 提供概览与按日时间轴；组合全部编辑弹层的导航锁。
- * [POS]: 嵌入 WorkbenchView；备注与记录草稿共用页面导航保护。
+ * [OUTPUT]: 提供共用目标与分类筛选的概览、按日时间轴与复制摘要。组合编辑弹层的导航锁。
+ * [POS]: 嵌入 WorkbenchView。编辑和删除保留操作开始时的记录，备注关闭后再按筛选切换详情。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
 import SwiftUI
@@ -64,7 +64,7 @@ struct HistoryView: View {
         .alert(L10n.text("删除这条记录？", "Delete this session?"), isPresented: Binding(get: { pendingDeletion != nil }, set: { if !$0 { pendingDeletion = nil } }), presenting: pendingDeletion) { session in
             Button(L10n.text("取消", "Cancel"), role: .cancel) { pendingDeletion = nil }
             Button(L10n.text("删除记录", "Delete session"), role: .destructive) {
-                if controller.perform({ try controller.deleteSession(id: session.id) }) { navigation.selectedSessionID = nil }
+                if controller.perform({ try controller.deleteSession(expected: session) }) { navigation.selectedSessionID = nil }
                 pendingDeletion = nil
             }
         } message: { session in Text(L10n.text("“\(session.title)”及其全部专注片段将被删除。", "“\(session.title)” and all its focus intervals will be deleted.")) }
@@ -81,10 +81,21 @@ struct HistoryView: View {
         }
         .onChange(of: navigation.selectedSessionID) { _, id in if id == nil { validateSelection() } }
         .onChange(of: controller.snapshot.categories) { _, _ in validateFilter() }
+        .onChange(of: FocusYardstick(controller.snapshot).activeCategoryIDs) { _, _ in
+            guard navigation.filter == .dailyGoal else { return }
+            validateFilter()
+            validateSelection()
+            copied = false
+        }
         .onChange(of: navigation.selectedDate) { _, _ in showingCompactDetail = false; validateSelection(); copied = false }
         .onChange(of: navigation.filter) { _, _ in showingCompactDetail = false; validateSelection(); copied = false }
         .onChange(of: controller.isRecovering) { _, recovering in if recovering { showingRecovery = true } }
+        .onChange(of: showingNote) { _, shown in if !shown { validateSelection() } }
         .onChange(of: controller.snapshot.sessions) { _, _ in validateSelection(); copied = false }
+        .onChange(of: controller.workspace.replacementID) { _, _ in
+            editorTarget = nil
+            pendingDeletion = nil
+        }
         .task(id: copied) {
             if copied { try? await Task.sleep(for: .seconds(2)); if !Task.isCancelled { copied = false } }
         }
@@ -126,7 +137,7 @@ struct HistoryView: View {
                     .id(session.id)
             } else {
                 VStack(spacing: 12) {
-                    Text(navigation.filter == .all ? L10n.text("当天暂无记录", "No records for this day") : L10n.text("当前分类下暂无记录", "No records in this category")).foregroundStyle(.secondary)
+                    Text(navigation.filter.emptyDayTitle).foregroundStyle(.secondary)
                     if navigation.filter != .all {
                         Button(L10n.text("查看全部分类", "Show all categories")) { navigation.filter = .all }
                     }
@@ -136,16 +147,16 @@ struct HistoryView: View {
     }
 
     private func matchingSessions(now: Date) -> [SessionRecord] {
-        TimeMath.summary(snapshot: controller.snapshot, on: navigation.selectedDate, now: now).sessions.filter {
-            navigation.filter.includes($0.categoryID)
-        }
+        let snapshot = controller.snapshot
+        let includes = navigation.filter.categoryPredicate(in: snapshot)
+        return TimeMath.summary(snapshot: snapshot, on: navigation.selectedDate, now: now).sessions.filter { includes($0.categoryID) }
     }
     private func validateFilter() {
-        if case .category(let id) = navigation.filter, !controller.snapshot.categories.contains(where: { $0.id == id }) {
-            navigation.filter = .all
-        }
+        let valid = navigation.filter.validated(in: controller.snapshot)
+        if navigation.filter != valid { navigation.filter = valid }
     }
     private func validateSelection() {
+        guard !showingNote else { return }
         let sessions = matchingSessions(now: controller.now)
         if !sessions.contains(where: { $0.id == navigation.selectedSessionID }) {
             navigation.selectedSessionID = ReviewInsights.spans(snapshot: controller.snapshot, on: navigation.selectedDate,

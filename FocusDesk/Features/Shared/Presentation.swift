@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 L10n、SwiftUI、Domain 值类型、SessionController 与 CategoryMenuLabel 的色点选项。
  * [OUTPUT]: 提供日期和时长格式、补记默认时段、分类选择按钮与错误提示；主线程按语言、时区和格式复用日历格式器。
- *           分类选择按钮的当前值与每个选项都带分类色点。
+ *           分类选择器提供独立按钮与菜单内选项，共用色点与归档范围。
  * [POS]: Features 的显示边界；时间事实仍由 Domain 计算。统计日经由 DayBoundary，片段起止按真实钟点显示。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -80,6 +80,7 @@ enum FocusPresentation {
 struct CategoryPicker: View {
     @Binding var selection: UUID?
     let categories: [CategoryRecord]
+    var inline = false
 
     private var choices: [CategoryRecord] {
         categories.filter { !$0.isArchived || $0.id == selection }
@@ -92,20 +93,24 @@ struct CategoryPicker: View {
     }
 
     var body: some View {
-        Picker(L10n.text("分类", "Category"), selection: $selection) {
+        let picker = Picker(L10n.text("分类", "Category"), selection: $selection) {
             CategoryMenuLabel(L10n.text("未分类", "Uncategorized"), token: nil).tag(Optional<UUID>.none)
             ForEach(choices) { category in
                 CategoryMenuLabel(category.name + (category.isArchived ? L10n.text("（已归档）", " (archived)") : ""), token: category.colorToken)
                     .tag(Optional(category.id))
             }
         }
-        .pickerStyle(.menu)
-        .buttonStyle(.bordered)
-        .labelsHidden()
-        .help(L10n.text("选择分类", "Choose a category"))
-        .accessibilityLabel(L10n.text("分类", "Category"))
-        .accessibilityValue(selectedTitle)
-        .accessibilityIdentifier("session.category")
+        if inline {
+            picker.pickerStyle(.inline)
+        } else {
+            picker.pickerStyle(.menu)
+                .buttonStyle(.bordered)
+                .labelsHidden()
+                .help(L10n.text("选择分类", "Choose a category"))
+                .accessibilityLabel(L10n.text("分类", "Category"))
+                .accessibilityValue(selectedTitle)
+                .accessibilityIdentifier("session.category")
+        }
     }
 }
 

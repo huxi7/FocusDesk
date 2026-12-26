@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 L10n、统计日裁切片段、记录快照、DayBoundary、记录动作与 CategoryLabel 的分类色点。
+ * [INPUT]: 依赖 L10n、ReviewFilter 分类范围、统计日裁切片段、记录快照、DayBoundary、记录动作与 CategoryLabel 的分类色点。
  * [OUTPUT]: 展示所选统计日的到达事实、累计、片段行与原记录选择入口；每行的分类名前带分类色点。
  * [POS]: 记录详情的时间索引；内容边距与滚动条边距独立，滚动条沿分栏外缘。
  *        色点沿正文左缘排成一列，分类名紧随其后。
@@ -26,8 +26,9 @@ struct ReviewDayTimeline: View {
     }
     private var unsegmented: [SessionRecord] {
         let day = boundary.interval(containing: date)
+        let includes = filter.categoryPredicate(in: snapshot)
         return snapshot.sessions.filter {
-            $0.segments.isEmpty && filter.includes($0.categoryID) && day.start <= $0.createdAt && $0.createdAt < day.end
+            $0.segments.isEmpty && includes($0.categoryID) && day.start <= $0.createdAt && $0.createdAt < day.end
         }.sorted { $0.createdAt < $1.createdAt }
     }
 
@@ -102,9 +103,8 @@ struct ReviewDayTimeline: View {
 
     private var empty: some View {
         VStack(alignment: .leading, spacing: FocusDesign.Space.control) {
-            Text(filter == .all ? L10n.text("当天暂无记录", "No records for this day") : L10n.text("当前分类下暂无记录", "No records in this category"))
-                .font(.headline)
-            if filter != .all {
+            Text(filter.emptyDayTitle).font(.headline)
+            if filter != .all && filter != .dailyGoal {
                 Text(L10n.text("时间轴仅显示当前分类。", "The timeline is filtered by category."))
                     .font(.callout).foregroundStyle(.secondary)
             }

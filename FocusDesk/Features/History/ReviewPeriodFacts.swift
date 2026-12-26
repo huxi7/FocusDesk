@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 ReviewSummary 与 ReviewInsights 的片段派生、记录、分类、时段、筛选与统计时区。
+ * [INPUT]: 依赖 ReviewSummary 与 ReviewInsights 的片段派生、记录、分类、时段、筛选、目标范围与统计时区。
  * [OUTPUT]: 提供 ReviewPeriodFacts 与页面局部的 ReviewPeriodFactsCache。
  *           空时段额外给出“筛选之外是否有记录”，概览据此决定空状态的文案与动作。
  * [POS]: 本期统计的内存复用边界。输入相同时复用整次派生，不维护增量累计或写入存储。
@@ -34,6 +34,7 @@ final class ReviewPeriodFactsCache {
         let categories: [CategoryRecord]
         let period: ReviewPeriod
         let filter: ReviewFilter
+        let goalCategoryIDs: Set<UUID>?
         let dayStartHour: Int
         let timeZone: String
         let minute: Int
@@ -43,6 +44,7 @@ final class ReviewPeriodFactsCache {
             categories = snapshot.categories
             self.period = period
             self.filter = filter
+            goalCategoryIDs = filter == .dailyGoal ? FocusYardstick(snapshot).activeCategoryIDs : nil
             dayStartHour = snapshot.dayStartHour
             timeZone = snapshot.timeZoneIdentifier
             minute = Int(floor(now.timeIntervalSinceReferenceDate / ReviewPeriodFacts.refreshInterval))

@@ -194,7 +194,7 @@ struct DayBoundaryTests {
     @Test("设置中的日界经统一提交保存，统计立即按新日界重算")
     func savingTheBoundaryRecomputesStatistics() throws {
         let rig = try TestRig(now: testDate("2026-10-29T03:00:00Z"))
-        try rig.controller.saveSession(id: nil, draft: SessionDraft(title: "复习", categoryID: nil, ranges: [
+        try rig.controller.saveSession(expected: nil, draft: SessionDraft(title: "复习", categoryID: nil, ranges: [
             TimeRange(start: testDate("2026-10-28T23:30:00Z"), end: testDate("2026-10-29T00:30:00Z"))
         ]))
         let now = rig.clock.read().wall

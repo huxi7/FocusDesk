@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖 L10n、TimeMath 的统计日交集和 DayBoundary 的统计日。
- * [OUTPUT]: 提供七日回顾与按统计日、分类范围生成的每日摘要。
+ * [INPUT]: 依赖 L10n、TimeMath 的统计日交集、DayBoundary 的统计日与 FocusYardstick 的目标范围。
+ * [OUTPUT]: 提供回顾筛选、七日回顾与每日摘要。目标筛选按当前快照解析。
  * [POS]: 只读派生层；周期日期取各统计日起点，周从周一的日界开始。空白日不推断学习行为，不存累计缓存。
  * [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
  */
@@ -33,13 +33,27 @@ enum ReviewPeriod: String, CaseIterable, Identifiable {
 }
 
 enum ReviewFilter: Hashable {
-    case all, uncategorized, category(UUID)
+    case all, dailyGoal, uncategorized, category(UUID)
 
-    func includes(_ categoryID: UUID?) -> Bool {
+    /// 导航只持有选择。目标不再限定范围或分类消失时回到全部分类。
+    func validated(in snapshot: WorkspaceSnapshot) -> Self {
         switch self {
-        case .all: true
-        case .uncategorized: categoryID == nil
-        case .category(let id): categoryID == id
+        case .dailyGoal where FocusYardstick(snapshot).activeCategoryIDs == nil: .all
+        case .category(let id) where !snapshot.categories.contains(where: { $0.id == id }): .all
+        default: self
+        }
+    }
+
+    /// 单次统计只解析一次目标，所有记录使用同一组分类。
+    func categoryPredicate(in snapshot: WorkspaceSnapshot) -> (UUID?) -> Bool {
+        switch self {
+        case .all: return { _ in true }
+        case .dailyGoal:
+            let yardstick = FocusYardstick(snapshot)
+            guard yardstick.isGoalEnabled else { return { _ in true } }
+            return yardstick.includes
+        case .uncategorized: return { $0 == nil }
+        case .category(let id): return { $0 == id }
         }
     }
 }
@@ -60,9 +74,10 @@ struct ReviewSummary {
     init(snapshot: WorkspaceSnapshot, period: ReviewPeriod, filter: ReviewFilter, now: Date) {
         let boundary = DayBoundary(snapshot)
         let today = boundary.day(containing: now)
+        let includes = filter.categoryPredicate(in: snapshot)
         days = period.dates(now: now, boundary: boundary).map { date in
             let daily = TimeMath.summary(snapshot: snapshot, on: date, now: now)
-            let categories = daily.categories.filter { filter.includes($0.categoryID) && $0.duration > 0 }
+            let categories = daily.categories.filter { includes($0.categoryID) && $0.duration > 0 }
             return ReviewDay(date: date, total: categories.reduce(0) { $0 + $1.duration },
                              categories: categories, isFuture: boundary.day(containing: date) > today)
         }
@@ -78,13 +93,9 @@ struct ReviewSummary {
     static func dayText(snapshot: WorkspaceSnapshot, date: Date, now: Date, filter: ReviewFilter = .all) -> String {
         let boundary = DayBoundary(snapshot)
         let daily = TimeMath.summary(snapshot: snapshot, on: date, now: now)
-        let sessions = daily.sessions.filter {
-            filter.includes($0.categoryID)
-        }
-        let selectedIDs = Set(sessions.map(\.id))
-        var filtered = snapshot
-        filtered.sessions = snapshot.sessions.filter { selectedIDs.contains($0.id) }
-        let categories = TimeMath.summary(snapshot: filtered, on: date, now: now).categories
+        let includes = filter.categoryPredicate(in: snapshot)
+        let sessions = daily.sessions.filter { includes($0.categoryID) }
+        let categories = daily.categories.filter { includes($0.categoryID) }
         var lines = [L10n.text("\(boundary.day(containing: date).storageValue) · 专注回顾", "\(boundary.day(containing: date).storageValue) · Focus summary"), L10n.text("合计：\(TimeMath.formatDuration(categories.reduce(0) { $0 + $1.duration }))", "Total: \(TimeMath.formatDuration(categories.reduce(0) { $0 + $1.duration }))")]
         for category in categories { lines.append(category.name + L10n.text("：", ": ") + TimeMath.formatDuration(category.duration)) }
         for session in sessions {

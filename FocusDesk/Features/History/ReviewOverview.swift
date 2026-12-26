@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 L10n、AppLanguage、本期派生缓存 ReviewPeriodFacts、FocusYardstick 的可比目标、本期行布局、本期卡、柱状图、节奏和投入分配。
+ * [INPUT]: 依赖 L10n、AppLanguage、ReviewFilter 筛选名称、本期派生缓存 ReviewPeriodFacts、FocusYardstick 的可比目标、本期行布局、本期卡、柱状图、节奏和投入分配。
  * [OUTPUT]: 提供概览页 ReviewOverview、可脱离控制器装入的页面内容 ReviewOverviewContent 与空时段文案 ReviewEmptyWording。
  * [POS]: 概览只回答一个问题：所选时段过得怎么样。整页随时段与分类筛选变化，没有不受筛选影响的区块。
  *        有记录时顺序固定：日期标题、本期与每日投入、专注节奏、投入分配。
@@ -20,9 +20,10 @@ struct ReviewOverview: View {
         TimelineView(.periodic(from: .now, by: ReviewPeriodFacts.refreshInterval)) { _ in
             let snapshot = controller.snapshot
             let now = controller.now
-            let facts = periodCache.facts(snapshot: snapshot, period: navigation.period, filter: navigation.filter, now: now)
-            ReviewOverviewContent(snapshot: snapshot, facts: facts, now: now, filter: navigation.filter,
-                                  goal: FocusYardstick(snapshot).target(matching: navigation.filter),
+            let filter = navigation.filter.validated(in: snapshot)
+            let facts = periodCache.facts(snapshot: snapshot, period: navigation.period, filter: filter, now: now)
+            ReviewOverviewContent(snapshot: snapshot, facts: facts, now: now, filter: filter,
+                                  goal: FocusYardstick(snapshot).target(matching: filter),
                                   select: { date, sessionID in navigation.showDay(date, sessionID: sessionID) },
                                   showAllCategories: { navigation.filter = .all })
         }
@@ -112,11 +113,7 @@ struct ReviewOverviewContent: View {
 
     /// 筛选到单一范围时的名称；全部分类为 nil。
     private var filterName: String? {
-        switch filter {
-        case .all: nil
-        case .uncategorized: FocusPresentation.categoryName(nil, in: snapshot)
-        case .category(let id): FocusPresentation.categoryName(id, in: snapshot)
-        }
+        filter == .all ? nil : filter.title(in: snapshot)
     }
 
     private func dateRange(from first: Date, through last: Date) -> String {
