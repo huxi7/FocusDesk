@@ -1,5 +1,5 @@
-# [INPUT]: 私有仓库 vX.Y.Z 标签或手动验证请求。
-# [OUTPUT]: 已验签的 Apple Silicon 正式版 ZIP 与 SHA-256。
+# [INPUT]: huxi7/FocusDesk 正式标签、LICENSE 或手动验证请求。
+# [OUTPUT]: 含完整许可证的 Apple Silicon 正式版 ZIP 与 SHA-256。
 # [POS]: 调用统一检查入口，仅标签推送发布到当前仓库。
 # [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 name: FocusDesk Release
@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   release:
-    if: github.repository == 'huxi7/FocusDesk' && github.event.repository.private
+    if: github.repository == 'huxi7/FocusDesk'
     runs-on: macos-26
     timeout-minutes: 30
     permissions:
@@ -55,13 +55,14 @@ jobs:
           app="$RUNNER_TEMP/verify/FocusDesk.app"
           plist="$app/Contents/Info.plist"
           codesign --verify --deep --strict "$app"
+          cmp LICENSE "$app/Contents/Resources/LICENSE"
           [[ "$(lipo -archs "$app/Contents/MacOS/FocusDesk")" == arm64 ]] || { echo "::error::Expected arm64"; exit 1; }
           [[ "$(plutil -extract FocusDeskShowsPreview raw "$plist")" == false ]] || { echo "::error::Preview must be disabled"; exit 1; }
           [[ "$(plutil -extract CFBundleShortVersionString raw "$plist")" == "$VERSION" ]] || { echo "::error::Version mismatch"; exit 1; }
           [[ "$(plutil -extract CFBundleVersion raw "$plist")" == "$BUILD" ]] || { echo "::error::Build mismatch"; exit 1; }
           shasum -a 256 "$ZIP" | tee "$ZIP.sha256"
 
-      - name: Publish to private repository
+      - name: Publish GitHub Release
         if: github.event_name == 'push' && github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -72,6 +73,6 @@ jobs:
           [[ "$remote" == "$(git rev-parse HEAD)" ]] || { echo "::error::Tag target changed"; exit 1; }
           gh release create "$GITHUB_REF_NAME" "$ZIP" "$ZIP.sha256" \
             --repo "$GITHUB_REPOSITORY" --verify-tag --title "FocusDesk $VERSION" \
-            --notes "Build $BUILD · macOS 26+ · Apple Silicon · ad hoc signed
+            --notes "Build $BUILD · macOS 26+ · Apple Silicon · ad hoc signed · MITNC-1.1
 
           SHA-256: $(cat "$ZIP.sha256")"

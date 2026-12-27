@@ -1,5 +1,7 @@
 # FocusDesk
 
+[下载 macOS 版](https://github.com/huxi7/FocusDesk/releases/latest) · [MITNC-1.1 许可证](LICENSE)
+
 一个原生 Mac 菜单栏专注工作台。随手开始，随时继续，看见每天的投入。
 
 工具栏采用系统标准比例与液态玻璃；分类和新增各自独立。
@@ -12,6 +14,13 @@
 
 Swift 6 · SwiftUI · Observation · SQLite。最低 macOS 26.0。
 仅本机存储，无账号、云同步、任务系统或 Obsidian 读写。
+
+## 许可
+
+FocusDesk 采用 [MIT + No Capture License 1.1](LICENSE)（`LicenseRef-MITNC-1.1`）。
+这是源码可用许可，不符合 OSI 的开源定义。NC 指 No Capture。
+未被排除的使用者可按许可条款修改、分发和商用。分发时须保留完整许可和版权声明。
+排除条件、例外和再分发要求以 [LICENSE](LICENSE) 为准。
 
 ## 使用
 
@@ -143,10 +152,11 @@ Swift 6 · SwiftUI · Observation · SQLite。最低 macOS 26.0。
 构建与链接使用相同 SDK，打包前检查 Mach-O 标识。
 当前 CLT 缺少 SDK 27 的 SwiftUIMacros 插件，ViewState 别名复用系统 State 属性包装器。
 
-日常周末迭代只需三条命令：
+获取源码后，可分别执行检查、本机安装或沙盒试用。
 
 ```sh
-cd /Users/link/Desktop/timer
+git clone https://github.com/huxi7/FocusDesk.git
+cd FocusDesk
 scripts/check.sh      # 全部测试 + 图标校验 + GEB 规范闸门 + 120 日示例校验 + 打包验签
 scripts/deploy.sh     # 安全更新 /Applications/FocusDesk.app（保护活跃计时、先做 SQLite 快照备份、原子替换并重开）
 scripts/sandbox.sh --seeded --workbench  # 需要高风险实验时，在 /tmp 隔离沙盒启动 120 日示例（不碰真实库）
@@ -155,19 +165,19 @@ scripts/sandbox.sh --seeded --workbench  # 需要高风险实验时，在 /tmp �
 `scripts/build.sh` 默认生成自用版 `build/staging.noindex/FocusDesk.app`（含界面预览）。本机更新脚本 `scripts/deploy.sh` 在退出应用前核对预览开关，只安装自用版。
 需要对外发布干净版本时，执行 `scripts/build.sh --public`，产物位于 `build/public.noindex/FocusDesk.app`（已剥离界面预览）。
 
-### 私有仓库自动发布
+### 自动发布
 
-在待发布的提交上创建正式标签并单独推送。以下以 v0.4.8 为例。
+维护者在待发布的提交上创建正式标签并单独推送。以下以 v0.4.9 为例。
 
 ```bash
-git tag -a v0.4.8 -m "FocusDesk 0.4.8"
-git push origin refs/tags/v0.4.8
+git tag -a v0.4.9 -m "FocusDesk 0.4.9"
+git push origin refs/tags/v0.4.9
 ```
 
 [FocusDesk Release](https://github.com/huxi7/FocusDesk/actions/workflows/release.yml) 在 macOS 上运行 `scripts/check.sh --public`。
 临时工作区使用标签版本号，构建号为源码构建号加工作流运行序号。
-通过验签、架构、版本与预览开关检查后，[私有 Release](https://github.com/huxi7/FocusDesk/releases) 提供 `FocusDesk-macOS-arm64.zip` 和 SHA-256 文件。
-手动运行只验证构建。公开仓库由维护者手动同步。
+通过验签、架构、版本与预览开关检查后，[GitHub Releases](https://github.com/huxi7/FocusDesk/releases) 提供 `FocusDesk-macOS-arm64.zip` 和 SHA-256 文件。
+手动运行只验证构建。独立下载仓库 `focusdesk-releases` 由维护者手动同步。
 
 `noindex` 目录避免 Spotlight 重复索引。
 `scripts/deploy.sh` 检测到正在计时会主动拦截（传 `--yes` 可优雅暂停后继续），并在替换前自动生成 `Backups/pre-upgrade-*.sqlite` 保护快照（保留最近 5 份），只替换应用本体，绝不改写数据库、设置与每日备份。
@@ -185,8 +195,8 @@ SDK 在其他位置时，用 `FOCUSDESK_SDK` 指定已安装路径。
 
 图标定稿为 A9 原生白灰圆点版。
 源文件为 `FocusDesk/Resources/FocusDesk.icon`，包含背景与两个矢量前景组。
-GitHub 私有仓库 [focusdesk-icon-build](https://github.com/huxi7/focusdesk-icon-build) 使用完整 Xcode 编译图标。
-本机无需下载 Xcode；打包复用 `Resources/CompiledIcon` 的 Assets.car 与 ICNS。
+图标编译使用完整 Xcode。构建应用可直接复用仓库中的已编译资源。
+已编译的 Assets.car 与 ICNS 位于 `FocusDesk/Resources/CompiledIcon`。
 构建前校验源与产物摘要，素材变更后必须重新云端编译。
 开发版与正式版共用图标，名称及 Bundle ID 继续区分身份。
 云端工作流模板位于 `scripts/icon-build.yml`，只上传图标与编译脚本。

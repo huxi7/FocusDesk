@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-[INPUT]: 应用和测试源码、已编译原生分层图标。
-[OUTPUT]: 两种应用身份的工程；共用图标资源与测试方案。
+[INPUT]: 应用和测试源码、根目录 LICENSE 与已编译原生分层图标。
+[OUTPUT]: 包含许可证与图标资源的应用工程及测试方案。
 [POS]: 用标准库维护构建元数据，不引入工程生成依赖。
 [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
 """
@@ -71,8 +71,7 @@ for name, folder, product_type, extension in [
         build_files.append(obj("build" + path, {"isa": "PBXBuildFile", "fileRef": reference}))
     resource_files = []
     if name == "FocusDesk":
-        for filename in ["Assets.car", "FocusDesk.icns"]:
-            path = "FocusDesk/Resources/CompiledIcon/" + filename
+        for path in ["LICENSE", "FocusDesk/Resources/CompiledIcon/Assets.car", "FocusDesk/Resources/CompiledIcon/FocusDesk.icns"]:
             reference = obj("file" + path, {"isa": "PBXFileReference", "lastKnownFileType": "file",
                             "path": quote(path), "sourceTree": "SOURCE_ROOT"})
             references.append(reference)
